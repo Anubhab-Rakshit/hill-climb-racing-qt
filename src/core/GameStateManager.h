@@ -12,6 +12,7 @@
 #include "StageSelectScreen.h"
 #include "PauseOverlay.h"
 #include "GameOverScreen.h"
+#include "LevelCompleteScreen.h"
 #include "SoundManager.h"
 #include "AccountScreen.h"
 #include "AchievementManager.h"
@@ -38,7 +39,7 @@ public:
 
     void changeState(StateType newState);
     StateType currentState() const { return m_currentState; }
-    void startRace(const std::string& biomeId);
+    void startRace(const std::string& biomeId, int level = 0);
     void startMultiplayerRace();
     void startLocalMultiplayerRace(const std::string& biomeId);
     void startNetworkMultiplayer(bool isHost, const std::string& biomeId);
@@ -67,12 +68,14 @@ public:
     UI::MinimapRadar& minimapRadar() { return m_minimapRadar; }
     const UI::MinimapRadar& minimapRadar() const { return m_minimapRadar; }
     float gameTime() const { return m_gameTime; }
+    int currentLevel() const { return m_currentLevel; }
 
 private:
     StateType m_currentState;
     int m_width;
     int m_height;
     float m_gameTime;
+    float m_levelTime = 0.0f;
     float m_transitionTimer;
     float m_smokeTimer;
     float m_smokeTimer2 = 0.0f;
@@ -80,6 +83,7 @@ private:
     float m_achievementToastTimer = 0.0f;
     std::string m_achievementToastTitle;
     std::string m_selectedBiome;
+    int m_currentLevel = 1;
 
     // Subsystems
     ProfileManager m_profile;
@@ -160,6 +164,7 @@ private:
     UI::RetroButton m_btnOnlineRematch;
     UI::RetroButton m_btnOnlineLobby;
     UI::GameOverScreen m_gameOverScreen;
+    UI::LevelCompleteScreen m_levelCompleteScreen;
     UI::AccountScreen m_accountScreen;
     UI::AchievementsScreen m_achievementsScreen;
     UI::LobbyScreen m_lobbyScreen;
@@ -170,6 +175,7 @@ private:
     bool m_showDevOverlay = false;
 
     void setupUiCallbacks();
+    void advanceLevel();
     void syncAchievementProfileStats();
     void pushAchievementToast(const AchievementDefinition& def);
     void setupNetworkCallbacks();

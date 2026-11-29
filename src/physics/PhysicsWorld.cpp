@@ -92,10 +92,11 @@ void PhysicsWorld::reset(const std::string& biomeId,
                          DriverType driverType,
                          bool isMultiplayer,
                          VehicleType vehicleType2,
-                         DriverType driverType2,
-                         float customStartX) {
+                          DriverType driverType2,
+                          float customStartX,
+                          int level) {
     m_isMultiplayer = isMultiplayer;
-    m_terrain.setBiome(biomeId);
+    m_terrain.setBiome(biomeId, level);
     m_terrain.resetDeformation();
     m_itemsCollectedP1.assign(m_terrain.getItems().size(), false);
     m_itemsCollectedP2.assign(m_terrain.getItems().size(), false);

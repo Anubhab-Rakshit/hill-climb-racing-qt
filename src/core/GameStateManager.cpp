@@ -19,15 +19,24 @@ static const std::vector<std::string> s_gpCircuit = {
     "countryside", "desert", "arctic", "mountain", "moon", "volcano", "neon", "super_countryside", "seasons"
 };
 
+static Audio::MusicTrack raceTrackForBiome(const std::string& biomeId) {
+    if (biomeId == "desert") return Audio::MusicTrack::RACE_DESERT;
+    if (biomeId == "mountain") return Audio::MusicTrack::RACE_MOUNTAIN;
+    if (biomeId == "moon") return Audio::MusicTrack::RACE_MOON;
+    return Audio::MusicTrack::RACE;
+}
+
 GameStateManager::GameStateManager()
     : m_currentState(StateType::MAIN_MENU)
     , m_width(UI::Theme::VIRTUAL_WIDTH)
     , m_height(UI::Theme::VIRTUAL_HEIGHT)
     , m_gameTime(0.0f)
+    , m_levelTime(0.0f)
     , m_transitionTimer(0.0f)
     , m_smokeTimer(0.0f)
     , m_smokeTimer2(0.0f)
     , m_selectedBiome("countryside")
+    , m_currentLevel(1)
     , m_camera(m_width, m_height)
     , m_camera2(m_width, 266)
     , m_fbP1(m_width, 266)
@@ -63,6 +72,7 @@ void GameStateManager::setDimensions(int width, int height) {
     m_btnOnlineRematch.setPosition(width / 2 - 232, height / 2 + 36);
     m_btnOnlineLobby.setPosition(width / 2 + 12, height / 2 + 36);
     m_gameOverScreen.setDimensions(width, height);
+    m_levelCompleteScreen.setDimensions(width, height);
     m_accountScreen.setDimensions(width, height);
     m_achievementsScreen.setDimensions(width, height);
     m_lobbyScreen.setDimensions(width, height);
@@ -87,6 +97,7 @@ void GameStateManager::setupUiCallbacks() {
     m_btnOnlineRematch.setOnSound(playClick);
     m_btnOnlineLobby.setOnSound(playClick);
     m_gameOverScreen.setButtonSound(playClick);
+    m_levelCompleteScreen.setButtonSound(playClick);
     m_accountScreen.setButtonSound(playClick);
     m_achievementsScreen.setButtonSound(playClick);
     m_lobbyScreen.setButtonSound(playClick);
@@ -234,11 +245,11 @@ void GameStateManager::setupUiCallbacks() {
         m_stageSelect.setMultiplayerMode(false);
         changeState(StateType::MAIN_MENU);
     });
-    m_stageSelect.setOnSelectStage([this](const std::string& stageId) {
+    m_stageSelect.setOnSelectStage([this](const std::string& stageId, int level) {
         if (m_isLocalMultiplayerFlow) {
             startLocalMultiplayerRace(stageId);
         } else {
-            startRace(stageId);
+            startRace(stageId, level);
         }
     });
 
@@ -280,7 +291,7 @@ void GameStateManager::setupUiCallbacks() {
         } else if (m_isLocalMultiplayerFlow) {
             startLocalMultiplayerRace(m_selectedBiome);
         } else {
-            startRace(m_selectedBiome);
+            startRace(m_selectedBiome, m_currentLevel);
         }
     });
     m_pauseOverlay.setOnGarage([this]() {
@@ -302,7 +313,7 @@ void GameStateManager::setupUiCallbacks() {
         } else if (m_isLocalMultiplayerFlow) {
             startLocalMultiplayerRace(m_selectedBiome);
         } else {
-            startRace(m_selectedBiome);
+            startRace(m_selectedBiome, m_currentLevel);
         }
     });
     m_gameOverScreen.setOnGarage([this]() {
@@ -315,6 +326,22 @@ void GameStateManager::setupUiCallbacks() {
         m_garage.setMultiplayerMode(false);
         m_stageSelect.setMultiplayerMode(false);
         changeState(StateType::MAIN_MENU);
+    });
+
+    m_levelCompleteScreen.setOnNextLevel([this]() {
+        advanceLevel();
+    });
+    m_levelCompleteScreen.setOnRetry([this]() {
+        startRace(m_selectedBiome, m_currentLevel);
+    });
+    m_levelCompleteScreen.setOnGarage([this]() {
+        m_garage.setMultiplayerMode(false);
+        m_garage.setViewedVehicle(m_profile.selectedVehicle());
+        changeState(StateType::GARAGE);
+    });
+    m_levelCompleteScreen.setOnMenu([this]() {
+        m_stageSelect.setMultiplayerMode(false);
+        changeState(StateType::STAGE_SELECT);
     });
 
     m_btnOnlineRematch.setOnClick([this]() {
@@ -420,6 +447,41 @@ void GameStateManager::setupUiCallbacks() {
             if (m_selectedBiome == "moon") {
                 m_achievements.addTo(AchievementStat::MOON_COMPLETIONS, 1);
             }
+
+            if (m_currentLevel > 0 && !m_isLocalMultiplayerFlow && !m_isNetworkHost && !m_isNetworkClient) {
+                const auto& biomeSpec = Physics::BiomeRegistry::getBiome(m_selectedBiome);
+                const auto& levelSpec = Physics::BiomeRegistry::getLevelSpec(m_selectedBiome, m_currentLevel);
+                m_physics.vehicle().applyInput(0.0f, 1.0f, 0.0f);
+
+                m_profile.recordStageLevelCompleted(m_selectedBiome, m_currentLevel);
+                m_profile.addCoins(levelSpec.completionRewardCoins);
+                AccountManager::instance().addCoins(levelSpec.completionRewardCoins);
+
+                bool unlockedNextBiome = false;
+                if (m_currentLevel >= 5 && !biomeSpec.nextBiomeId.empty()) {
+                    m_profile.unlockStage(biomeSpec.nextBiomeId);
+                    unlockedNextBiome = true;
+                }
+
+                float dist = m_physics.distanceReached();
+                if (dist > m_profile.getRecordDistance(m_selectedBiome)) {
+                    m_profile.recordDistance(m_selectedBiome, dist);
+                }
+
+                m_levelCompleteScreen.setLevelStats(
+                    biomeSpec.name,
+                    m_currentLevel,
+                    levelSpec.name,
+                    dist,
+                    m_levelTime,
+                    m_physics.coinsCollected(),
+                    levelSpec.completionRewardCoins,
+                    m_physics.flipsCompleted(),
+                    m_physics.totalAirTime(),
+                    unlockedNextBiome
+                );
+                changeState(StateType::LEVEL_COMPLETE);
+            }
         }
     });
 
@@ -433,6 +495,18 @@ void GameStateManager::setupUiCallbacks() {
     });
 
     syncAchievementProfileStats();
+}
+
+void GameStateManager::advanceLevel() {
+    const auto& spec = Physics::BiomeRegistry::getBiome(m_selectedBiome);
+    if (m_currentLevel < 5) {
+        startRace(m_selectedBiome, m_currentLevel + 1);
+    } else if (!spec.nextBiomeId.empty()) {
+        startRace(spec.nextBiomeId, 1);
+    } else {
+        m_stageSelect.setMultiplayerMode(false);
+        changeState(StateType::STAGE_SELECT);
+    }
 }
 
 void GameStateManager::syncAchievementProfileStats() {
@@ -627,21 +701,23 @@ void GameStateManager::changeState(StateType newState) {
     m_currentState = newState;
     m_transitionTimer = 0.12f;
 
-    if (m_currentState == StateType::MAIN_MENU || m_currentState == StateType::GARAGE ||
-        m_currentState == StateType::STAGE_SELECT || m_currentState == StateType::ACCOUNT_PROFILE ||
-        m_currentState == StateType::ACHIEVEMENTS || m_currentState == StateType::NETWORK_LOBBY ||
-        m_currentState == StateType::GRAND_PRIX_CHALLENGE) {
+    if (m_currentState == StateType::GARAGE) {
+        m_audio.setTargetMusic(Audio::MusicTrack::GARAGE);
+    } else if (m_currentState == StateType::MAIN_MENU || m_currentState == StateType::STAGE_SELECT ||
+               m_currentState == StateType::ACCOUNT_PROFILE || m_currentState == StateType::ACHIEVEMENTS ||
+               m_currentState == StateType::NETWORK_LOBBY || m_currentState == StateType::GRAND_PRIX_CHALLENGE) {
         m_audio.setTargetMusic(Audio::MusicTrack::MENU);
     } else if (m_currentState == StateType::GAMEPLAY || m_currentState == StateType::MULTIPLAYER_RACE ||
                m_currentState == StateType::ONLINE_RACE) {
-        m_audio.setTargetMusic(Audio::MusicTrack::RACE);
+        m_audio.setTargetMusic(raceTrackForBiome(m_selectedBiome));
     } else if (m_currentState == StateType::GAME_OVER) {
         m_audio.stopAllMusic();
     }
 }
 
-void GameStateManager::startRace(const std::string& biomeId) {
+void GameStateManager::startRace(const std::string& biomeId, int level) {
     m_selectedBiome = biomeId;
+    m_currentLevel = std::clamp(level, 0, 5);
     m_isNetworkHost = false;
     m_isNetworkClient = false;
     m_isLocalMultiplayerFlow = false;
@@ -652,12 +728,16 @@ void GameStateManager::startRace(const std::string& biomeId) {
 
     m_camera.setCompactMode(false);
     m_camera.setScreenSize(m_width, m_height);
-    m_physics.reset(biomeId, m_profile.selectedVehicle(), m_profile.selectedDriver(), false);
+    m_physics.reset(biomeId, m_profile.selectedVehicle(), m_profile.selectedDriver(), false,
+                    Physics::VehicleType::PICKUP_TRUCK, Physics::DriverType::SARAH, 5.0f, m_currentLevel);
     m_camera.reset(m_physics.vehicle().chassisPos());
     m_particleSystem.clear();
     m_gameTime = 0.0f;
+    m_levelTime = 0.0f;
     m_gameOverScreen.clearUnlockedAchievements();
-    m_minimapRadar.setCourseLength(1750.0f);
+    m_minimapRadar.setCourseLength(m_currentLevel > 0
+                                       ? Physics::BiomeRegistry::getLevelSpec(biomeId, m_currentLevel).lengthMeters
+                                       : 1750.0f);
     syncAchievementProfileStats();
 
     // Initialize dynamic in-run bounties & personal best ghost tracker
@@ -892,7 +972,7 @@ void GameStateManager::handleInput(const InputController::State& input) {
             return;
         }
         if (input.enter) {
-            startRace(m_selectedBiome);
+            startRace(m_selectedBiome, m_currentLevel);
             return;
         }
         if (input.mouseMoved) m_mainMenu.onMouseMove(mx, my);
@@ -939,7 +1019,7 @@ void GameStateManager::handleInput(const InputController::State& input) {
             return;
         }
         if (input.restart) {
-            startRace(m_selectedBiome);
+            startRace(m_selectedBiome, m_currentLevel);
             return;
         }
 
@@ -1053,13 +1133,31 @@ void GameStateManager::handleInput(const InputController::State& input) {
             } else if (m_isLocalMultiplayerFlow) {
                 startLocalMultiplayerRace(m_selectedBiome);
             } else {
-                startRace(m_selectedBiome);
+                startRace(m_selectedBiome, m_currentLevel);
             }
             return;
         }
         if (input.mouseMoved) m_gameOverScreen.onMouseMove(mx, my);
         if (input.mouseJustPressed) m_gameOverScreen.onMouseDown(mx, my);
         if (input.mouseJustReleased) m_gameOverScreen.onMouseUp(mx, my);
+    }
+    else if (m_currentState == StateType::LEVEL_COMPLETE) {
+        if (input.enter) {
+            advanceLevel();
+            return;
+        }
+        if (input.restart) {
+            startRace(m_selectedBiome, m_currentLevel);
+            return;
+        }
+        if (input.pause) {
+            m_stageSelect.setMultiplayerMode(false);
+            changeState(StateType::STAGE_SELECT);
+            return;
+        }
+        if (input.mouseMoved) m_levelCompleteScreen.onMouseMove(mx, my);
+        if (input.mouseJustPressed) m_levelCompleteScreen.onMouseDown(mx, my);
+        if (input.mouseJustReleased) m_levelCompleteScreen.onMouseUp(mx, my);
     }
 }
 
@@ -1074,7 +1172,7 @@ void GameStateManager::fixedUpdate(float dt) {
     bool isPaused = (m_currentState == StateType::PAUSED);
     if (m_currentState == StateType::GAMEPLAY || m_currentState == StateType::MULTIPLAYER_RACE ||
         m_currentState == StateType::ONLINE_RACE || m_currentState == StateType::PAUSED ||
-        m_currentState == StateType::GAME_OVER) {
+        m_currentState == StateType::GAME_OVER || m_currentState == StateType::LEVEL_COMPLETE) {
         m_terrainRasterizer.dayNightCycle().update(dt, isPaused);
     }
 
@@ -1104,6 +1202,9 @@ void GameStateManager::fixedUpdate(float dt) {
         }
 
         m_gameTime += effectiveDt;
+        if (m_currentLevel > 0) {
+            m_levelTime += effectiveDt;
+        }
 
         if (m_isEvaluatorMode && m_evaluatorOverlay.isInfiniteFuel()) {
             m_physics.vehicle().addFuel(100.0f);
@@ -1253,6 +1354,14 @@ void GameStateManager::fixedUpdate(float dt) {
                 changeState(StateType::GAME_OVER);
             }
         }
+    }
+    else if (m_currentState == StateType::LEVEL_COMPLETE) {
+        m_levelCompleteScreen.update(dt);
+        m_physics.vehicle().applyInput(0.0f, 1.0f, 0.0f);
+        m_physics.step(dt, m_profile);
+        const auto& car = m_physics.vehicle();
+        m_camera.update(dt, car.chassisPos(), car.chassisVel().x);
+        m_particleSystem.update(dt);
     }
     else if (m_currentState == StateType::MULTIPLAYER_RACE) {
         m_gameTime += dt;
@@ -1717,7 +1826,8 @@ void GameStateManager::render(Graphics::Framebuffer& fb, float alpha) {
         if (m_onlineResultShown) {
             renderOnlineResultOverlay(fb);
         }
-    } else if (m_currentState == StateType::GAMEPLAY || m_currentState == StateType::PAUSED || m_currentState == StateType::GAME_OVER) {
+    } else if (m_currentState == StateType::GAMEPLAY || m_currentState == StateType::PAUSED ||
+               m_currentState == StateType::GAME_OVER || m_currentState == StateType::LEVEL_COMPLETE) {
         if (m_isLocalMultiplayerFlow && (m_currentState == StateType::PAUSED || m_currentState == StateType::GAME_OVER)) {
             renderLocalMultiplayerRace(fb, alpha);
         } else {
@@ -1774,6 +1884,8 @@ void GameStateManager::render(Graphics::Framebuffer& fb, float alpha) {
             m_pauseOverlay.render(fb);
         } else if (m_currentState == StateType::GAME_OVER) {
             m_gameOverScreen.render(fb);
+        } else if (m_currentState == StateType::LEVEL_COMPLETE) {
+            m_levelCompleteScreen.render(fb);
         }
     }
 

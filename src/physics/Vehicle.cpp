@@ -561,11 +561,15 @@ struct Vehicle::Box2DVehicleSim {
             const bool overturned = cosA < -0.15f;
             const Vec2 head = owner.driverHeadPos();
             const float headGround = terrain.getHeight(head.x);
-            if (overturned && (owner.m_chassisContact || head.y <= headGround + 0.04f)) {
-                owner.m_driverDown = true;
-            }
-            if (cosA < 0.20f && owner.m_chassisContact && owner.m_chassisVel.length() > 6.0f) {
-                owner.m_driverDown = true;
+            const bool roofContact = overturned && (owner.m_chassisContact || head.y <= headGround + 0.04f);
+            const bool violentRoofImpact = cosA < 0.20f && owner.m_chassisContact && owner.m_chassisVel.length() > 6.0f;
+            if (roofContact || violentRoofImpact) {
+                owner.m_crashContactTimer += Box2DPhysics::kFixedDt;
+                if (owner.m_crashContactTimer >= 0.25f) {
+                    owner.m_driverDown = true;
+                }
+            } else {
+                owner.m_crashContactTimer = 0.0f;
             }
         }
     }
@@ -723,6 +727,7 @@ void Vehicle::reset(float startX, float startY, float startAngle) {
     m_frontContact = true;
     m_chassisContact = false;
     m_driverDown = false;
+    m_crashContactTimer = 0.0f;
     m_spawnGraceTimer = 3.0f;
 
     m_rearSlipSpeed = 0.0f;
@@ -816,6 +821,8 @@ void Vehicle::stepBox2D(float dt, const Terrain& terrain, const Core::ProfileMan
 
     m_box2d->step(dt, terrain, profile, effectiveGas, effectiveBrake,
                   effectiveReverse, m_brakePressure);
+
+    m_isBoosting = m_boostInput > 0.1f && m_nitro > 0.0f && !m_driverDown && m_fuel > 0.0f;
 }
 
 void Vehicle::step(float dt, const Terrain& terrain, const Core::ProfileManager& profile) {
@@ -1616,13 +1623,15 @@ void Vehicle::step(float dt, const Terrain& terrain, const Core::ProfileManager&
             }
         }
 
-        if (isOverturned && (roofGroundContact || head.y <= headGround + 0.04f)) {
-            m_driverDown = true;
-        }
-
-        // Violent high-speed roof impact while severely tilted
-        if (finalCosA < 0.20f && roofGroundContact && m_chassisVel.length() > 6.0f) {
-            m_driverDown = true;
+        const bool roofContact = isOverturned && (roofGroundContact || head.y <= headGround + 0.04f);
+        const bool violentRoofImpact = finalCosA < 0.20f && roofGroundContact && m_chassisVel.length() > 6.0f;
+        if (roofContact || violentRoofImpact) {
+            m_crashContactTimer += dt;
+            if (m_crashContactTimer >= 0.25f) {
+                m_driverDown = true;
+            }
+        } else {
+            m_crashContactTimer = 0.0f;
         }
     }
 

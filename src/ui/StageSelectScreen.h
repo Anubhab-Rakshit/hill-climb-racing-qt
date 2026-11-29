@@ -7,6 +7,7 @@
 #include <string>
 #include <functional>
 #include <vector>
+#include <algorithm>
 
 namespace UI {
 
@@ -22,7 +23,7 @@ public:
     void setDimensions(int width, int height);
 
     void setOnBack(std::function<void()> cb) { m_btnBack.setOnClick(cb); }
-    void setOnSelectStage(std::function<void(const std::string& stageId)> cb) { m_onSelectStage = cb; }
+    void setOnSelectStage(std::function<void(const std::string& stageId, int level)> cb) { m_onSelectStage = cb; }
     void setMultiplayerMode(bool enabled) { m_multiplayerFlow = enabled; }
     void setButtonSound(std::function<void()> cb);
 
@@ -35,6 +36,8 @@ public:
 
     int currentPage() const { return m_page; }
     void setPage(int p) { m_page = (p < 0) ? 0 : (p > 2) ? 2 : p; }
+    int selectedLevel() const { return m_selectedLevel; }
+    void setSelectedLevel(int level) { m_selectedLevel = std::clamp(level, 1, 5); }
 
 private:
     int m_width;
@@ -46,11 +49,14 @@ private:
     RetroButton m_btnBack;
     RetroButton m_btnPrevPage;
     RetroButton m_btnNextPage;
+    RetroButton m_btnPrevLevel;
+    RetroButton m_btnNextLevel;
+    int m_selectedLevel = 1;
 
     // 9 Stage Select Buttons
     RetroButton m_btnStageAction[9];
 
-    std::function<void(const std::string& stageId)> m_onSelectStage;
+    std::function<void(const std::string& stageId, int level)> m_onSelectStage;
 
     void drawStageThumbnail(Graphics::Framebuffer& fb, int x, int y, int w, int h, int stageIdx);
 };

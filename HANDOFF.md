@@ -34,6 +34,7 @@ All gameplay and UI pixels are written into a 32-bit ARGB `Framebuffer` and blit
   - `Shift` nitro boost (Player 2: `Ctrl`/`0`)
   - Arrow keys for Player 2
   - `Esc`/`P` pause, `R` restart, `Enter`/`Space` select, `M` local split-screen, `N` online multiplayer
+  - Stage Select uses the on-screen `LVL <` / `LVL >` buttons to choose levels 1-5
 - Box2D motor direction was fixed so `W` drives +X and `S` drives -X.
 - `A/D` no longer trigger gas/brake.
 - Combined `S` brake/reverse is covered by a dedicated Box2D regression test.
@@ -105,6 +106,7 @@ QT_QPA_PLATFORM=offscreen ./build/HillClimbRacingQt --test-ui-layout
 - `--smoke-test`: passing on Box2D.
 - `--smoke-test --legacy-physics`: passing on the legacy solver.
 - `--test-ui-layout`: passing automated layout regression and screenshot capture at 960x540 and 1280x720.
+- Level select, per-level checkpoints, level-complete screen, and biome-specific race music are integrated.
 
 ## Phase 3
 Completed. See `PHASE3.md`.

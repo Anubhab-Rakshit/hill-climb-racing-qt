@@ -13,9 +13,13 @@ Terrain::Terrain()
     setBiome("countryside");
 }
 
-void Terrain::setBiome(const std::string& biomeId) {
+void Terrain::setBiome(const std::string& biomeId, int level) {
     m_biomeId = biomeId;
+    m_level = std::clamp(level, 0, 5);
     m_spec = BiomeRegistry::getBiome(biomeId);
+    if (m_level > 0) {
+        m_spec.checkpoints = BiomeRegistry::getLevelSpec(biomeId, m_level).checkpoints;
+    }
     m_recipe = TrackRecipeRegistry::get(biomeId);
     m_friction = m_spec.friction;
     m_gravity = m_spec.gravity;

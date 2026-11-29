@@ -46,6 +46,7 @@ SOURCES += \
     src/graphics/ScanlineRasterizer.cpp \
     src/graphics/DayNightCycle.cpp \
     src/graphics/EnvironmentRenderer.cpp \
+    src/graphics/ItemRenderer.cpp \
     src/graphics/Camera.cpp \
     src/graphics/ParticleSystem.cpp \
     src/graphics/VehicleSprites.cpp \
@@ -68,6 +69,7 @@ SOURCES += \
     src/ui/StageSelectScreen.cpp \
     src/ui/PauseOverlay.cpp \
     src/ui/GameOverScreen.cpp \
+    src/ui/LevelCompleteScreen.cpp \
     src/ui/UIComponents.cpp \
     src/ui/AccountScreen.cpp \
     src/ui/LobbyScreen.cpp \
@@ -99,6 +101,8 @@ HEADERS += \
     src/graphics/ScanlineRasterizer.h \
     src/graphics/DayNightCycle.h \
     src/graphics/EnvironmentRenderer.h \
+    src/graphics/ItemRenderer.h \
+    src/graphics/Palette.h \
     src/graphics/Camera.h \
     src/graphics/ParticleSystem.h \
     src/physics/PhysicsTypes.h \
@@ -123,6 +127,7 @@ HEADERS += \
     src/ui/StageSelectScreen.h \
     src/ui/PauseOverlay.h \
     src/ui/GameOverScreen.h \
+    src/ui/LevelCompleteScreen.h \
     src/ui/AccountScreen.h \
     src/ui/LobbyScreen.h \
     src/ui/ChallengeScreen.h \

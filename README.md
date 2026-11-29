@@ -117,6 +117,7 @@ Launch with legacy analytical physics engine:
 | **Select / Confirm / Click** | — | — | `Enter` or `Space` |
 | **Toggle Local Multiplayer Mode** | — | — | `M` (on Menu screen) |
 | **Toggle Online Multiplayer** | — | — | `N` (on Menu screen) |
+| **Choose Stage Level** | — | — | `LVL <` / `LVL >` buttons on Stage Select |
 
 ---
 
@@ -176,11 +177,12 @@ QT_QPA_PLATFORM=offscreen ./build/HillClimbRacingQt --smoke-test
   - *Mountain Ridge* (Steep rocky inclines)
   - *The Moon* (Low gravity, extended airtime)
   - *Inferno Peaks* (Extreme gradients and lava pits)
+- **Stage Progression**: Five selectable levels per biome with split checkpoints, clear rewards, next-level/unlock flow, and a dedicated level-complete summary.
 - **Multiplayer Mode**: Two-player local split-screen with independent cameras, vehicle choices, and race rankings, plus LAN online races with result overlay and rematch/lobby flow.
 - **Boost & Run Challenges**: NOS boost with pickups/stunt refills, sequential in-run bounties, personal-best ghost racer, cinematic crash sequence, and surface/rollover HUD telemetry.
 - **Garage & Upgrade Economy**: Collect coins to level up 8 mechanical categories (Engine, Suspension, Tires, 4WD, Brakes, Gearbox, Chassis, Aerodynamics).
 - **Achievements & Meta-Progression**: 12 per-account achievements track lifetime driving, coins, stunts, checkpoints, stages, garage progress, and Grand Prix trophies with coin/XP rewards, unlock toasts, and a dedicated screen.
-- **Audio & SFX**: Synthesized engine revving, tire skids, coin pickups, and CC0 background music tracks.
+- **Audio & SFX**: Synthesized engine revving, tire skids, coin pickups, and CC0 garage/desert/mountain/moon/game-over music tracks alongside the original menu and race themes.
 
 ---
 

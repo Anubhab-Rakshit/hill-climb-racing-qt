@@ -22,8 +22,9 @@ public:
                DriverType driverType = DriverType::BILL,
                bool isMultiplayer = false,
                VehicleType vehicleType2 = VehicleType::PICKUP_TRUCK,
-               DriverType driverType2 = DriverType::SARAH,
-               float customStartX = 5.0f);
+                DriverType driverType2 = DriverType::SARAH,
+                float customStartX = 5.0f,
+                int level = 0);
 
     void step(float dt, const Core::ProfileManager& profile);
 

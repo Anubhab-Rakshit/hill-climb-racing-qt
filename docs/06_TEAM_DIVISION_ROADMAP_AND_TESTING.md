@@ -202,7 +202,7 @@ QT_QPA_PLATFORM=offscreen ./build/HillClimbRacingQt --smoke-test
 ## 4. Current Feature Matrix & Status
 - **Physics Backend**: Box2D 2.2.1 rigid-body backend default with `--legacy-physics` fallback.
 - **12 Vehicles**: Fully calibrated with individual masses, wheelbases, spring frequencies ($f_0$), damping ratios ($\zeta$), and air torques.
-- **6 Biomes**: Countryside, Desert, Arctic, Mountain, Moon, and Volcano.
+- **6 Biomes**: Countryside, Desert, Arctic, Mountain, Moon, and Volcano, each with five selectable levels and checkpoint progression.
 - **Multiplayer**: 2-player local split-screen with individual cameras, vehicle selections, and live scoreboards.
 - **Garage**: 8-category upgrade tuning shop across 2 tabs (Engine, Suspension, Tires, 4WD, Brakes, Gearbox, Chassis, Aerodynamics) with wheelbase-adaptive hydraulic lift.
 - **UI/UX**: Responsive retro pixel layouts supporting $960 \times 540$ and $1280 \times 720$ with zero element occlusion.

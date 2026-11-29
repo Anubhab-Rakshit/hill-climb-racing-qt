@@ -365,6 +365,40 @@ static QString makeAudioPath(const char* name) {
     return tmpDir + QString("/hcr_snd_%1.wav").arg(name);
 }
 
+static QString trackAssetPath(MusicTrack track) {
+    switch (track) {
+        case MusicTrack::MENU: return resolveAsset("music/menu_music.wav");
+        case MusicTrack::GARAGE: return resolveAsset("music/garage_music.wav");
+        case MusicTrack::RACE: return resolveAsset("music/race_music.wav");
+        case MusicTrack::RACE_DESERT: return resolveAsset("music/race_desert.wav");
+        case MusicTrack::RACE_MOUNTAIN: return resolveAsset("music/race_mountain.wav");
+        case MusicTrack::RACE_MOON: return resolveAsset("music/race_moon.wav");
+        case MusicTrack::GAME_OVER: return resolveAsset("music/game_over.wav");
+        case MusicTrack::POKEMON_CHIPTUNE: return makeAudioPath("music_pokemon");
+        case MusicTrack::SOOTHING_PASTORAL: return makeAudioPath("music_soothing");
+        case MusicTrack::EDGY_SYNTHWAVE: return makeAudioPath("music_edgy");
+        case MusicTrack::ENERGETIC_ARCADE: return resolveAsset("music/race_music.wav");
+        case MusicTrack::NONE: break;
+    }
+    return QString();
+}
+
+static bool isRaceMusicTrack(MusicTrack track) {
+    switch (track) {
+        case MusicTrack::RACE:
+        case MusicTrack::RACE_DESERT:
+        case MusicTrack::RACE_MOUNTAIN:
+        case MusicTrack::RACE_MOON:
+        case MusicTrack::POKEMON_CHIPTUNE:
+        case MusicTrack::SOOTHING_PASTORAL:
+        case MusicTrack::EDGY_SYNTHWAVE:
+        case MusicTrack::ENERGETIC_ARCADE:
+            return true;
+        default:
+            return false;
+    }
+}
+
 void SoundManager::initProceduralSounds() {
     const uint32_t SR = 22050;
 
@@ -1069,31 +1103,37 @@ void SoundManager::applyVolumeScales() {
 }
 
 void SoundManager::setTargetMusic(MusicTrack track) {
+    if (m_targetMusicTrack == track) return;
     m_targetMusicTrack = track;
-    if (m_raceMusicPlayer) {
-        if (track == MusicTrack::POKEMON_CHIPTUNE) {
-            QString path = makeAudioPath("music_pokemon");
-            m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
-            m_raceMusicPlayer->play();
-        } else if (track == MusicTrack::SOOTHING_PASTORAL) {
-            QString path = makeAudioPath("music_soothing");
-            m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
-            m_raceMusicPlayer->play();
-        } else if (track == MusicTrack::EDGY_SYNTHWAVE) {
-            QString path = makeAudioPath("music_edgy");
-            m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
-            m_raceMusicPlayer->play();
-        } else if (track == MusicTrack::ENERGETIC_ARCADE || track == MusicTrack::RACE) {
-            QString path = makeAudioPath("music_race");
-            m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
-            m_raceMusicPlayer->play();
-        } else if (track == MusicTrack::MENU) {
-            QString path = makeAudioPath("music_menu");
-            if (m_menuMusicPlayer) {
-                m_menuMusicPlayer->setSource(QUrl::fromLocalFile(path));
-                m_menuMusicPlayer->play();
-            }
+
+    const QString path = trackAssetPath(track);
+    if (path.isEmpty()) return;
+
+    if (track == MusicTrack::MENU || track == MusicTrack::GARAGE || track == MusicTrack::GAME_OVER) {
+        if (m_menuMusicPlayer) {
+            m_menuMusicPlayer->setSource(QUrl::fromLocalFile(path));
+            m_menuMusicPlayer->play();
         }
+        if (m_sndMenuMusic) {
+            m_sndMenuMusic->setSource(QUrl::fromLocalFile(path));
+            m_sndMenuMusic->setLoopCount(QSoundEffect::Infinite);
+        }
+        uint32_t fileSampleRate = 22050;
+        loadValidatedWav(path, m_bankMenuMusic, fileSampleRate);
+        return;
+    }
+
+    if (!isRaceMusicTrack(track)) return;
+
+    if (m_raceMusicPlayer) {
+        m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
+        m_raceMusicPlayer->play();
+    }
+
+    uint32_t fileSampleRate = 22050;
+    if (loadValidatedWav(path, m_bankRaceMusic, fileSampleRate) && m_sndRaceMusic) {
+        m_sndRaceMusic->setSource(QUrl::fromLocalFile(path));
+        m_sndRaceMusic->setLoopCount(QSoundEffect::Infinite);
     }
 }
 
@@ -1241,7 +1281,9 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     m_currentBiome = terrain.getBiome();
 
     // 2. Music State Automation & Crossfading
-    if (state == Core::StateType::MAIN_MENU || state == Core::StateType::GARAGE || state == Core::StateType::STAGE_SELECT) {
+    if (state == Core::StateType::GARAGE) {
+        setTargetMusic(MusicTrack::GARAGE);
+    } else if (state == Core::StateType::MAIN_MENU || state == Core::StateType::STAGE_SELECT) {
         setTargetMusic(MusicTrack::MENU);
     } else if (state == Core::StateType::GAMEPLAY || state == Core::StateType::MULTIPLAYER_RACE ||
                state == Core::StateType::ONLINE_RACE || state == Core::StateType::PAUSED) {
@@ -1251,8 +1293,9 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     }
 
     float crossfadeRate = 4.0f * dt;
-    float targetMenuVol = (m_targetMusicTrack == MusicTrack::MENU) ? 1.0f : 0.0f;
-    float targetRaceVol = (m_targetMusicTrack == MusicTrack::RACE) ? ((state == Core::StateType::PAUSED) ? 0.35f : 1.0f) : 0.0f;
+    float targetMenuVol = (m_targetMusicTrack == MusicTrack::MENU || m_targetMusicTrack == MusicTrack::GARAGE ||
+                           m_targetMusicTrack == MusicTrack::GAME_OVER) ? 1.0f : 0.0f;
+    float targetRaceVol = isRaceMusicTrack(m_targetMusicTrack) ? ((state == Core::StateType::PAUSED) ? 0.35f : 1.0f) : 0.0f;
 
     m_menuMusicVol += (targetMenuVol - m_menuMusicVol) * std::min(1.0f, crossfadeRate);
     m_raceMusicVol += (targetRaceVol - m_raceMusicVol) * std::min(1.0f, crossfadeRate);

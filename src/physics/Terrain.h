@@ -47,12 +47,13 @@ class Terrain {
 public:
     Terrain();
 
-    void setBiome(const std::string& biomeId);
+    void setBiome(const std::string& biomeId, int level = 0);
     void setTestIncline(float angleDeg);
     void setTestEnvironment(float gravity, float airDensity);
     void setTestSurface(SurfaceType type);
     void clearTestSurface();
     const std::string& getBiome() const { return m_biomeId; }
+    int level() const { return m_level; }
     const BiomeSpec& getBiomeSpec() const { return m_spec; }
     const TrackRecipe& getTrackRecipe() const { return m_recipe; }
     float getTrackLength() const { return m_recipe.length; }
@@ -90,6 +91,7 @@ public:
 
 private:
     std::string m_biomeId;
+    int m_level = 0;
     BiomeSpec m_spec;
     TrackRecipe m_recipe;
     float m_friction;

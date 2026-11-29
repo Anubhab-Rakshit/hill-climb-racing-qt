@@ -2,6 +2,7 @@
 #include "Terrain.h"
 #include <cmath>
 #include <algorithm>
+#include <map>
 #include <sstream>
 
 namespace Physics {
@@ -249,6 +250,36 @@ bool BiomeRegistry::exists(const std::string& id) {
         if (b.id == id) return true;
     }
     return false;
+}
+
+const LevelSpec& BiomeRegistry::getLevelSpec(const std::string& biomeId, int levelIndex) {
+    static std::map<std::string, std::vector<LevelSpec>> s_levels;
+    auto it = s_levels.find(biomeId);
+    if (it == s_levels.end()) {
+        const BiomeSpec& biome = getBiome(biomeId);
+        static const float kLengths[5] = {550.0f, 750.0f, 1000.0f, 1300.0f, 1650.0f};
+        std::vector<LevelSpec> levels;
+        const int count = std::min(5, static_cast<int>(biome.checkpoints.size()));
+        for (int level = 1; level <= count; ++level) {
+            const CheckpointInfo& cp = biome.checkpoints[level - 1];
+            LevelSpec spec;
+            spec.levelIndex = level;
+            spec.name = cp.name;
+            spec.subtitle = cp.subtitle;
+            spec.lengthMeters = kLengths[level - 1];
+            spec.completionRewardCoins = cp.coinReward;
+            spec.checkpoints.push_back({1, spec.lengthMeters * 0.34f, "CHECKPOINT 1", "First Split", 0, false});
+            spec.checkpoints.push_back({2, spec.lengthMeters * 0.67f, "CHECKPOINT 2", "Second Split", 0, false});
+            spec.checkpoints.push_back({3, spec.lengthMeters, cp.name, cp.subtitle, cp.coinReward, true});
+            levels.push_back(spec);
+        }
+        it = s_levels.emplace(biomeId, std::move(levels)).first;
+    }
+    if (levelIndex >= 1 && levelIndex <= static_cast<int>(it->second.size())) {
+        return it->second[levelIndex - 1];
+    }
+    static LevelSpec fallback{1, "LEVEL 1", "Stage Course", 600.0f, 2000, {}};
+    return fallback;
 }
 
 TerrainValidator::ValidationResult TerrainValidator::validateBiome(const std::string& biomeId) {

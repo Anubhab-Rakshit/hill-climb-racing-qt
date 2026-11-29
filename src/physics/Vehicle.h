@@ -210,6 +210,7 @@ private:
     bool m_frontContact;
     bool m_chassisContact;
     bool m_driverDown;
+    float m_crashContactTimer = 0.0f;
 
     float m_rearSlipSpeed = 0.0f;
     float m_frontSlipSpeed = 0.0f;

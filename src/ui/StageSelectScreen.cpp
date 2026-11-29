@@ -39,6 +39,8 @@ StageSelectScreen::StageSelectScreen()
     , m_btnBack(20, 14, 110, 36, "< MENU", 0xFF37474F)
     , m_btnPrevPage(0, 0, 80, 28, "< PREV", 0xFF263238)
     , m_btnNextPage(0, 0, 80, 28, "NEXT >", 0xFF263238)
+    , m_btnPrevLevel(0, 0, 70, 28, "LVL <", 0xFF263238)
+    , m_btnNextLevel(0, 0, 70, 28, "LVL >", 0xFF263238)
 {
     m_btnBack.setKeyHint("ESC");
     for (int i = 0; i < 9; ++i) {
@@ -46,7 +48,7 @@ StageSelectScreen::StageSelectScreen()
         m_btnStageAction[i].setKeyHint("ENTER");
         std::string sId = s_stages[i].id;
         m_btnStageAction[i].setOnClick([this, sId]() {
-            if (m_onSelectStage) m_onSelectStage(sId);
+            if (m_onSelectStage) m_onSelectStage(sId, m_selectedLevel);
         });
     }
 
@@ -57,6 +59,8 @@ void StageSelectScreen::setButtonSound(std::function<void()> cb) {
     m_btnBack.setOnSound(cb);
     m_btnPrevPage.setOnSound(cb);
     m_btnNextPage.setOnSound(cb);
+    m_btnPrevLevel.setOnSound(cb);
+    m_btnNextLevel.setOnSound(cb);
     for (int i = 0; i < 9; ++i) {
         m_btnStageAction[i].setOnSound(cb);
     }
@@ -73,6 +77,10 @@ void StageSelectScreen::setDimensions(int width, int height) {
     m_btnPrevPage.setSize(75, 26);
     m_btnNextPage.setPosition(cx + 55, 54);
     m_btnNextPage.setSize(75, 26);
+    m_btnPrevLevel.setPosition(cx - 235, 54);
+    m_btnPrevLevel.setSize(70, 26);
+    m_btnNextLevel.setPosition(cx + 165, 54);
+    m_btnNextLevel.setSize(70, 26);
 
     int cardW = (width >= 1200) ? 320 : 270;
     int cardGap = (width >= 1200) ? 30 : 20;
@@ -108,6 +116,8 @@ void StageSelectScreen::onMouseMove(int px, int py) {
     m_btnBack.onMouseMove(px, py);
     m_btnPrevPage.onMouseMove(px, py);
     m_btnNextPage.onMouseMove(px, py);
+    m_btnPrevLevel.onMouseMove(px, py);
+    m_btnNextLevel.onMouseMove(px, py);
 
     int startIdx = m_page * 3;
     for (int i = startIdx; i < startIdx + 3; ++i) {
@@ -119,6 +129,8 @@ bool StageSelectScreen::onMouseDown(int px, int py, Core::ProfileManager& profil
     if (m_btnBack.onMouseDown(px, py)) return true;
     if (m_btnPrevPage.onMouseDown(px, py)) return true;
     if (m_btnNextPage.onMouseDown(px, py)) return true;
+    if (m_btnPrevLevel.onMouseDown(px, py)) return true;
+    if (m_btnNextLevel.onMouseDown(px, py)) return true;
 
     int startIdx = m_page * 3;
     for (int i = startIdx; i < startIdx + 3; ++i) {
@@ -148,6 +160,16 @@ void StageSelectScreen::onMouseUp(int px, int py) {
         m_page = std::min(2, m_page + 1);
     }
     m_btnNextPage.onMouseUp(px, py);
+
+    if (m_btnPrevLevel.isPressed() && m_btnPrevLevel.contains(px, py)) {
+        m_selectedLevel = std::max(1, m_selectedLevel - 1);
+    }
+    m_btnPrevLevel.onMouseUp(px, py);
+
+    if (m_btnNextLevel.isPressed() && m_btnNextLevel.contains(px, py)) {
+        m_selectedLevel = std::min(5, m_selectedLevel + 1);
+    }
+    m_btnNextLevel.onMouseUp(px, py);
 
     int startIdx = m_page * 3;
     for (int i = startIdx; i < startIdx + 3; ++i) {
@@ -304,7 +326,16 @@ void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileMan
     m_btnNextPage.setBaseColor((m_page < 2) ? 0xFF2A394A : 0xFF1E2834);
     m_btnNextPage.render(fb, 1);
 
-    std::string pageStr = "PAGE " + std::to_string(m_page + 1) + " OF 3";
+    m_btnPrevLevel.setEnabled(m_selectedLevel > 1);
+    m_btnPrevLevel.setBaseColor((m_selectedLevel > 1) ? 0xFF2A394A : 0xFF1E2834);
+    m_btnPrevLevel.render(fb, 1);
+
+    m_btnNextLevel.setEnabled(m_selectedLevel < 5);
+    m_btnNextLevel.setBaseColor((m_selectedLevel < 5) ? 0xFF2A394A : 0xFF1E2834);
+    m_btnNextLevel.render(fb, 1);
+
+    std::string pageStr = "PAGE " + std::to_string(m_page + 1) + " OF 3   LEVEL " +
+                          std::to_string(m_selectedLevel) + " / 5";
     Graphics::RasterFont::drawStringCentered(fb, cx, 58, pageStr, Theme::CYAN_UPGRADE, 1);
 
     // Illuminated Page Navigation Dots

@@ -17,7 +17,8 @@ enum class StateType {
     ACHIEVEMENTS,
     GRAND_PRIX_CHALLENGE,
     PAUSED,
-    GAME_OVER
+    GAME_OVER,
+    LEVEL_COMPLETE
 };
 
 class GameEngine;
