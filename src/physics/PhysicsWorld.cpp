@@ -124,6 +124,8 @@ void PhysicsWorld::reset(const std::string& biomeId,
     m_airTimer = 0.0f;
     m_wheelieTimer = 0.0f;
     m_cumulativeRotation = 0.0f;
+    m_lastAirAngle1 = 0.0f;
+    m_wasAirborne1 = false;
     m_gameOver = false;
     m_gameOverReason = "";
     m_deformAccum = 0.0f;
@@ -152,6 +154,8 @@ void PhysicsWorld::reset(const std::string& biomeId,
         m_airTimer2 = 0.0f;
         m_wheelieTimer2 = 0.0f;
         m_cumulativeRotation2 = 0.0f;
+        m_lastAirAngle2 = 0.0f;
+        m_wasAirborne2 = false;
         m_gameOver2 = false;
         m_gameOverReason2 = "";
         m_winner = 0;
@@ -253,8 +257,10 @@ void PhysicsWorld::step(float dt, const Core::ProfileManager& profile) {
         checkItemCollisionsForVehicle(m_vehicle2, false);
 
         // Stunt evaluation for both
-        updateStuntsForVehicle(m_vehicle, dt, m_airTimer, m_wheelieTimer, m_totalAirTime, m_cumulativeRotation, m_flips, true);
-        updateStuntsForVehicle(m_vehicle2, dt, m_airTimer2, m_wheelieTimer2, m_totalAirTime2, m_cumulativeRotation2, m_flips2, false);
+        updateStuntsForVehicle(m_vehicle, dt, m_airTimer, m_wheelieTimer, m_totalAirTime, m_cumulativeRotation, m_flips,
+                               m_lastAirAngle1, m_wasAirborne1, true);
+        updateStuntsForVehicle(m_vehicle2, dt, m_airTimer2, m_wheelieTimer2, m_totalAirTime2, m_cumulativeRotation2, m_flips2,
+                               m_lastAirAngle2, m_wasAirborne2, false);
 
         // Check crash and fuel conditions
         if (!m_gameOver) {
@@ -479,11 +485,13 @@ void PhysicsWorld::checkCheckpointsForVehicle(Vehicle& veh, int& lastCp, bool is
 }
 
 void PhysicsWorld::updateStunts(float dt) {
-    updateStuntsForVehicle(m_vehicle, dt, m_airTimer, m_wheelieTimer, m_totalAirTime, m_cumulativeRotation, m_flips, true);
+    updateStuntsForVehicle(m_vehicle, dt, m_airTimer, m_wheelieTimer, m_totalAirTime, m_cumulativeRotation, m_flips,
+                           m_lastAirAngle1, m_wasAirborne1, true);
 }
 
 void PhysicsWorld::updateStuntsForVehicle(Vehicle& veh, float dt, float& airTimer, float& wheelieTimer,
                                          float& totalAirTime, float& cumulativeRotation, int& flips,
+                                         float& lastChassisAngle, bool& wasAirborne,
                                          bool isP1) {
     bool isAirborne = veh.isAirborne();
 
@@ -492,13 +500,25 @@ void PhysicsWorld::updateStuntsForVehicle(Vehicle& veh, float dt, float& airTime
         airTimer += dt;
         totalAirTime += dt;
 
-        float dTheta = veh.chassisAngularVel() * dt;
-        cumulativeRotation += dTheta;
+        float currentAngle = veh.chassisAngle();
+        if (!wasAirborne) {
+            // First tick becoming airborne: sync starting reference angle exactly
+            lastChassisAngle = currentAngle;
+            cumulativeRotation = 0.0f;
+            wasAirborne = true;
+        } else {
+            // Compute shortest angular displacement in (-pi, pi] to track continuous rotation
+            float deltaTheta = std::remainder(currentAngle - lastChassisAngle, 2.0f * static_cast<float>(M_PI));
+            cumulativeRotation += deltaTheta;
+            lastChassisAngle = currentAngle;
+        }
 
-        // Check for 360-degree Backflip
-        if (cumulativeRotation >= 2.0f * static_cast<float>(M_PI)) {
+        const float kTwoPi = 2.0f * static_cast<float>(M_PI);
+
+        // Check for 360-degree Backflip (Counter-clockwise rotation in physics coordinates)
+        while (cumulativeRotation >= kTwoPi) {
             flips++;
-            cumulativeRotation -= 2.0f * static_cast<float>(M_PI);
+            cumulativeRotation -= kTwoPi;
             veh.addFuel(15.0f); // Bonus fuel reward for daring stunts!
             veh.addNitro(30.0f);
             if (isP1) {
@@ -508,10 +528,10 @@ void PhysicsWorld::updateStuntsForVehicle(Vehicle& veh, float dt, float& airTime
                 }
             }
         }
-        // Check for 360-degree Frontflip
-        else if (cumulativeRotation <= -2.0f * static_cast<float>(M_PI)) {
+        // Check for 360-degree Frontflip (Clockwise rotation in physics coordinates)
+        while (cumulativeRotation <= -kTwoPi) {
             flips++;
-            cumulativeRotation += 2.0f * static_cast<float>(M_PI);
+            cumulativeRotation += kTwoPi;
             veh.addFuel(20.0f); // Bonus fuel reward for frontflip!
             veh.addNitro(40.0f);
             if (isP1) {
@@ -522,6 +542,7 @@ void PhysicsWorld::updateStuntsForVehicle(Vehicle& veh, float dt, float& airTime
             }
         }
     } else {
+        wasAirborne = false;
         // Air Time landing bonus
         if (airTimer >= 1.2f && isP1) {
             int airBonus = static_cast<int>(airTimer * 180.0f);

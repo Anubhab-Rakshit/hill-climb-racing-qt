@@ -610,15 +610,11 @@ struct Vehicle::Box2DVehicleSim {
         applyControls(effectiveGas, effectiveBrake, effectiveReverse, brakePressure, profile, terrain);
         applyAerodynamics(terrain, profile);
 
-        const int before = world.stepCount();
+        cachePreviousState();
         world.step(dt);
-        if (world.stepCount() == before) {
-            return;
-        }
 
         clampSuspension(rearJoint, rearWheel);
         clampSuspension(frontJoint, frontWheel);
-        cachePreviousState();
         syncFromBox2D(terrain);
         updateDriverRagdoll();
     }

@@ -185,8 +185,8 @@ void SpriteRenderer::renderVehicle(Framebuffer& fb, const Camera& cam, const Phy
     float wheelScale = (vehicle.rearWheelRadius() * zoom) / config.wheelSpriteRadius;
     float wAnchorX = wheelImg.width() * 0.5f;
     float wAnchorY = wheelImg.height() * 0.5f;
-    blitRotated(fb, wheelImg, rearWheelScr.x, rearWheelScr.y, wAnchorX, wAnchorY, vehicle.interpolatedRearWheelAngle(alpha), wheelScale, opacity);
-    blitRotated(fb, wheelImg, frontWheelScr.x, frontWheelScr.y, wAnchorX, wAnchorY, vehicle.interpolatedFrontWheelAngle(alpha), wheelScale, opacity);
+    blitRotated(fb, wheelImg, rearWheelScr.x, rearWheelScr.y, wAnchorX, wAnchorY, -vehicle.interpolatedRearWheelAngle(alpha), wheelScale, opacity);
+    blitRotated(fb, wheelImg, frontWheelScr.x, frontWheelScr.y, wAnchorX, wAnchorY, -vehicle.interpolatedFrontWheelAngle(alpha), wheelScale, opacity);
 
     // 5. Render Driver with Physics Inertia (if not already integrated into bespoke vehicle asset)
     if (!config.hasIntegratedDriver) {
