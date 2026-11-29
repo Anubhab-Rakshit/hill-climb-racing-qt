@@ -158,8 +158,14 @@ private:
     void updateStunts(float dt);
     void updateStuntsForVehicle(Vehicle& veh, float dt, float& airTimer, float& wheelieTimer,
                                 float& totalAirTime, float& cumulativeRotation, int& flips,
+                                float& lastChassisAngle, bool& wasAirborne,
                                 bool isP1);
     void updateMultiplayerRules();
+private:
+    float m_lastAirAngle1 = 0.0f;
+    bool m_wasAirborne1 = false;
+    float m_lastAirAngle2 = 0.0f;
+    bool m_wasAirborne2 = false;
 };
 
 } // namespace Physics
