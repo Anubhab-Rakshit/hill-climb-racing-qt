@@ -6,6 +6,10 @@
 #include <cmath>
 #include <string>
 #include <algorithm>
+#include <QPainter>
+#include <QPainterPath>
+#include <QLinearGradient>
+#include <QPen>
 
 namespace UI {
 
@@ -178,74 +182,63 @@ void StageSelectScreen::onMouseUp(int px, int py) {
 }
 
 void StageSelectScreen::drawStageThumbnail(Graphics::Framebuffer& fb, int x, int y, int w, int h, int stageIdx) {
-    fb.fillRect(x, y, w, h, 0xFF05080E);
+    auto toQCol = [](uint32_t argb) {
+        return QColor(static_cast<int>((argb >> 16) & 0xFF),
+                      static_cast<int>((argb >> 8) & 0xFF),
+                      static_cast<int>(argb & 0xFF), 255);
+    };
 
-    for (int px = 0; px < w; ++px) {
-        float t = static_cast<float>(px) / w;
-        float hillY = 0.0f;
-        uint32_t skyCol = 0;
-        uint32_t groundCol = 0;
-        uint32_t subCol = 0;
+    uint32_t skyTop = 0xFF1E88E5, skyBot = 0xFF90CAF9, groundCol = 0xFF43A047, subCol = 0xFF2E7D32;
+    float freq = 6.28f, spd = 1.2f, amp = 14.0f, baseFrac = 0.56f;
 
-        if (stageIdx == 0) { // Countryside
-            skyCol = 0xFF42A5F5;
-            groundCol = 0xFF43A047;
-            subCol = 0xFF2E7D32;
-            hillY = std::sin(t * 6.28f + m_animTime * 1.5f) * 14.0f + h * 0.55f;
-        } else if (stageIdx == 1) { // Desert
-            skyCol = 0xFFFFB74D;
-            groundCol = 0xFFFFA000;
-            subCol = 0xFFE65100;
-            hillY = std::sin(t * 8.0f + m_animTime * 0.8f) * 18.0f + h * 0.52f;
-        } else if (stageIdx == 2) { // Arctic
-            skyCol = 0xFF546E7A;
-            groundCol = 0xFF80DEEA;
-            subCol = 0xFF4DD0E1;
-            hillY = std::sin(t * 7.0f + m_animTime * 0.6f) * 16.0f + h * 0.56f;
-        } else if (stageIdx == 3) { // Mountain
-            skyCol = 0xFF263238;
-            groundCol = 0xFF546E7A;
-            subCol = 0xFF37474F;
-            hillY = std::sin(t * 12.0f) * 22.0f + h * 0.50f;
-        } else if (stageIdx == 4) { // Moon
-            skyCol = 0xFF070B14;
-            groundCol = 0xFF90A4AE;
-            subCol = 0xFF607D8B;
-            hillY = std::sin(t * 4.0f) * 12.0f + h * 0.60f;
-        } else if (stageIdx == 5) { // Volcano
-            skyCol = 0xFF2B0A0A;
-            groundCol = 0xFFD32F2F;
-            subCol = 0xFFB71C1C;
-            hillY = std::sin(t * 10.0f + m_animTime * 1.1f) * 20.0f + h * 0.53f;
-        } else if (stageIdx == 6) { // Neon Highway
-            skyCol = 0xFF120024;
-            groundCol = 0xFF00E5FF;
-            subCol = 0xFFFF007F;
-            hillY = std::sin(t * 9.0f + m_animTime * 1.8f) * 16.0f + h * 0.54f;
-        } else if (stageIdx == 7) { // Super Countryside
-            skyCol = 0xFF0288D1;
-            groundCol = 0xFF00E676;
-            subCol = 0xFF00C853;
-            hillY = std::sin(t * 5.0f + m_animTime * 1.2f) * 26.0f + h * 0.48f;
-        } else { // Changing Seasons
-            skyCol = 0xFF37474F;
-            groundCol = (t < 0.25f) ? 0xFF81C784 : (t < 0.5f) ? 0xFFFFD54F : (t < 0.75f) ? 0xFFFF7043 : 0xFFFFFFFF;
-            subCol = 0xFF5D4037;
-            hillY = std::sin(t * 7.0f + m_animTime * 0.9f) * 15.0f + h * 0.55f;
+    if (stageIdx == 1) { skyTop = 0xFFE65100; skyBot = 0xFFFFCC80; groundCol = 0xFFFFB300; subCol = 0xFFBF360C; freq = 8.0f; spd = 0.8f; amp = 16.0f; }
+    else if (stageIdx == 2) { skyTop = 0xFF263238; skyBot = 0xFF80DEEA; groundCol = 0xFFE0F7FA; subCol = 0xFF4DD0E1; freq = 7.0f; spd = 0.6f; amp = 15.0f; }
+    else if (stageIdx == 3) { skyTop = 0xFF1A232E; skyBot = 0xFF546E7A; groundCol = 0xFF90A4AE; subCol = 0xFF37474F; freq = 11.0f; spd = 0.2f; amp = 20.0f; }
+    else if (stageIdx == 4) { skyTop = 0xFF04070E; skyBot = 0xFF1B263B; groundCol = 0xFFB0BEC5; subCol = 0xFF546E7A; freq = 4.5f; spd = 0.0f; amp = 11.0f; baseFrac = 0.62f; }
+    else if (stageIdx == 5) { skyTop = 0xFF1F0606; skyBot = 0xFF7F1D1D; groundCol = 0xFFFF3D00; subCol = 0xFF4E1111; freq = 9.5f; spd = 1.0f; amp = 18.0f; }
+    else if (stageIdx == 6) { skyTop = 0xFF0D001A; skyBot = 0xFF4A148C; groundCol = 0xFF00E5FF; subCol = 0xFF880E4F; freq = 8.5f; spd = 1.6f; amp = 15.0f; }
+    else if (stageIdx == 7) { skyTop = 0xFF01579B; skyBot = 0xFF4FC3F7; groundCol = 0xFF00E676; subCol = 0xFF00897B; freq = 5.5f; spd = 1.1f; amp = 22.0f; }
+    else if (stageIdx >= 8) { skyTop = 0xFF263238; skyBot = 0xFF78909C; groundCol = 0xFFFFD54F; subCol = 0xFF5D4037; freq = 7.0f; spd = 0.9f; amp = 15.0f; }
+
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        const QRectF thumbRect(x, y, w, h);
+        QPainterPath clip;
+        clip.addRoundedRect(thumbRect, 6.0, 6.0);
+        p.setClipPath(clip);
+
+        // Smooth sky gradient
+        QLinearGradient skyGrad(x, y, x, y + h);
+        skyGrad.setColorAt(0.0, toQCol(skyTop));
+        skyGrad.setColorAt(1.0, toQCol(skyBot));
+        p.fillRect(thumbRect, skyGrad);
+
+        // Smooth curved hill body + top crest ribbon
+        QPainterPath hillPath;
+        QPainterPath ridgePath;
+        hillPath.moveTo(x, y + h);
+        for (int px = 0; px <= w; px += 4) {
+            float t = static_cast<float>(px) / static_cast<float>(w);
+            qreal hy = y + std::sin(t * freq + m_animTime * spd) * amp + h * baseFrac;
+            hillPath.lineTo(x + px, hy);
+            if (px == 0) ridgePath.moveTo(x + px, hy);
+            else ridgePath.lineTo(x + px, hy);
         }
+        hillPath.lineTo(x + w, y + h);
+        hillPath.closeSubpath();
 
-        int hy = static_cast<int>(hillY);
-        for (int py = 0; py < h; ++py) {
-            uint32_t col;
-            if (py < hy) {
-                col = skyCol;
-            } else if (py - hy < 6) {
-                col = groundCol;
-            } else {
-                col = subCol;
-            }
-            fb.setPixelFast(x + px, y + py, col);
-        }
+        QLinearGradient groundGrad(x, y + h * 0.45, x, y + h);
+        groundGrad.setColorAt(0.0, toQCol(subCol));
+        groundGrad.setColorAt(1.0, toQCol(subCol).darker(150));
+        p.setPen(Qt::NoPen);
+        p.setBrush(groundGrad);
+        p.drawPath(hillPath);
+
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(toQCol(groundCol), 5.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(ridgePath);
     }
 
     // Special thumbnail decorative elements

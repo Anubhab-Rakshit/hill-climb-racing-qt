@@ -1,4 +1,5 @@
 #include "ParticleSystem.h"
+#include "ThreadPool.h"
 #include <cstdlib>
 #include <cmath>
 #include <algorithm>
@@ -229,52 +230,61 @@ void ParticleSystem::emitCrashExplosion(const Physics::Vec2& worldPos, int count
 }
 
 void ParticleSystem::update(float dt) {
-    for (size_t i = 0; i < m_particles.size(); ) {
-        m_particles[i].life += dt;
-        if (m_particles[i].life >= m_particles[i].maxLife) {
-            m_particles[i] = m_particles.back();
-            m_particles.pop_back();
-            continue;
+    const size_t count = m_particles.size();
+    if (count == 0) return;
+
+    // Tight cache-local integration (<320 particles; avoids per-frame futex wakeups)
+    {
+        for (size_t i = 0; i < count; ++i) {
+            auto& p = m_particles[i];
+            p.life += dt;
+            if (p.life >= p.maxLife) continue;
+
+            p.angle += p.angularVel * dt;
+            switch (p.type) {
+                case ParticleType::DIRT_CLOD:
+                    p.vel.y -= 22.0f * dt;
+                    p.vel.x *= 0.94f;
+                    break;
+                case ParticleType::GRASS_FLECK:
+                    p.vel.y -= 10.0f * dt;
+                    p.vel.x *= 0.92f;
+                    break;
+                case ParticleType::DUST_PUFF:
+                    p.size += 2.0f * dt;
+                    p.vel *= 0.88f;
+                    p.vel.y += 0.2f * dt;
+                    break;
+                case ParticleType::SMOKE:
+                    p.size += 1.8f * dt;
+                    p.vel.y += 0.3f * dt;
+                    p.vel.x *= 0.90f;
+                    break;
+                case ParticleType::SPARKLE:
+                    p.vel *= 0.86f;
+                    break;
+                case ParticleType::NITRO_FLAME:
+                    p.vel *= 0.82f;
+                    p.size = std::max(0.6f, p.size - 3.5f * dt);
+                    break;
+                case ParticleType::DEBRIS:
+                    p.vel.y -= 26.0f * dt;
+                    p.vel.x *= 0.95f;
+                    break;
+            }
+            p.pos += p.vel * dt;
         }
-
-        auto& p = m_particles[i];
-        p.angle += p.angularVel * dt;
-
-        switch (p.type) {
-            case ParticleType::DIRT_CLOD:
-                p.vel.y -= 22.0f * dt; // Strong downward gravity pulls clods directly to ground
-                p.vel.x *= 0.94f;
-                break;
-            case ParticleType::GRASS_FLECK:
-                p.vel.y -= 10.0f * dt;
-                p.vel.x *= 0.92f;
-                break;
-            case ParticleType::DUST_PUFF:
-                p.size += 2.0f * dt;   // Subtle gentle expansion
-                p.vel *= 0.88f;        // Drag
-                p.vel.y += 0.2f * dt;
-                break;
-            case ParticleType::SMOKE:
-                p.size += 1.8f * dt;
-                p.vel.y += 0.3f * dt;
-                p.vel.x *= 0.90f;
-                break;
-            case ParticleType::SPARKLE:
-                p.vel *= 0.86f;
-                break;
-            case ParticleType::NITRO_FLAME:
-                p.vel *= 0.82f;
-                p.size = std::max(0.6f, p.size - 3.5f * dt);
-                break;
-            case ParticleType::DEBRIS:
-                p.vel.y -= 26.0f * dt; // Strong gravity
-                p.vel.x *= 0.95f;
-                break;
-        }
-
-        p.pos += p.vel * dt;
-        ++i;
     }
+
+    // Compact expired particles in O(N)
+    size_t writeIdx = 0;
+    for (size_t i = 0; i < count; ++i) {
+        if (m_particles[i].life < m_particles[i].maxLife) {
+            if (writeIdx != i) m_particles[writeIdx] = m_particles[i];
+            ++writeIdx;
+        }
+    }
+    m_particles.resize(writeIdx);
 }
 
 void ParticleSystem::render(Framebuffer& fb, const Camera& cam) {

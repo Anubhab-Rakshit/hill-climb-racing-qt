@@ -1,9 +1,28 @@
 #include "RetroButton.h"
 #include "RasterFont.h"
 #include "UITheme.h"
+
+#include <QColor>
+#include <QLinearGradient>
+#include <QPainter>
+#include <QPainterPath>
+#include <QFont>
+#include <QFontMetrics>
+#include <QPen>
 #include <algorithm>
 
 namespace UI {
+
+namespace {
+
+QColor toQColor(uint32_t argb) {
+    return QColor(static_cast<int>((argb >> 16) & 0xFF),
+                  static_cast<int>((argb >> 8) & 0xFF),
+                  static_cast<int>(argb & 0xFF),
+                  static_cast<int>((argb >> 24) & 0xFF));
+}
+
+} // namespace
 
 RetroButton::RetroButton(int x, int y, int w, int h, const std::string& text, uint32_t baseColor)
     : m_x(x)
@@ -45,12 +64,8 @@ void RetroButton::onMouseUp(int px, int py) {
     }
     if (m_pressed && contains(px, py)) {
         m_pressed = false;
-        if (m_onSound) {
-            m_onSound();
-        }
-        if (m_onClick) {
-            m_onClick();
-        }
+        if (m_onSound) m_onSound();
+        if (m_onClick) m_onClick();
     }
     m_pressed = false;
 }
@@ -58,102 +73,156 @@ void RetroButton::onMouseUp(int px, int py) {
 void RetroButton::render(Graphics::Framebuffer& fb, int fontScale) {
     if (m_w <= 0 || m_h <= 0) return;
 
-    // Drop shadow under button
-    fb.fillRect(m_x + 2, m_y + 2, m_w, m_h, 0x6605080E);
+    const qreal radius = std::min<qreal>(10.0, m_h * 0.30);
+    const int pressOffset = (m_enabled && m_pressed) ? 2 : 0;
 
-    if (!m_enabled) {
-        // Disabled / Locked appearance with hatched diagonal stripes
-        uint32_t disBg = 0xFF1C242E;
-        uint32_t disBorder = 0xFF2A3644;
-        fb.fillRect(m_x, m_y, m_w, m_h, disBg);
-        fb.drawRect(m_x, m_y, m_w, m_h, disBorder);
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
 
-        // Hatched diagonal scanlines
-        for (int d = -m_h; d < m_w; d += 8) {
-            for (int sy = 0; sy < m_h; ++sy) {
-                int sx = d + sy;
-                if (sx >= 0 && sx < m_w) {
-                    fb.setPixelFast(m_x + sx, m_y + sy, 0xFF151C24);
-                }
-            }
+        const QRectF bodyRect(m_x, m_y + pressOffset, m_w, m_h - pressOffset * 0.5);
+
+        // 1. Soft elevated drop shadow
+        if (!m_pressed) {
+            QRectF shadowRect(m_x + 1.0, m_y + 3.0, m_w, m_h);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(5, 9, 16, 125));
+            p.drawRoundedRect(shadowRect, radius, radius);
         }
 
-        int textYOffset = (m_h - Graphics::RasterFont::getTextHeight(fontScale)) / 2;
-        int cx = m_x + m_w / 2;
-        int cy = m_y + textYOffset;
-        Graphics::RasterFont::drawStringCentered(fb, cx + 1, cy + 1, m_text, 0xFF0A0F15, fontScale);
-        Graphics::RasterFont::drawStringCentered(fb, cx, cy, m_text, 0xFF546E7A, fontScale);
-        return;
+        if (!m_enabled) {
+            QLinearGradient disGrad(bodyRect.topLeft(), bodyRect.bottomLeft());
+            disGrad.setColorAt(0.0, QColor(36, 46, 58, 235));
+            disGrad.setColorAt(1.0, QColor(22, 29, 38, 240));
+            p.setBrush(disGrad);
+            p.setPen(QPen(QColor(60, 75, 92, 180), 1.2));
+            p.drawRoundedRect(bodyRect, radius, radius);
+        } else {
+            uint32_t baseCol = m_baseColor;
+            if (m_hovered && !m_pressed) {
+                baseCol = Theme::lighten(m_baseColor, 26);
+            } else if (m_pressed) {
+                baseCol = Theme::darken(m_baseColor, 26);
+            }
+
+            // Outer hover glow
+            if (m_hovered && !m_pressed) {
+                QColor glow = toQColor(Theme::lighten(m_baseColor, 60));
+                glow.setAlpha(115);
+                p.setPen(QPen(glow, 2.5));
+                p.setBrush(Qt::NoBrush);
+                p.drawRoundedRect(bodyRect.adjusted(-1.2, -1.2, 1.2, 1.2), radius + 1.5, radius + 1.5);
+            }
+
+            // Rich high-contrast Play Store button gradient (vivid, non-faded)
+            QColor topCol = toQColor(Theme::lighten(baseCol, 28));
+            QColor midCol = toQColor(baseCol);
+            QColor botCol = toQColor(Theme::darken(baseCol, 55));
+            topCol.setAlpha(255);
+            midCol.setAlpha(255);
+            botCol.setAlpha(255);
+
+            QLinearGradient grad(bodyRect.topLeft(), bodyRect.bottomLeft());
+            if (m_pressed) {
+                grad.setColorAt(0.0, botCol);
+                grad.setColorAt(0.5, midCol);
+                grad.setColorAt(1.0, topCol);
+            } else {
+                grad.setColorAt(0.0, topCol);
+                grad.setColorAt(0.48, midCol);
+                grad.setColorAt(1.0, botCol);
+            }
+
+            p.setBrush(grad);
+            p.setPen(QPen(QColor(8, 13, 22, 220), 1.5));
+            p.drawRoundedRect(bodyRect, radius, radius);
+
+            // Upper glass specular reflection band
+            if (!m_pressed) {
+                QPainterPath clipPath;
+                clipPath.addRoundedRect(bodyRect.adjusted(1.5, 1.5, -1.5, -1.5), radius - 1.0, radius - 1.0);
+                p.save();
+                p.setClipPath(clipPath);
+                QRectF glossRect(bodyRect.left() + 2.0, bodyRect.top() + 1.5,
+                                 bodyRect.width() - 4.0, bodyRect.height() * 0.44);
+                QLinearGradient glossGrad(glossRect.topLeft(), glossRect.bottomLeft());
+                glossGrad.setColorAt(0.0, QColor(255, 255, 255, 52));
+                glossGrad.setColorAt(1.0, QColor(255, 255, 255, 0));
+                p.setPen(Qt::NoPen);
+                p.setBrush(glossGrad);
+                p.drawRoundedRect(glossRect, radius * 0.7, radius * 0.7);
+                p.restore();
+            }
+
+            // Crisp inner top rim highlight
+            p.setPen(QPen(QColor(255, 255, 255, m_pressed ? 30 : 95), 1.0));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(bodyRect.adjusted(1.2, 1.2, -1.2, -1.2), std::max<qreal>(2.0, radius - 1.0), std::max<qreal>(2.0, radius - 1.0));
+        }
+
+        // Optional Key Hint Pill Badge (top-right on compact buttons so icons like || never collide)
+        if (!m_keyHint.empty()) {
+            const bool compactBtn = (m_w < 68);
+            int kw = std::max(18, Graphics::RasterFont::getTextWidth(m_keyHint, 1) + 8);
+            int kh = compactBtn ? 11 : 14;
+            int kx = compactBtn ? (m_x + (m_w - kw) / 2) : (m_x + m_w - kw - 6);
+            int ky = compactBtn ? (m_y + 2 + pressOffset) : (m_y + (m_h - kh) / 2 + pressOffset);
+            QRectF keyRect(kx, ky, kw, kh);
+            p.setBrush(QColor(7, 12, 20, 225));
+            p.setPen(QPen(QColor(0, 229, 255, 140), 1.0));
+            p.drawRoundedRect(keyRect, 3.5, 3.5);
+        }
     }
 
-    uint32_t fillCol = m_baseColor;
-    if (m_hovered && !m_pressed) {
-        fillCol = Theme::lighten(m_baseColor, 35);
-    } else if (m_pressed) {
-        fillCol = Theme::darken(m_baseColor, 30);
+    // Auto-fitted crisp button text so labels never overflow borders or collide with key-hint pills
+    const bool compactHintBtn = (!m_keyHint.empty() && m_w < 68);
+    const int keyPillW = (!m_keyHint.empty() && !compactHintBtn)
+                             ? (std::max(18, Graphics::RasterFont::getTextWidth(m_keyHint, 1) + 8) + 12)
+                             : 0;
+    const int availW = std::max(16, m_w - keyPillW - 14);
+    const int textCenterX = m_x + (m_w - keyPillW) / 2;
+
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        int s = std::max(1, fontScale);
+        int pxSize = (s == 1) ? 9 : (s == 2 ? 14 : 14 + (s - 2) * 6);
+        QFont font("DejaVu Sans");
+        font.setStyleHint(QFont::SansSerif);
+        font.setWeight(s >= 2 ? QFont::ExtraBold : QFont::Bold);
+        font.setHintingPreference(QFont::PreferFullHinting);
+
+        const QString qtext = QString::fromStdString(m_text);
+        font.setPixelSize(pxSize);
+        while (pxSize > 8 && QFontMetrics(font).horizontalAdvance(qtext) > availW) {
+            --pxSize;
+            font.setPixelSize(pxSize);
+        }
+        p.setFont(font);
+        const QFontMetrics fm(font);
+        const int tw = fm.horizontalAdvance(qtext);
+        const int drawX = textCenterX - tw / 2;
+        const int drawY = compactHintBtn
+                              ? (m_y + m_h - 6 + pressOffset)
+                              : (m_y + (m_h + fm.ascent() - fm.descent()) / 2 + pressOffset);
+
+        p.setPen(QColor(5, 8, 14, 190));
+        p.drawText(drawX + 1, drawY + 1, qtext);
+
+        uint32_t textCol = !m_enabled ? 0xFF6B7F90 : ((m_hovered && !m_pressed) ? 0xFFFFFFFF : m_textColor);
+        p.setPen(toQColor(textCol));
+        p.drawText(drawX, drawY, qtext);
     }
 
-    uint32_t lightBevel = Theme::lighten(fillCol, 60);
-    uint32_t darkBevel = Theme::darken(fillCol, 70);
-    uint32_t blackBorder = 0xFF080C14;
-
-    // Hover glow border (1px neon border if hovered)
-    if (m_hovered && !m_pressed) {
-        fb.drawRect(m_x - 1, m_y - 1, m_w + 2, m_h + 2, Theme::lighten(m_baseColor, 80));
-    }
-
-    // Outer 1px black border
-    fb.drawRect(m_x, m_y, m_w, m_h, blackBorder);
-
-    // Bevel logic (Inverted if pressed)
-    uint32_t topBevel = m_pressed ? darkBevel : lightBevel;
-    uint32_t botBevel = m_pressed ? lightBevel : darkBevel;
-
-    // Fill body
-    fb.fillRect(m_x + 3, m_y + 3, m_w - 6, m_h - 6, fillCol);
-
-    // Top and Left bevel (2px thick)
-    fb.fillRect(m_x + 1, m_y + 1, m_w - 2, 2, topBevel);
-    fb.fillRect(m_x + 1, m_y + 1, 2, m_h - 2, topBevel);
-
-    // Bottom and Right bevel (2px thick)
-    fb.fillRect(m_x + 1, m_y + m_h - 3, m_w - 2, 2, botBevel);
-    fb.fillRect(m_x + m_w - 3, m_y + 1, 2, m_h - 2, botBevel);
-
-    // Corner pixel notches for arcade aesthetic
-    if (m_cornerNotches) {
-        fb.setPixelFast(m_x + 1, m_y + 1, blackBorder);
-        fb.setPixelFast(m_x + m_w - 2, m_y + 1, blackBorder);
-        fb.setPixelFast(m_x + 1, m_y + m_h - 2, blackBorder);
-        fb.setPixelFast(m_x + m_w - 2, m_y + m_h - 2, blackBorder);
-    }
-
-    // Top highlight specular line (subtle arcade gloss)
-    if (!m_pressed) {
-        fb.fillRect(m_x + 6, m_y + 4, m_w - 12, 1, 0x44FFFFFF);
-    }
-
-    // Text rendering with drop shadow and press offset
-    int textYOffset = (m_h - Graphics::RasterFont::getTextHeight(fontScale)) / 2;
-    int pressOffset = m_pressed ? 2 : 0;
-    int cx = m_x + m_w / 2 + pressOffset;
-    int cy = m_y + textYOffset + pressOffset;
-
-    // Text drop shadow
-    Graphics::RasterFont::drawStringCentered(fb, cx + 1, cy + 1, m_text, 0xFF05080E, fontScale);
-    // Main text
-    uint32_t textCol = (m_hovered && !m_pressed) ? 0xFFFFFFFF : m_textColor;
-    Graphics::RasterFont::drawStringCentered(fb, cx, cy, m_text, textCol, fontScale);
-
-    // Optional Key Hint Badge (e.g. "[ESC]", "[R]", "[A]")
     if (!m_keyHint.empty()) {
-        int kw = Graphics::RasterFont::getTextWidth(m_keyHint, 1) + 6;
-        int kh = 11;
-        int kx = m_x + m_w - kw - 4;
-        int ky = m_y + 3 + pressOffset;
-        fb.fillRect(kx, ky, kw, kh, 0xAA0B121C);
-        fb.drawRect(kx, ky, kw, kh, 0xFF2A3A4E);
-        Graphics::RasterFont::drawStringCentered(fb, kx + kw / 2, ky + 2, m_keyHint, Theme::CYAN_UPGRADE, 1);
+        const bool compactBtn = (m_w < 68);
+        int kw = std::max(18, Graphics::RasterFont::getTextWidth(m_keyHint, 1) + 8);
+        int kh = compactBtn ? 11 : 14;
+        int kx = compactBtn ? (m_x + (m_w - kw) / 2) : (m_x + m_w - kw - 6);
+        int ky = compactBtn ? (m_y + 2 + pressOffset) : (m_y + (m_h - kh) / 2 + pressOffset);
+        Graphics::RasterFont::drawStringCentered(fb, kx + kw / 2, ky + (compactBtn ? 2 : 3), m_keyHint, Theme::CYAN_UPGRADE, 1);
     }
 }
 

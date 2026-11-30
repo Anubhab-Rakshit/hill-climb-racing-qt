@@ -5,6 +5,11 @@
 #include <algorithm>
 #include <sstream>
 #include <iomanip>
+#include <QPainter>
+#include <QPainterPath>
+#include <QLinearGradient>
+#include <QRadialGradient>
+#include <QPen>
 
 namespace UI {
 
@@ -29,65 +34,74 @@ void UIComponents::drawArcadePanel(Graphics::Framebuffer& fb,
                                    uint32_t accentCol,
                                    int accentH,
                                    bool drawBevel,
-                                   bool drawNotches)
+                                   bool /*drawNotches*/)
 {
     if (w <= 4 || h <= 4) return;
 
-    // 1. Soft Outer Drop Shadow (Right and Bottom perimeter strips only, avoiding redundant under-panel fill)
-    fb.fillRect(x + w, y + 2, 2, h, 0x8805080E);
-    fb.fillRect(x + 2, y + h, w - 2, 2, 0x8805080E);
+    auto toQCol = [](uint32_t argb) {
+        return QColor(static_cast<int>((argb >> 16) & 0xFF),
+                      static_cast<int>((argb >> 8) & 0xFF),
+                      static_cast<int>(argb & 0xFF),
+                      static_cast<int>((argb >> 24) & 0xFF));
+    };
 
-    // 2. Main Outer Border
-    fb.drawRect(x, y, w, h, borderCol);
+    const qreal radius = std::min<qreal>(8.0, std::min(w, h) * 0.28);
+    const QRectF rect(x, y, w, h);
 
-    // 3. Inner Fill (fast solid scanline fill for opaque/dense panels)
-    uint32_t a = (bgCol >> 24) & 0xFF;
-    if (a >= 200) {
-        fb.fillRect(x + 1, y + 1, w - 2, h - 2, 0xFF000000 | (bgCol & 0x00FFFFFF));
-    } else {
-        fb.fillRect(x + 1, y + 1, w - 2, h - 2, bgCol);
-    }
+    QPainter p(&fb.getImage());
+    p.setRenderHint(QPainter::Antialiasing, true);
 
-    // 4. Corner Notches (Diagonal cut on 4 corners for arcade hardware look)
-    if (drawNotches) {
-        uint32_t shadowCol = 0xAA040810;
-        fb.setPixelFast(x, y, shadowCol);
-        fb.setPixelFast(x + w - 1, y, shadowCol);
-        fb.setPixelFast(x, y + h - 1, shadowCol);
-        fb.setPixelFast(x + w - 1, y + h - 1, shadowCol);
+    // 1. Soft drop shadow
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(4, 8, 15, 115));
+    p.drawRoundedRect(rect.translated(1.5, 2.5), radius, radius);
 
-        fb.setPixelFast(x + 1, y + 1, borderCol);
-        fb.setPixelFast(x + w - 2, y + 1, borderCol);
-        fb.setPixelFast(x + 1, y + h - 2, borderCol);
-        fb.setPixelFast(x + w - 2, y + h - 2, borderCol);
-    }
+    // 2. Crisp high-contrast dark slate panel fill (richer, less faded)
+    QColor base = toQCol(bgCol);
+    if (base.alpha() > 200) base.setAlpha(246);
+    QColor topGlass = base.lighter(114);
+    QColor botGlass = base.darker(122);
 
-    // 5. 3D Bevel Rim
-    if (drawBevel) {
-        uint32_t lightBevel = Theme::lighten(borderCol, 45);
-        uint32_t darkBevel = Theme::darken(borderCol, 40);
+    QLinearGradient bgGrad(rect.topLeft(), rect.bottomLeft());
+    bgGrad.setColorAt(0.0, topGlass);
+    bgGrad.setColorAt(1.0, botGlass);
 
-        // Top and Left light bevel
-        fb.fillRect(x + 2, y + 1, w - 4, 1, lightBevel);
-        fb.fillRect(x + 1, y + 2, 1, h - 4, lightBevel);
+    p.setBrush(bgGrad);
+    p.setPen(QPen(toQCol(borderCol).lighter(120), 1.5));
+    p.drawRoundedRect(rect, radius, radius);
 
-        // Bottom and Right dark shadow bevel
-        fb.fillRect(x + 2, y + h - 2, w - 4, 1, darkBevel);
-        fb.fillRect(x + w - 2, y + 2, 1, h - 4, darkBevel);
-    }
+    // 3. Clipped top accent stripe & glass sheen
+    QPainterPath clip;
+    clip.addRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), std::max<qreal>(1.5, radius - 1.0), std::max<qreal>(1.5, radius - 1.0));
+    p.save();
+    p.setClipPath(clip);
 
-    // 6. Top Accent Stripe
     if (accentCol > 0 && accentH > 0) {
-        int strH = std::min(accentH, h - 4);
-        fb.fillRect(x + 2, y + 2, w - 4, strH, accentCol);
-        // Gloss highlight specular line
-        fb.fillRect(x + 4, y + 3, w - 8, 1, 0x66FFFFFF);
-        // Dark accent divider bottom line
-        fb.fillRect(x + 2, y + 2 + strH, w - 4, 1, Theme::darken(accentCol, 50));
+        int strH = std::min(accentH + 1, h - 4);
+        QColor acc = toQCol(accentCol);
+        QLinearGradient accGrad(rect.left(), rect.top(), rect.right(), rect.top());
+        accGrad.setColorAt(0.0, acc.lighter(125));
+        accGrad.setColorAt(0.5, acc);
+        accGrad.setColorAt(1.0, acc.darker(115));
+        p.setPen(Qt::NoPen);
+        p.setBrush(accGrad);
+        p.drawRect(QRectF(x, y, w, strH));
     }
 
-    // 7. Subtle Inner Border
-    fb.drawRect(x + 2, y + 2, w - 4, h - 4, 0x22FFFFFF);
+    if (drawBevel) {
+        QLinearGradient sheen(rect.left(), rect.top(), rect.left(), rect.top() + std::min<qreal>(12.0, h * 0.28));
+        sheen.setColorAt(0.0, QColor(255, 255, 255, 20));
+        sheen.setColorAt(1.0, QColor(255, 255, 255, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(sheen);
+        p.drawRect(QRectF(x, y, w, std::min<qreal>(16.0, h * 0.35)));
+    }
+    p.restore();
+
+    // 4. Crisp subtle inner rim
+    p.setPen(QPen(QColor(255, 255, 255, 28), 0.9));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(rect.adjusted(1.2, 1.2, -1.2, -1.2), std::max<qreal>(1.5, radius - 1.0), std::max<qreal>(1.5, radius - 1.0));
 }
 
 void UIComponents::drawCoinBadge(Graphics::Framebuffer& fb,
@@ -95,36 +109,43 @@ void UIComponents::drawCoinBadge(Graphics::Framebuffer& fb,
                                  int coins,
                                  float animTime)
 {
-    // Outer Arcade Panel Container
-    drawArcadePanel(fb, x, y, w, h, 0xEE0B121C, 0xFF2A3A52, 0, 0, true, true);
+    drawArcadePanel(fb, x, y, w, h, 0xDF0B1320, 0xFF39506B, Theme::GOLD, 2, true, false);
 
-    // 3D Spinning / Pulsing Golden Coin
-    int coinX = x + 16;
-    int coinY = y + h / 2;
-    int maxCoinW = 8;
-    float spinFactor = std::abs(std::cos(animTime * 3.5f));
-    int coinW = static_cast<int>(spinFactor * maxCoinW) + 2;
+    // Smooth 3D spinning gold coin
+    const qreal coinX = x + 18.0;
+    const qreal coinY = y + h * 0.5;
+    const qreal spin = std::max<qreal>(0.28, std::abs(std::cos(animTime * 3.2f)));
+    const qreal rx = 9.0 * spin;
+    const qreal ry = 9.0;
 
-    // Coin outer edge
-    fb.fillRect(coinX - coinW, coinY - 8, coinW * 2 + 1, 17, 0xFFE65100);
-    // Coin rim
-    fb.fillRect(coinX - coinW + 1, coinY - 7, std::max(1, coinW * 2 - 1), 15, Theme::GOLD);
-    // Coin core
-    if (coinW >= 4) {
-        fb.fillRect(coinX - coinW + 2, coinY - 6, coinW * 2 - 3, 13, 0xFFFFD54F);
-        // Specular glint
-        fb.fillRect(coinX - coinW + 2, coinY - 5, std::max(1, coinW - 2), 2, 0xFFFFF9C4);
-        // Dollar sign engraving
-        Graphics::RasterFont::drawStringCentered(fb, coinX, coinY - 3, "$", 0xFF5D4037, 1);
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        QRadialGradient coinGrad(coinX - rx * 0.25, coinY - ry * 0.3, ry * 1.15);
+        coinGrad.setColorAt(0.0, QColor(255, 250, 196));
+        coinGrad.setColorAt(0.55, QColor(255, 193, 7));
+        coinGrad.setColorAt(1.0, QColor(214, 108, 0));
+
+        p.setBrush(coinGrad);
+        p.setPen(QPen(QColor(135, 62, 0), 1.4));
+        p.drawEllipse(QPointF(coinX, coinY), rx, ry);
+
+        if (rx > 4.0) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(255, 245, 175, 175), 1.0));
+            p.drawEllipse(QPointF(coinX, coinY), rx * 0.72, ry * 0.72);
+        }
     }
 
-    // Formatted Currency Text
+    if (rx > 4.5) {
+        Graphics::RasterFont::drawStringCentered(fb, static_cast<int>(coinX), static_cast<int>(coinY - 3), "$", 0xFF6D3B00, 1);
+    }
+
     std::string valStr = formatNumber(coins);
     int textY = y + (h - Graphics::RasterFont::getTextHeight(2)) / 2;
-    // Drop shadow
-    Graphics::RasterFont::drawString(fb, x + 33, textY + 1, valStr, 0xFF05080E, 2);
-    // Main gold text
-    Graphics::RasterFont::drawString(fb, x + 32, textY, valStr, Theme::GOLD, 2);
+    Graphics::RasterFont::drawString(fb, x + 34, textY + 1, valStr, 0xCC05080E, 2);
+    Graphics::RasterFont::drawString(fb, x + 33, textY, valStr, Theme::GOLD, 2);
 }
 
 void UIComponents::drawKeycap(Graphics::Framebuffer& fb,
@@ -134,29 +155,25 @@ void UIComponents::drawKeycap(Graphics::Framebuffer& fb,
 {
     int fontScale = 1;
     int textW = Graphics::RasterFont::getTextWidth(keyText, fontScale);
-    int w = std::max(16, textW + 8);
-    int h = 16;
-
+    int w = std::max(18, textW + 10);
+    int h = 17;
     int dy = pressed ? 1 : 0;
-    uint32_t capBg = pressed ? 0xFF192534 : 0xFF2C3E50;
-    uint32_t capBorder = pressed ? 0xFF0F1822 : 0xFF1A2530;
-    uint32_t capLight = pressed ? 0xFF233244 : 0xFF4A627A;
-    uint32_t capShadow = 0xFF0B1017;
 
-    // Key base shadow
-    fb.fillRect(x, y + 2, w, h - 2, capShadow);
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(8, 12, 19, 210));
+        p.drawRoundedRect(QRectF(x, y + 2, w, h - 2), 4.0, 4.0);
 
-    // Key cap body
-    fb.fillRect(x + 1, y + dy, w - 2, h - 3, capBg);
-    fb.drawRect(x, y + dy, w, h - 3, capBorder);
-
-    // Bevels
-    if (!pressed) {
-        fb.fillRect(x + 1, y, w - 2, 1, capLight);
-        fb.fillRect(x + 1, y, 1, h - 4, capLight);
+        QLinearGradient grad(x, y + dy, x, y + dy + h - 3);
+        grad.setColorAt(0.0, pressed ? QColor(32, 46, 64) : QColor(62, 82, 106));
+        grad.setColorAt(1.0, pressed ? QColor(20, 30, 42) : QColor(36, 50, 68));
+        p.setBrush(grad);
+        p.setPen(QPen(QColor(110, 138, 168, 160), 1.0));
+        p.drawRoundedRect(QRectF(x, y + dy, w, h - 3), 4.0, 4.0);
     }
 
-    // Centered Key Text
     int cx = x + w / 2;
     int cy = y + dy + (h - 3 - Graphics::RasterFont::getTextHeight(fontScale)) / 2;
     Graphics::RasterFont::drawStringCentered(fb, cx + 1, cy + 1, keyText, 0xFF000000, fontScale);
@@ -172,22 +189,39 @@ void UIComponents::drawSegmentedBar(Graphics::Framebuffer& fb,
 {
     if (maxVal <= 0 || w <= 0 || h <= 0) return;
 
-    int gap = 2;
-    int segW = (w - (maxVal - 1) * gap) / maxVal;
-    if (segW < 1) segW = 1;
+    auto toQCol = [](uint32_t argb) {
+        return QColor(static_cast<int>((argb >> 16) & 0xFF),
+                      static_cast<int>((argb >> 8) & 0xFF),
+                      static_cast<int>(argb & 0xFF),
+                      static_cast<int>((argb >> 24) & 0xFF));
+    };
+
+    const qreal gap = (maxVal > 12) ? 1.5 : 2.0;
+    const qreal segW = std::max<qreal>(2.0, (w - (maxVal - 1) * gap) / static_cast<qreal>(maxVal));
+    const qreal rad = std::min<qreal>(2.5, segW * 0.35);
+
+    QPainter p(&fb.getImage());
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+
+    const QColor act = toQCol(activeCol);
+    const QColor inact = toQCol(inactiveCol);
+    const QColor hi = (hiCol > 0) ? toQCol(hiCol) : QColor(255, 255, 255, 70);
 
     for (int i = 0; i < maxVal; ++i) {
-        int sx = x + i * (segW + gap);
+        qreal sx = x + i * (segW + gap);
+        QRectF segRect(sx, y, segW, h);
         if (i < currentVal) {
-            fb.fillRect(sx, y, segW, h, activeCol);
-            if (hiCol > 0 && h > 3) {
-                fb.fillRect(sx, y, segW, 1, hiCol); // LED surface highlight
+            p.setBrush(act);
+            p.drawRoundedRect(segRect, rad, rad);
+            if (h > 4) {
+                p.setBrush(hi);
+                p.drawRoundedRect(QRectF(sx + 0.5, y + 0.5, segW - 1.0, h * 0.36), rad * 0.7, rad * 0.7);
             }
         } else {
-            fb.fillRect(sx, y, segW, h, inactiveCol);
+            p.setBrush(inact);
+            p.drawRoundedRect(segRect, rad, rad);
         }
-        // Pip border
-        fb.drawRect(sx, y, segW, h, 0xFF0B121C);
     }
 }
 
@@ -197,60 +231,27 @@ void UIComponents::drawStar(Graphics::Framebuffer& fb,
                             uint32_t color,
                             uint32_t outlineColor)
 {
-    // Draw crisp symmetrical 5-point pixel star
-    if (radius <= 4) {
-        // Small 7x7 star pattern
-        static const int star7[7][7] = {
-            {0, 0, 0, 1, 0, 0, 0},
-            {0, 0, 1, 1, 1, 0, 0},
-            {1, 1, 1, 1, 1, 1, 1},
-            {0, 1, 1, 1, 1, 1, 0},
-            {0, 0, 1, 1, 1, 0, 0},
-            {0, 1, 1, 0, 1, 1, 0},
-            {1, 1, 0, 0, 0, 1, 1}
-        };
-        for (int r = 0; r < 7; ++r) {
-            for (int c = 0; c < 7; ++c) {
-                if (star7[r][c]) {
-                    fb.setPixelFast(cx - 3 + c, cy - 3 + r, filled ? color : outlineColor);
-                }
-            }
-        }
-        return;
-    }
-
-    // Medium 11x11 star pattern for larger rating stars
-    static const int star11[11][11] = {
-        {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0},
-        {0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0},
-        {0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0},
-        {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
-        {0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0},
-        {0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0},
-        {0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0},
-        {0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0},
-        {0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0},
-        {1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1},
-        {1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1}
+    auto toQCol = [](uint32_t argb) {
+        return QColor(static_cast<int>((argb >> 16) & 0xFF),
+                      static_cast<int>((argb >> 8) & 0xFF),
+                      static_cast<int>(argb & 0xFF),
+                      static_cast<int>((argb >> 24) & 0xFF));
     };
 
-    for (int r = 0; r < 11; ++r) {
-        for (int c = 0; c < 11; ++c) {
-            if (star11[r][c]) {
-                if (!filled) {
-                    // Draw outline only
-                    bool isBorder = (r == 0 || r == 10 || c == 0 || c == 10 ||
-                                     (r > 0 && !star11[r-1][c]) || (r < 10 && !star11[r+1][c]) ||
-                                     (c > 0 && !star11[r][c-1]) || (c < 10 && !star11[r][c+1]));
-                    if (isBorder) {
-                        fb.setPixelFast(cx - 5 + c, cy - 5 + r, outlineColor);
-                    }
-                } else {
-                    fb.setPixelFast(cx - 5 + c, cy - 5 + r, color);
-                }
-            }
-        }
+    const qreal outerR = std::max<qreal>(4.0, static_cast<qreal>(radius));
+    const qreal innerR = outerR * 0.44;
+    QPolygonF poly;
+    for (int i = 0; i < 10; ++i) {
+        qreal r = (i % 2 == 0) ? outerR : innerR;
+        qreal ang = -1.57079632679 + i * 0.62831853071;
+        poly << QPointF(cx + std::cos(ang) * r, cy + std::sin(ang) * r);
     }
+
+    QPainter p(&fb.getImage());
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(QPen(toQCol(outlineColor), 1.1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(filled ? QBrush(toQCol(color)) : Qt::NoBrush);
+    p.drawPolygon(poly);
 }
 
 void UIComponents::drawMedalBadge(Graphics::Framebuffer& fb,

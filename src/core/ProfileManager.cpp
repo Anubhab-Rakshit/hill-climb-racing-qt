@@ -1,6 +1,7 @@
 #include "ProfileManager.h"
 #include "../physics/TerrainConfig.h"
 #include <QSettings>
+#include <chrono>
 #include <algorithm>
 #include <cmath>
 
@@ -50,6 +51,12 @@ ProfileManager::ProfileManager()
     }
 
     load();
+}
+
+ProfileManager::~ProfileManager() {
+    if (m_saveDirty) {
+        flushSaveNow();
+    }
 }
 
 void ProfileManager::addCoins(int amount) {
@@ -403,6 +410,20 @@ void ProfileManager::load() {
 }
 
 void ProfileManager::save() const {
+    m_saveDirty = true;
+    const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    // Coalesce rapid coin-pickup saves to at most once every 2.5 seconds; destructor flushes remaining changes
+    if (m_lastSaveMs != 0 && (nowMs - m_lastSaveMs) < 2500) {
+        return;
+    }
+    flushSaveNow();
+}
+
+void ProfileManager::flushSaveNow() const {
+    m_saveDirty = false;
+    m_lastSaveMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
     QSettings settings("HillClimbQtTeam", "HillClimbRacingQt");
     settings.setValue("coins", m_coins);
     settings.setValue("selected_vehicle", static_cast<int>(m_selectedVehicle));

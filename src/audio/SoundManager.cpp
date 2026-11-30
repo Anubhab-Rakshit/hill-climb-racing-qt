@@ -1042,9 +1042,12 @@ void SoundManager::initProceduralSounds() {
 }
 
 void SoundManager::playEffectSafe(QSoundEffect* effect, float volumeScale) {
-    if (!effect) return;
+    // When QAudioSink software mixer is active, all SFX are already mixed cleanly without 18-stream GStreamer stalls
+    if (m_playbackRunning || !effect) return;
     float effVol = std::clamp(m_masterVolume * m_sfxVolume * volumeScale, 0.0f, 1.0f);
-    effect->setVolume(effVol);
+    if (std::abs(effect->volume() - effVol) > 0.02f) {
+        effect->setVolume(effVol);
+    }
     if (effect->isLoaded()) {
         effect->stop();
         effect->play();
@@ -1052,9 +1055,11 @@ void SoundManager::playEffectSafe(QSoundEffect* effect, float volumeScale) {
 }
 
 void SoundManager::updateLoopSafe(QSoundEffect* effect, float targetVol, bool active) {
-    if (!effect) return;
+    if (m_playbackRunning || !effect) return;
     float effVol = std::clamp(m_masterVolume * targetVol, 0.0f, 1.0f);
-    effect->setVolume(effVol);
+    if (std::abs(effect->volume() - effVol) > 0.02f) {
+        effect->setVolume(effVol);
+    }
 
     if (active && effVol > 0.01f) {
         if (!effect->isPlaying() && effect->isLoaded()) {
@@ -1083,7 +1088,8 @@ void SoundManager::setSfxVolume(float vol) {
 }
 
 void SoundManager::applyVolumeScales() {
-    // Dynamically adjust active loop volumes
+    if (m_playbackRunning) return;
+    // Dynamically adjust active loop volumes (fallback mode only)
     if (m_sndMenuMusic) m_sndMenuMusic->setVolume(m_masterVolume * m_musicVolume * m_menuMusicVol);
     if (m_sndRaceMusic) m_sndRaceMusic->setVolume(m_masterVolume * m_musicVolume * m_raceMusicVol);
     if (m_menuAudioOut) m_menuAudioOut->setVolume(std::clamp(m_masterVolume * m_musicVolume * m_menuMusicVol, 0.0f, 1.0f));
@@ -1110,30 +1116,43 @@ void SoundManager::setTargetMusic(MusicTrack track) {
     if (path.isEmpty()) return;
 
     if (track == MusicTrack::MENU || track == MusicTrack::GARAGE || track == MusicTrack::GAME_OVER) {
-        if (m_menuMusicPlayer) {
-            m_menuMusicPlayer->setSource(QUrl::fromLocalFile(path));
-            m_menuMusicPlayer->play();
-        }
-        if (m_sndMenuMusic) {
-            m_sndMenuMusic->setSource(QUrl::fromLocalFile(path));
-            m_sndMenuMusic->setLoopCount(QSoundEffect::Infinite);
-        }
         uint32_t fileSampleRate = 22050;
-        loadValidatedWav(path, m_bankMenuMusic, fileSampleRate);
+        std::vector<int16_t> tempBuf;
+        if (loadValidatedWav(path, tempBuf, fileSampleRate)) {
+            std::lock_guard<std::mutex> lock(m_mixMutex);
+            m_bankMenuMusic.swap(tempBuf);
+        }
+        if (!m_playbackRunning) {
+            if (m_menuMusicPlayer) {
+                m_menuMusicPlayer->setSource(QUrl::fromLocalFile(path));
+                m_menuMusicPlayer->play();
+            }
+            if (m_sndMenuMusic) {
+                m_sndMenuMusic->setSource(QUrl::fromLocalFile(path));
+                m_sndMenuMusic->setLoopCount(QSoundEffect::Infinite);
+            }
+        }
         return;
     }
 
     if (!isRaceMusicTrack(track)) return;
 
-    if (m_raceMusicPlayer) {
-        m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
-        m_raceMusicPlayer->play();
-    }
-
     uint32_t fileSampleRate = 22050;
-    if (loadValidatedWav(path, m_bankRaceMusic, fileSampleRate) && m_sndRaceMusic) {
-        m_sndRaceMusic->setSource(QUrl::fromLocalFile(path));
-        m_sndRaceMusic->setLoopCount(QSoundEffect::Infinite);
+    std::vector<int16_t> tempBuf;
+    bool loaded = loadValidatedWav(path, tempBuf, fileSampleRate);
+    if (loaded) {
+        std::lock_guard<std::mutex> lock(m_mixMutex);
+        m_bankRaceMusic.swap(tempBuf);
+    }
+    if (!m_playbackRunning) {
+        if (m_raceMusicPlayer) {
+            m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
+            m_raceMusicPlayer->play();
+        }
+        if (loaded && m_sndRaceMusic) {
+            m_sndRaceMusic->setSource(QUrl::fromLocalFile(path));
+            m_sndRaceMusic->setLoopCount(QSoundEffect::Infinite);
+        }
     }
 }
 
