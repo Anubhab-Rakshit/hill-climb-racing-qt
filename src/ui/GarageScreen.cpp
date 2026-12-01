@@ -348,44 +348,6 @@ void drawArrowSquareButton(QPainter& p, const RetroButton& btn, bool leftArrow, 
     p.drawPath(chev);
 }
 
-void drawCategoryTab(QPainter& p, const RetroButton& btn, bool active, bool hiRes) {
-    const QRectF r(btn.x(), btn.y() + (btn.isPressed() ? 1.0 : 0.0), btn.width(), btn.height());
-    const qreal rad = hiRes ? 10.0 : 8.0;
-
-    QPainterPath path;
-    path.moveTo(r.left(), r.bottom());
-    path.lineTo(r.left(), r.top() + rad);
-    path.quadTo(r.left(), r.top(), r.left() + rad, r.top());
-    path.lineTo(r.right() - rad, r.top());
-    path.quadTo(r.right(), r.top(), r.right(), r.top() + rad);
-    path.lineTo(r.right(), r.bottom());
-    path.closeSubpath();
-
-    QLinearGradient bg(r.topLeft(), r.bottomLeft());
-    if (active) {
-        bg.setColorAt(0.0, QColor(255, 188, 38));
-        bg.setColorAt(0.6, QColor(242, 136, 12));
-        bg.setColorAt(1.0, QColor(212, 102, 6));
-        p.setPen(QPen(QColor(255, 224, 130, 225), 1.4));
-    } else {
-        int lift = btn.isHovered() ? 12 : 0;
-        bg.setColorAt(0.0, QColor(34 + lift, 46 + lift, 62 + lift, 232));
-        bg.setColorAt(1.0, QColor(18 + lift / 2, 26 + lift / 2, 38 + lift / 2, 242));
-        p.setPen(QPen(QColor(72, 94, 118, 190), 1.2));
-    }
-    p.setBrush(bg);
-    p.drawPath(path);
-
-    QFont tf = makeUiFont(hiRes ? 12 : 10, true, false);
-    const QString lbl = QString::fromStdString(btn.text());
-    while (tf.pixelSize() > 8 && QFontMetrics(tf).horizontalAdvance(lbl) > r.width() - 12.0) {
-        tf.setPixelSize(tf.pixelSize() - 1);
-    }
-    p.setFont(tf);
-    p.setPen(active ? QColor(255, 253, 246) : QColor(178, 196, 218));
-    p.drawText(r, Qt::AlignCenter, lbl);
-}
-
 void drawVectorUpgradeIcon(QPainter& p, qreal cx, qreal cy, qreal sz, Core::ProfileManager::UpgradeType type) {
     p.save();
     const qreal r = sz * 0.44;
