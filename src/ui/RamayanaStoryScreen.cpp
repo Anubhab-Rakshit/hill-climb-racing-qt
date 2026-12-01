@@ -152,15 +152,17 @@ void RamayanaStoryScreen::render(Graphics::Framebuffer& fb) {
                 p.drawLine(QPointF(lx + 10, H * 0.36), QPointF(lx - 8, H * 0.50));
             }
 
-            // Panchavati Forest canopy silhouettes on left cliff
+            // Panchavati Forest canopy silhouettes on left cliff (organic multi-tier crowns)
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(14, 24, 16, 235));
             for (int t = 0; t < 11; ++t) {
-                qreal tx = W * (0.04 + t * 0.055) - m_elapsed * 8.0;
-                qreal th = 62.0 + (t % 3) * 26.0;
-                QPolygonF tree;
-                tree << QPointF(tx - 22, H * 0.72) << QPointF(tx, H * 0.72 - th) << QPointF(tx + 22, H * 0.72);
-                p.drawPolygon(tree);
+                qreal tx = W * (0.04 + t * 0.056) - m_elapsed * 6.0;
+                qreal th = 64.0 + (t % 3) * 24.0;
+                qreal baseY = H * 0.72;
+                p.setBrush(QColor(14, 24, 18, 240));
+                p.drawRect(QRectF(tx - 3.5, baseY - th * 0.55, 7.0, th * 0.55));
+                p.drawEllipse(QPointF(tx - 12, baseY - th * 0.55), 18, 14);
+                p.drawEllipse(QPointF(tx + 12, baseY - th * 0.55), 17, 13);
+                p.drawEllipse(QPointF(tx, baseY - th * 0.78), 22, 18);
             }
 
             // Pushpaka Vimana sweeping smoothly with eased arc
@@ -169,17 +171,17 @@ void RamayanaStoryScreen::render(Graphics::Framebuffer& fb) {
             qreal shipY = H * (0.37 - ease * 0.10) + std::sin(m_elapsed * 3.8) * 7.0;
 
             // Radiant golden aura behind Pushpaka Vimana
-            QRadialGradient aura(shipX, shipY - 8.0, 96.0);
-            aura.setColorAt(0.0, QColor(255, 215, 70, static_cast<int>(190 * sceneAlpha)));
+            QRadialGradient aura(shipX, shipY - 8.0, 108.0);
+            aura.setColorAt(0.0, QColor(255, 220, 82, static_cast<int>(195 * sceneAlpha)));
             aura.setColorAt(0.55, QColor(255, 110, 20, static_cast<int>(85 * sceneAlpha)));
             aura.setColorAt(1.0, QColor(255, 40, 0, 0));
             p.fillRect(0, 0, m_width, m_height, aura);
 
             // Fluttering crimson royal banner + stardust Choodamani trail dropped by Sita
             QPainterPath ribbon;
-            ribbon.moveTo(shipX - 44, shipY - 12);
+            ribbon.moveTo(shipX - 48, shipY - 12);
             for (int k = 1; k <= 8; ++k) {
-                qreal rx = shipX - 44 - k * 14.0;
+                qreal rx = shipX - 48 - k * 14.0;
                 qreal ry = shipY - 10 + std::sin(m_elapsed * 12.0 + k * 0.9) * (3.5 + k * 0.8);
                 ribbon.lineTo(rx, ry);
             }
@@ -191,25 +193,44 @@ void RamayanaStoryScreen::render(Graphics::Framebuffer& fb) {
                 qreal gy = shipY + 20.0 + g * 18.0 + std::sin(m_elapsed * 6.0 + g) * 4.0;
                 p.setPen(Qt::NoPen);
                 p.setBrush(QColor(255, 232, 115, 200 - g * 28));
-                p.drawEllipse(QPointF(gx, gy), 3.6 - g * 0.4, 3.6 - g * 0.4);
+                p.drawEllipse(QPointF(gx, gy), 3.8 - g * 0.4, 3.8 - g * 0.4);
             }
 
-            // Sculpted tiered Pushpaka Vimana hull + pavilion + mystic wheel
+            // Sculpted Pushpaka Vimana hull + open colonnade pavilion + Ravan & Sita silhouettes
             p.setPen(QPen(QColor(255, 240, 155), 1.8));
-            QLinearGradient hullGrad(shipX, shipY - 38, shipX, shipY + 18);
-            hullGrad.setColorAt(0.0, QColor(255, 215, 64));
+            QLinearGradient hullGrad(shipX, shipY - 52, shipX, shipY + 18);
+            hullGrad.setColorAt(0.0, QColor(255, 224, 86));
             hullGrad.setColorAt(1.0, QColor(180, 96, 12));
             p.setBrush(hullGrad);
             QPolygonF hull;
-            hull << QPointF(shipX - 58, shipY + 2) << QPointF(shipX - 40, shipY + 16)
-                 << QPointF(shipX + 42, shipY + 16) << QPointF(shipX + 64, shipY - 4)
-                 << QPointF(shipX + 46, shipY - 10) << QPointF(shipX - 44, shipY - 10);
+            hull << QPointF(shipX - 62, shipY + 2) << QPointF(shipX - 42, shipY + 17)
+                 << QPointF(shipX + 44, shipY + 17) << QPointF(shipX + 68, shipY - 4)
+                 << QPointF(shipX + 48, shipY - 10) << QPointF(shipX - 48, shipY - 10);
             p.drawPolygon(hull);
-            // Dome pavilion roof
-            p.drawRect(QRectF(shipX - 28, shipY - 28, 56, 18));
+
+            // Illuminated pavilion backdrop + pillars
+            p.setBrush(QColor(72, 22, 24, 210));
+            p.drawRect(QRectF(shipX - 30, shipY - 32, 60, 22));
+            // Ravan crowned silhouette (left) & Sita silhouette (right) inside chariot
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(24, 12, 28));
+            p.drawRoundedRect(QRectF(shipX - 22, shipY - 24, 14, 14), 3, 3);
+            p.drawEllipse(QPointF(shipX - 15, shipY - 26), 4.5, 4.5);
+            p.setBrush(QColor(255, 210, 60)); // Ravan crown crest
+            p.drawPolygon(QPolygonF() << QPointF(shipX - 21, shipY - 29) << QPointF(shipX - 15, shipY - 35) << QPointF(shipX - 9, shipY - 29));
+            p.setBrush(QColor(255, 168, 76)); // Sita draped silhouette
+            p.drawRoundedRect(QRectF(shipX + 8, shipY - 23, 10, 13), 3, 3);
+            p.drawEllipse(QPointF(shipX + 13, shipY - 25), 3.8, 3.8);
+
+            // Ornamental lotus spire roof
+            p.setPen(QPen(QColor(255, 240, 155), 1.8));
+            p.setBrush(hullGrad);
+            p.drawRect(QRectF(shipX - 32, shipY - 33, 4, 23));
+            p.drawRect(QRectF(shipX + 28, shipY - 33, 4, 23));
             QPolygonF spire;
-            spire << QPointF(shipX - 32, shipY - 28) << QPointF(shipX, shipY - 48) << QPointF(shipX + 32, shipY - 28);
+            spire << QPointF(shipX - 38, shipY - 33) << QPointF(shipX, shipY - 54) << QPointF(shipX + 38, shipY - 33);
             p.drawPolygon(spire);
+            p.drawEllipse(QPointF(shipX, shipY - 57), 3.5, 3.5);
 
             // Heroic Eagle Jatayu swooping cleanly with animated wingbeats
             qreal jx = W * (0.86 - ease * 0.46);
@@ -225,26 +246,29 @@ void RamayanaStoryScreen::render(Graphics::Framebuffer& fb) {
             p.setBrush(QColor(245, 158, 11));
             p.drawEllipse(QPointF(jx, jy + 2), 9, 5);
         } else if (act == 1) {
-            // ACT II: Radiant Crescent Moon & Block-by-Block Rama Setu Bridge Construction
-            QRadialGradient moonAura(W * 0.52, H * 0.24, 110.0);
+            // ACT II: True Transparent-Cutout Crescent Moon & Rama Setu Bridge Construction
+            QRadialGradient moonAura(W * 0.52, H * 0.24, 115.0);
             moonAura.setColorAt(0.0, QColor(225, 244, 255, 195));
             moonAura.setColorAt(0.45, QColor(90, 175, 240, 75));
             moonAura.setColorAt(1.0, QColor(20, 60, 120, 0));
             p.fillRect(0, 0, m_width, m_height, moonAura);
+            QPainterPath fullMoon;
+            fullMoon.addEllipse(QPointF(W * 0.52, H * 0.24), 28, 28);
+            QPainterPath cutMoon;
+            cutMoon.addEllipse(QPointF(W * 0.52 + 11, H * 0.24 - 6), 24, 24);
+            QPainterPath crescent = fullMoon.subtracted(cutMoon);
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(245, 250, 255));
-            p.drawEllipse(QPointF(W * 0.52, H * 0.24), 28, 28);
-            p.setBrush(QColor(12, 28, 62));
-            p.drawEllipse(QPointF(W * 0.52 + 10, H * 0.24 - 6), 24, 24);
+            p.setBrush(QColor(246, 252, 255));
+            p.drawPath(crescent);
 
-            // Distant glowing island silhouette of Golden Lanka
+            // Distant glowing citadel silhouette on island horizon
             qreal lx = W * 0.86;
             qreal ly = H * 0.64;
-            p.setBrush(QColor(255, 190, 42, 180));
-            p.drawRect(QRectF(lx - 42, ly - 38, 84, 38));
-            QPolygonF lPeak;
-            lPeak << QPointF(lx - 26, ly - 38) << QPointF(lx, ly - 76) << QPointF(lx + 26, ly - 38);
-            p.drawPolygon(lPeak);
+            p.setBrush(QColor(255, 190, 42, 190));
+            p.drawRect(QRectF(lx - 44, ly - 38, 88, 38));
+            p.drawRect(QRectF(lx - 32, ly - 54, 18, 16));
+            p.drawRect(QRectF(lx + 14, ly - 54, 18, 16));
+            p.drawPolygon(QPolygonF() << QPointF(lx - 20, ly - 38) << QPointF(lx, ly - 78) << QPointF(lx + 20, ly - 38));
 
             // Floating consecrated Setu stones snapping smoothly into the bridge span
             const int totalStones = 16;
@@ -279,47 +303,83 @@ void RamayanaStoryScreen::render(Graphics::Framebuffer& fb) {
             citGlow.setColorAt(1.0, QColor(255, 60, 0, 0));
             p.fillRect(0, 0, m_width, m_height, citGlow);
 
-            // Multi-tiered Golden Temple Citadel (Gopuram Spires)
-            QLinearGradient goldGrad(citX, citY - 125, citX, citY);
-            goldGrad.setColorAt(0.0, QColor(255, 240, 120));
+            // Multi-tiered Golden Temple Citadel (Gopuram Spires + Ramparts + Gatehouse)
+            QLinearGradient goldGrad(citX, citY - 132, citX, citY);
+            goldGrad.setColorAt(0.0, QColor(255, 244, 138));
             goldGrad.setColorAt(1.0, QColor(217, 119, 6));
             p.setBrush(goldGrad);
-            p.setPen(QPen(QColor(255, 251, 210), 1.8));
-            p.drawRect(QRectF(citX - 78, citY - 52, 156, 56));
-            p.drawRect(QRectF(citX - 62, citY - 88, 30, 36));
-            p.drawRect(QRectF(citX + 32, citY - 88, 30, 36));
-            p.drawRect(QRectF(citX - 24, citY - 112, 48, 60));
+            p.setPen(QPen(QColor(255, 251, 210), 1.6));
+            p.drawRect(QRectF(citX - 84, citY - 50, 168, 54));
+            // Fortress battlement crenels
+            for (int c = -78; c <= 66; c += 22) {
+                p.drawRect(QRectF(citX + c, citY - 58, 12, 8));
+            }
+            p.drawRect(QRectF(citX - 66, citY - 92, 30, 42));
+            p.drawRect(QRectF(citX + 36, citY - 92, 30, 42));
+            p.drawRect(QRectF(citX - 26, citY - 118, 52, 68));
 
+            // Glowing Palace Archway & Windows
+            p.setBrush(QColor(255, 120, 18, 225));
+            p.drawChord(QRectF(citX - 18, citY - 34, 36, 48), 0, 180 * 16);
+            p.drawRect(QRectF(citX - 55, citY - 78, 8, 14));
+            p.drawRect(QPointF(citX + 47, citY - 78).x(), citY - 78, 8, 14);
+            p.drawRect(QRectF(citX - 6, citY - 96, 12, 18));
+
+            p.setBrush(goldGrad);
             auto drawSpire = [&](qreal sx, qreal sy, qreal sw, qreal sh) {
-                QPolygonF sp;
-                sp << QPointF(sx - sw * 0.5, sy) << QPointF(sx, sy - sh) << QPointF(sx + sw * 0.5, sy);
-                p.drawPolygon(sp);
-                p.drawEllipse(QPointF(sx, sy - sh - 4), 4, 4);
+                QPainterPath sp;
+                sp.moveTo(sx - sw * 0.5, sy);
+                sp.quadTo(sx - sw * 0.2, sy - sh * 0.55, sx, sy - sh);
+                sp.quadTo(sx + sw * 0.2, sy - sh * 0.55, sx + sw * 0.5, sy);
+                sp.closeSubpath();
+                p.drawPath(sp);
+                p.drawEllipse(QPointF(sx, sy - sh - 4), 4.2, 4.2);
             };
-            drawSpire(citX - 47, citY - 88, 34, 34);
-            drawSpire(citX + 47, citY - 88, 34, 34);
-            drawSpire(citX, citY - 112, 54, 52);
+            drawSpire(citX - 51, citY - 92, 34, 38);
+            drawSpire(citX + 51, citY - 92, 34, 38);
+            drawSpire(citX, citY - 118, 58, 56);
 
             // Luminous Kodanda Bow on Left Promontory + Supersonic Golden Arrow Release
-            qreal bowX = W * 0.17;
-            qreal bowY = H * 0.44;
+            qreal bowX = W * 0.18;
+            qreal bowY = H * 0.45;
             float drawPhase = std::min(1.0f, localT / 0.45f);
             float flightPhase = std::max(0.0f, (localT - 0.45f) / 0.55f);
 
-            QRadialGradient bowAura(bowX, bowY, 105);
-            bowAura.setColorAt(0.0, QColor(255, 245, 160, 210));
+            QRadialGradient bowAura(bowX, bowY, 110);
+            bowAura.setColorAt(0.0, QColor(255, 245, 160, 215));
             bowAura.setColorAt(0.55, QColor(56, 189, 248, 85));
             bowAura.setColorAt(1.0, QColor(255, 140, 0, 0));
             p.fillRect(0, 0, m_width, m_height, bowAura);
 
-            // Regal archer silhouette & Kodanda bow arc
-            p.setBrush(QColor(22, 16, 26));
+            // Regal Shri Rama Heroic Archer Silhouette (crown knot, billowing shawl, quiver, drawn stance)
+            p.setBrush(QColor(22, 14, 28));
             p.setPen(Qt::NoPen);
-            p.drawEllipse(QPointF(bowX - 18, bowY - 26), 10, 10);
+            // Head + royal jatamukuta crown knot
+            p.drawEllipse(QPointF(bowX - 18, bowY - 27), 9.5, 9.5);
+            p.drawEllipse(QPointF(bowX - 20, bowY - 37), 5.5, 5.5);
+            // Quiver on back
+            p.save();
+            p.translate(bowX - 28, bowY - 10);
+            p.rotate(-22.0);
+            p.drawRoundedRect(QRectF(-4, -18, 7, 24), 2, 2);
+            p.restore();
+            // Leaning chest & legs stance
             QPolygonF torso;
-            torso << QPointF(bowX - 28, bowY + 34) << QPointF(bowX - 24, bowY - 16)
-                  << QPointF(bowX - 10, bowY - 16) << QPointF(bowX - 6, bowY + 34);
+            torso << QPointF(bowX - 30, bowY + 38) << QPointF(bowX - 24, bowY - 17)
+                  << QPointF(bowX - 11, bowY - 17) << QPointF(bowX - 4, bowY + 38);
             p.drawPolygon(torso);
+            // Fluttering royal cape shawl behind Shri Rama
+            QPainterPath shawl;
+            shawl.moveTo(bowX - 22, bowY - 12);
+            shawl.quadTo(bowX - 48, bowY - 4 + std::sin(m_elapsed * 9.0) * 6.0,
+                         bowX - 66, bowY + 14 + std::cos(m_elapsed * 8.0) * 5.0);
+            shawl.lineTo(bowX - 26, bowY + 14);
+            shawl.closeSubpath();
+            p.setBrush(QColor(217, 119, 6, 210));
+            p.drawPath(shawl);
+            // Extended bow arm
+            p.setPen(QPen(QColor(22, 14, 28), 5.0, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(bowX - 14, bowY - 10), QPointF(bowX + 12, bowY - 4));
 
             p.setBrush(Qt::NoBrush);
             p.setPen(QPen(QColor(255, 224, 92), 4.2, Qt::SolidLine, Qt::RoundCap));
