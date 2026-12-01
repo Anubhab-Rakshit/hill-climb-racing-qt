@@ -202,9 +202,9 @@ SoundManager::SoundManager(QObject* parent)
     : QObject(parent)
     , m_audioAvailable(true)
     , m_playbackRunning(false)
-    , m_masterVolume(1.0f)
-    , m_musicVolume(0.75f)
-    , m_sfxVolume(0.85f)
+    , m_masterVolume(0.55f)
+    , m_musicVolume(0.50f)
+    , m_sfxVolume(0.45f)
     , m_engineRpm(1000.0f)
     , m_engineThrottle(0.0f)
     , m_enginePitch(1.0f)
@@ -1251,9 +1251,9 @@ void SoundManager::updateEngineRpm(float rpm, float throttle, Physics::VehicleTy
     // Pitch ratio: 0.70 at idle up to 2.50 at redline
     m_enginePitch = 0.70f + 1.80f * ((m_engineRpm - 1000.0f) / 7500.0f);
 
-    // Throttle load adds volume & overdrive
-    float loadBoost = (m_engineThrottle > 0.05f) ? (0.20f + 0.25f * m_engineThrottle) : 0.0f;
-    m_engineVolume = std::clamp(0.40f + 0.25f * ((m_engineRpm - 1000.0f) / 7500.0f) + loadBoost, 0.0f, 1.0f);
+    // Throttle load adds subtle volume without overpowering the music
+    float loadBoost = (m_engineThrottle > 0.05f) ? (0.08f + 0.12f * m_engineThrottle) : 0.0f;
+    m_engineVolume = std::clamp(0.18f + 0.14f * ((m_engineRpm - 1000.0f) / 7500.0f) + loadBoost, 0.0f, 0.55f);
 
     updateEngineLoops();
 }
@@ -1382,7 +1382,7 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     float speedKmh = vehicle.getSpeedKmh();
 
     if (onGround) {
-        float targetRoll = std::clamp(speedKmh / 50.0f, 0.0f, 1.0f) * 0.55f;
+        float targetRoll = std::clamp(speedKmh / 50.0f, 0.0f, 1.0f) * 0.10f;
         m_tyreRollVolume += (targetRoll - m_tyreRollVolume) * std::min(1.0f, 12.0f * dt);
     } else {
         m_tyreRollVolume += (0.0f - m_tyreRollVolume) * std::min(1.0f, 18.0f * dt);
@@ -1396,7 +1396,7 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
 
     float targetSkid = 0.0f;
     if (m_isSkidding) {
-        targetSkid = std::clamp((slip - 1.0f) / 3.2f, 0.25f, 1.0f) * 0.80f;
+        targetSkid = std::clamp((slip - 1.0f) / 3.2f, 0.25f, 1.0f) * 0.15f;
     }
     m_tyreSkidVolume += (targetSkid - m_tyreSkidVolume) * std::min(1.0f, 15.0f * dt);
 
@@ -1412,7 +1412,7 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     // 6. Environmental Wind Rush (Silent in lunar vacuum)
     m_isAirborne = vehicle.isAirborne();
     float targetWind = (m_currentBiome == "moon") ? 0.0f :
-                       (std::clamp((speedKmh - 25.0f) / 75.0f, 0.0f, 1.0f) * (m_isAirborne ? 0.65f : 0.35f));
+                       (std::clamp((speedKmh - 25.0f) / 75.0f, 0.0f, 1.0f) * (m_isAirborne ? 0.12f : 0.05f));
     m_windVolume += (targetWind - m_windVolume) * std::min(1.0f, 8.0f * dt);
     updateLoopSafe(m_sndWind.get(), m_sfxVolume * m_windVolume, m_windVolume > 0.02f);
 
@@ -1480,22 +1480,22 @@ void SoundManager::renderMixedAudio(int16_t* buffer, int numSamples, int sampleR
             if (m_synthEnginePhase > 1.0f) m_synthEnginePhase -= 1.0f;
 
             float p1 = std::sin(2.0f * M_PI * m_synthEnginePhase);
-            float p2 = std::sin(4.0f * M_PI * m_synthEnginePhase) * 0.6f;
+            float p2 = std::sin(4.0f * M_PI * m_synthEnginePhase) * 0.35f;
             float engRaw = (p1 + p2);
-            float engShaped = std::tanh(engRaw * (1.2f + 0.6f * m_engineThrottle));
-            sum += engShaped * m_sfxVolume * m_engineVolume * 0.45f;
+            float engShaped = std::tanh(engRaw * (0.9f + 0.3f * m_engineThrottle));
+            sum += engShaped * m_sfxVolume * m_engineVolume * 0.25f;
         }
 
         // C. Tyre Rolling Rumble
         if (m_tyreRollVolume > 0.01f && !m_bankTyreRoll.empty()) {
             int idx = (i * 2) % m_bankTyreRoll.size();
             float s = static_cast<float>(m_bankTyreRoll[idx]) / 32767.0f;
-            sum += s * m_sfxVolume * m_tyreRollVolume * 0.40f;
+            sum += s * m_sfxVolume * m_tyreRollVolume * 0.22f;
         }
 
-        // D. Tyre Skidding Screech
+        // D. Soft Tyre Skid Rumble (replaces harsh 2400Hz screech)
         if (m_tyreSkidVolume > 0.01f) {
-            m_synthSkidPhase += (2400.0f / static_cast<float>(sampleRate));
+            m_synthSkidPhase += (380.0f / static_cast<float>(sampleRate));
             if (m_synthSkidPhase > 1.0f) m_synthSkidPhase -= 1.0f;
             float skidS = std::sin(2.0f * M_PI * m_synthSkidPhase);
             sum += skidS * m_sfxVolume * m_tyreSkidVolume * 0.50f;

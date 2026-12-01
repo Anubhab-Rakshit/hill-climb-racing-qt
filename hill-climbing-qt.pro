@@ -1,5 +1,5 @@
 QMAKE_PROJECT_DEPTH = 0
-QT += core gui widgets multimedia network
+QT += core gui widgets multimedia network opengl openglwidgets
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -41,6 +41,8 @@ SOURCES += \
     src/network/GameClient.cpp \
     src/graphics/Framebuffer.cpp \
     src/graphics/PixelCanvas.cpp \
+    src/graphics/OpenGLCanvas.cpp \
+    src/graphics/GpuSceneRenderer.cpp \
     src/graphics/RasterFont.cpp \
     src/graphics/Sprite.cpp \
     src/graphics/ScanlineRasterizer.cpp \
@@ -94,6 +96,8 @@ HEADERS += \
     src/network/GameClient.h \
     src/graphics/Framebuffer.h \
     src/graphics/PixelCanvas.h \
+    src/graphics/OpenGLCanvas.h \
+    src/graphics/GpuSceneRenderer.h \
     src/graphics/RasterFont.h \
     src/graphics/Sprite.h \
     src/graphics/VehicleSprites.h \
