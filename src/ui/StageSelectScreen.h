@@ -78,6 +78,7 @@ private:
 
     void drawBackdrop(Graphics::Framebuffer& fb);
     void drawStageThumbnail(Graphics::Framebuffer& fb, int x, int y, int w, int h, int stageIdx);
+    void renderMobile(Graphics::Framebuffer& fb, const Core::ProfileManager& profile);
 };
 
 } // namespace UI

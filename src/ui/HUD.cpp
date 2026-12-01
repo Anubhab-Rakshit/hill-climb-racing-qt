@@ -49,13 +49,42 @@ void HUD::setDimensions(int width, int height) {
     m_width = width;
     m_height = height;
 
+    if (compactMode()) {
+        m_fuelBar.setPosition(12, 10);
+        m_speedometer.setRadius(40);
+        m_tachometer.setRadius(40);
+        m_speedometer.setCenter(m_width / 2 - 52, m_height - 58);
+        m_tachometer.setCenter(m_width / 2 + 52, m_height - 58);
+
+        m_brakePedal.setPosition(12, m_height - 72);
+        m_brakePedal.setSize(96, 64);
+        m_reversePedal.setPosition(116, m_height - 72);
+        m_reversePedal.setSize(96, 64);
+        m_gasPedal.setPosition(m_width - 108, m_height - 72);
+        m_gasPedal.setSize(96, 64);
+        m_boostPedal.setPosition(m_width - 108, m_height - 130);
+        m_boostPedal.setSize(96, 54);
+        m_tiltLeftButton.setPosition(12, m_height - 130);
+        m_tiltLeftButton.setSize(96, 54);
+        m_tiltRightButton.setPosition(116, m_height - 130);
+        m_tiltRightButton.setSize(96, 54);
+        m_pauseButton.setPosition(m_width - 16 - 42, 12);
+        m_pauseButton.setSize(42, 36);
+        return;
+    }
+
+    m_speedometer.setRadius(48);
+    m_tachometer.setRadius(48);
     m_fuelBar.setPosition(16, 12);
     m_speedometer.setCenter(m_width / 2 - 62, m_height - 62);
     m_tachometer.setCenter(m_width / 2 + 62, m_height - 62);
 
     m_brakePedal.setPosition(24, m_height - 95);
+    m_brakePedal.setSize(115, 80);
     m_reversePedal.setPosition(148, m_height - 95);
+    m_reversePedal.setSize(115, 80);
     m_gasPedal.setPosition(m_width - 139, m_height - 95);
+    m_gasPedal.setSize(115, 80);
     m_boostPedal.setPosition(m_width - 139, m_height - 156);
     m_boostPedal.setSize(115, 54);
     m_tiltLeftButton.setPosition(24, m_height - 156);
@@ -300,10 +329,11 @@ void HUD::render(Graphics::Framebuffer& fb) {
     }
 
     // 2. Top Center: Unified Rally Stage Telemetry & Odometer Module
-    int distCardW = (m_width >= 1200) ? 380 : 320;
-    int distCardH = 48;
-    int distCardX = (m_width - distCardW) / 2;
-    int distCardY = (m_height >= 700) ? 42 : 38; // Positioned cleanly below MinimapRadar (y=10..36) to prevent overlap
+    const bool compact = compactMode();
+    int distCardW = distanceCardWidth();
+    int distCardH = distanceCardHeight();
+    int distCardX = distanceCardX();
+    int distCardY = distanceCardY();
 
     UIComponents::drawArcadePanel(fb, distCardX, distCardY, distCardW, distCardH, 0xEE090E18, Theme::CARD_BORDER, Theme::GOLD, 2, true, true);
 
@@ -317,14 +347,16 @@ void HUD::render(Graphics::Framebuffer& fb) {
     int spdInt = static_cast<int>(m_speedometer.currentValue());
     char spdBuf[32];
     std::snprintf(spdBuf, sizeof(spdBuf), "%3d KM/H", spdInt);
-    int spdX = distCardX + (distCardW >= 380 ? 165 : 138);
+    int spdX = distCardX + (compact ? 170 : (distCardW >= 380 ? 165 : 138));
     Graphics::RasterFont::drawString(fb, spdX, distCardY + 7, spdBuf, Theme::CYAN_UPGRADE, 1);
 
-    int recInt = static_cast<int>(m_recordDistance);
-    char recBuf[32];
-    std::snprintf(recBuf, sizeof(recBuf), "REC %04dm", recInt);
-    int recX = distCardX + (distCardW >= 380 ? 275 : 224);
-    Graphics::RasterFont::drawString(fb, recX, distCardY + 7, recBuf, Theme::GOLD, 1);
+    if (!compact) {
+        int recInt = static_cast<int>(m_recordDistance);
+        char recBuf[32];
+        std::snprintf(recBuf, sizeof(recBuf), "REC %04dm", recInt);
+        int recX = distCardX + (distCardW >= 380 ? 275 : 224);
+        Graphics::RasterFont::drawString(fb, recX, distCardY + 7, recBuf, Theme::GOLD, 1);
+    }
 
     // Mini Rally Stage Progress Track Line
     int trackX = distCardX + 12;
@@ -390,7 +422,7 @@ void HUD::render(Graphics::Framebuffer& fb) {
     int bridgeW = 40;
     int bridgeH = 18;
     int bridgeX = m_width / 2 - bridgeW / 2;
-    int bridgeY = m_height - 62 - bridgeH / 2;
+    int bridgeY = (compact ? m_height - 58 : m_height - 62) - bridgeH / 2;
     fb.fillRect(bridgeX, bridgeY, bridgeW, bridgeH, 0xDD080E18);
     fb.fillRect(bridgeX, bridgeY, bridgeW, 2, 0xFF2A3A4E);
     fb.fillRect(bridgeX, bridgeY + bridgeH - 2, bridgeW, 2, 0xFF0B1422);
@@ -404,38 +436,38 @@ void HUD::render(Graphics::Framebuffer& fb) {
     std::string revText = isBn ? "PECHHONE" : "REVERSE";
     std::string gasText = isBn ? "CHALAO" : "GAS";
 
-    drawArcadeRacingPedal(fb, 24, m_height - 95, 115, 80,
-                          brakeText, "[S]", Theme::RED_BRAKE,
+    drawArcadeRacingPedal(fb, m_brakePedal.x(), m_brakePedal.y(), m_brakePedal.width(), m_brakePedal.height(),
+                          brakeText, compact ? "" : "[S]", Theme::RED_BRAKE,
                           m_brakePedal.isPressed(), m_brakePedal.isHovered(), 0);
 
-    drawArcadeRacingPedal(fb, 148, m_height - 95, 115, 80,
-                         revText, "[S]", 0xFFFF6D00,
+    drawArcadeRacingPedal(fb, m_reversePedal.x(), m_reversePedal.y(), m_reversePedal.width(), m_reversePedal.height(),
+                         revText, compact ? "" : "[S]", 0xFFFF6D00,
                          m_reversePedal.isPressed(), m_reversePedal.isHovered(), 1);
 
-    drawArcadeRacingPedal(fb, m_width - 139, m_height - 95, 115, 80,
-                          gasText, "[W]", Theme::GREEN_GAS,
+    drawArcadeRacingPedal(fb, m_gasPedal.x(), m_gasPedal.y(), m_gasPedal.width(), m_gasPedal.height(),
+                          gasText, compact ? "" : "[W]", Theme::GREEN_GAS,
                           m_gasPedal.isPressed(), m_gasPedal.isHovered(), 2);
 
     // Boost Pedal (Mounted directly above the Gas Pedal)
-    drawArcadeRacingPedal(fb, m_width - 139, m_height - 156, 115, 54,
-                          "BOOST", "SHIFT", 0xFF00E5FF,
+    drawArcadeRacingPedal(fb, m_boostPedal.x(), m_boostPedal.y(), m_boostPedal.width(), m_boostPedal.height(),
+                          "BOOST", compact ? "" : "SHIFT", 0xFF00E5FF,
                           m_boostPedal.isPressed() || m_isBoosting, m_boostPedal.isHovered(), 2);
 
-    drawArcadeRacingPedal(fb, 24, m_height - 156, 115, 54,
-                          "TILT L", "[A]", 0xFF64B5F6,
+    drawArcadeRacingPedal(fb, m_tiltLeftButton.x(), m_tiltLeftButton.y(), m_tiltLeftButton.width(), m_tiltLeftButton.height(),
+                          "TILT L", compact ? "" : "[A]", 0xFF64B5F6,
                           m_tiltLeftButton.isPressed(), m_tiltLeftButton.isHovered(), 0);
 
-    drawArcadeRacingPedal(fb, 148, m_height - 156, 115, 54,
-                          "TILT R", "[D]", 0xFF64B5F6,
+    drawArcadeRacingPedal(fb, m_tiltRightButton.x(), m_tiltRightButton.y(), m_tiltRightButton.width(), m_tiltRightButton.height(),
+                          "TILT R", compact ? "" : "[D]", 0xFF64B5F6,
                           m_tiltRightButton.isPressed(), m_tiltRightButton.isHovered(), 1);
 
     // 7b. In-Run Active Bounty Challenge Card (Top Right, underneath Coins/Pause)
 
     if (!m_bountyTitle.empty()) {
-        int bW = 210;
+        int bW = compact ? 190 : 210;
         int bH = 34;
         int bX = m_width - 16 - bW;
-        int bY = 54;
+        int bY = compact ? 126 : 54;
 
         UIComponents::drawArcadePanel(fb, bX, bY, bW, bH, 0xEE090E18, Theme::CARD_BORDER, Theme::GOLD, 1, false, true);
         Graphics::RasterFont::drawString(fb, bX + 8, bY + 4, "[BOUNTY]", Theme::GOLD, 1);
@@ -450,7 +482,7 @@ void HUD::render(Graphics::Framebuffer& fb) {
         std::string surfBadge = "[SURFACE: " + m_surfaceName + "]";
         int sW = Graphics::RasterFont::getTextWidth(surfBadge, 1) + 16;
         int sX = (m_width - sW) / 2;
-        int sY = distCardY + distCardH + 4;
+        int sY = distCardY + distCardH + (compact ? 2 : 4);
         UIComponents::drawArcadePanel(fb, sX, sY, sW, 16, 0xDD090E18, Theme::CARD_BORDER, m_surfaceColor, 0, false, true);
         Graphics::RasterFont::drawStringCentered(fb, m_width / 2, sY + 3, surfBadge, m_surfaceColor, 1);
     }

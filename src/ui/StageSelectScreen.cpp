@@ -374,7 +374,7 @@ void drawTrophyIcon(QPainter& p, qreal cx, qreal cy, qreal sz) {
     p.restore();
 }
 
-void drawPlayActionButton(QPainter& p, const RetroButton& btn, bool unlocked, bool hiRes) {
+void drawPlayActionButton(QPainter& p, const RetroButton& btn, bool unlocked, bool hiRes, bool showKeyHint = true) {
     const qreal pressDy = (btn.isEnabled() && btn.isPressed()) ? 2.0 : 0.0;
     const QRectF r(btn.x(), btn.y() + pressDy, btn.width(), btn.height());
     const qreal rad = hiRes ? 11.0 : 9.0;
@@ -426,7 +426,7 @@ void drawPlayActionButton(QPainter& p, const RetroButton& btn, bool unlocked, bo
 
     // Keycap badge [ENTER] on right for unlocked buttons
     qreal keyReserved = 0.0;
-    if (unlocked && !btn.keyHint().empty()) {
+    if (showKeyHint && unlocked && !btn.keyHint().empty()) {
         const qreal kw = hiRes ? 50.0 : 40.0;
         const qreal kh = hiRes ? 22.0 : 18.0;
         QRectF kr(r.right() - kw - (hiRes ? 12.0 : 8.0), r.center().y() - kh * 0.5, kw, kh);
@@ -533,6 +533,39 @@ void StageSelectScreen::setButtonSound(std::function<void()> cb) {
 void StageSelectScreen::setDimensions(int width, int height) {
     m_width = width;
     m_height = height;
+
+    if (width <= 760) {
+        m_btnBack.setPosition(8, 6);
+        m_btnBack.setSize(112, 28);
+
+        m_btnPrevLevel.setPosition(8, 38);
+        m_btnPrevLevel.setSize(52, 24);
+        m_btnPrevPage.setPosition(66, 38);
+        m_btnPrevPage.setSize(58, 24);
+        m_btnNextPage.setPosition(width - 124, 38);
+        m_btnNextPage.setSize(58, 24);
+        m_btnNextLevel.setPosition(width - 60, 38);
+        m_btnNextLevel.setSize(52, 24);
+
+        m_cardGap = 6;
+        m_cardW = (width - 16 - 2 * m_cardGap) / 3;
+        m_cardStartX = 8;
+        m_cardY = 70;
+        m_cardH = height - 78;
+
+        const int padX = 10;
+        const int btnW = m_cardW - padX * 2;
+        const int btnH = 34;
+        const int btnY = m_cardY + m_cardH - 10 - btnH;
+        for (int i = 0; i < 3; ++i) {
+            int x = cardX(i) + padX;
+            for (int page = 0; page < 3; ++page) {
+                m_btnStageAction[page * 3 + i].setPosition(x, btnY);
+                m_btnStageAction[page * 3 + i].setSize(btnW, btnH);
+            }
+        }
+        return;
+    }
 
     const bool hiRes = (width >= 1200 && height >= 700);
 
@@ -980,7 +1013,227 @@ void StageSelectScreen::drawStageThumbnail(Graphics::Framebuffer& fb, int x, int
     p.drawRoundedRect(r.adjusted(0.6, 0.6, -0.6, -0.6), 8.0, 8.0);
 }
 
+void StageSelectScreen::renderMobile(Graphics::Framebuffer& fb, const Core::ProfileManager& profile) {
+    drawBackdrop(fb);
+
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+
+        drawHeaderPillButton(p, m_btnBack, false);
+
+        QFont titleFont = makeUiFont(18, true, true);
+        p.setFont(titleFont);
+        p.setPen(QColor(4, 8, 16, 220));
+        p.drawText(QRectF(2.0, 8.0, m_width, 26.0), Qt::AlignCenter, "SELECT STAGE");
+        p.setPen(QColor(246, 250, 255));
+        p.drawText(QRectF(0.0, 6.0, m_width, 26.0), Qt::AlignCenter, "SELECT STAGE");
+
+        drawCoinPillWithPlus(p, m_width - 136.0, 6.0, 128.0, 28.0, profile.coins(), m_animTime, false);
+
+        m_btnPrevPage.setEnabled(m_page > 0);
+        m_btnNextPage.setEnabled(m_page < 2);
+        m_btnPrevLevel.setEnabled(m_selectedLevel > 1);
+        m_btnNextLevel.setEnabled(m_selectedLevel < 5);
+        drawNavPillButton(p, m_btnPrevLevel, false);
+        drawNavPillButton(p, m_btnPrevPage, false);
+        drawNavPillButton(p, m_btnNextPage, false);
+        drawNavPillButton(p, m_btnNextLevel, false);
+
+        QFont navFont = makeUiFont(9, true, false);
+        p.setFont(navFont);
+        p.setPen(QColor(214, 228, 242));
+        p.drawText(QRectF(126.0, 38.0, m_width - 252.0, 24.0), Qt::AlignCenter,
+                   QString("PAGE %1 / 3   LEVEL %2 / 5").arg(m_page + 1).arg(m_selectedLevel));
+    }
+
+    const int padX = 10;
+    const int thumbH = 86;
+    const int startIdx = m_page * 3;
+    for (int i = 0; i < 3; ++i) {
+        const int idx = startIdx + i;
+        const auto& stage = s_stages[idx];
+        const int x = cardX(i);
+        const int y = m_cardY;
+        const bool isSelected = (m_selectedStageIdx == idx);
+        const bool isHovered = (m_hoveredCardCol == i);
+
+        {
+            QPainter p(&fb.getImage());
+            p.setRenderHint(QPainter::Antialiasing, true);
+            const QRectF cardRect(x, y, m_cardW, m_cardH);
+            if (isSelected) {
+                for (int g = 2; g >= 1; --g) {
+                    p.setPen(QPen(QColor(255, 145, 0, 42 * (3 - g)), g * 2.5));
+                    p.setBrush(Qt::NoBrush);
+                    p.drawRoundedRect(cardRect.adjusted(-g, -g, g, g), 11.0 + g, 11.0 + g);
+                }
+            } else {
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(3, 7, 14, 145));
+                p.drawRoundedRect(cardRect.translated(0.0, 3.0), 11.0, 11.0);
+            }
+
+            QLinearGradient cardBg(cardRect.topLeft(), cardRect.bottomLeft());
+            cardBg.setColorAt(0.0, QColor(28, 39, 54, 238));
+            cardBg.setColorAt(0.55, QColor(18, 26, 38, 242));
+            cardBg.setColorAt(1.0, QColor(12, 18, 28, 248));
+            p.setBrush(cardBg);
+            QColor borderCol = isSelected ? QColor(255, 166, 24, 250)
+                             : (isHovered ? QColor(115, 150, 186, 230) : QColor(68, 88, 112, 200));
+            p.setPen(QPen(borderCol, isSelected ? 2.2 : 1.4));
+            p.drawRoundedRect(cardRect, 11.0, 11.0);
+
+            const qreal iconSz = 18.0;
+            const qreal headY = y + 7.0;
+            const qreal headH = 25.0;
+            drawVectorBiomeIcon(p, x + padX + iconSz * 0.5, headY + headH * 0.5, iconSz, idx);
+
+            std::string locName = Core::LocalizationManager::instance().getStageName(stage.id);
+            QString qTitle = QString::fromStdString(locName).toUpper();
+            QFont titleF = makeUiFont(13, true, false);
+            qreal availTitleW = m_cardW - padX * 2 - iconSz - 8.0 - (isSelected ? 54.0 : 0.0);
+            while (titleF.pixelSize() > 9 && QFontMetrics(titleF).horizontalAdvance(qTitle) > availTitleW) {
+                titleF.setPixelSize(titleF.pixelSize() - 1);
+            }
+            p.setFont(titleF);
+            p.setPen(QColor(246, 250, 255));
+            p.drawText(QRectF(x + padX + iconSz + 7.0, headY, availTitleW + 4.0, headH),
+                       Qt::AlignLeft | Qt::AlignVCenter, qTitle);
+
+            if (isSelected) {
+                const qreal pillW = 50.0;
+                const qreal pillH = 16.0;
+                QRectF pillR(x + m_cardW - padX - pillW, headY + (headH - pillH) * 0.5, pillW, pillH);
+                QLinearGradient selGrad(pillR.topLeft(), pillR.bottomLeft());
+                selGrad.setColorAt(0.0, QColor(255, 196, 48));
+                selGrad.setColorAt(1.0, QColor(242, 132, 10));
+                p.setBrush(selGrad);
+                p.setPen(QPen(QColor(255, 232, 152, 210), 1.0));
+                p.drawRoundedRect(pillR, 5.0, 5.0);
+                p.setFont(makeUiFont(7, true, false));
+                p.setPen(QColor(22, 14, 4));
+                p.drawText(pillR, Qt::AlignCenter, "SELECTED");
+            }
+        }
+
+        const int thumbY = y + 36;
+        drawStageThumbnail(fb, x + padX, thumbY, m_cardW - padX * 2, thumbH, idx);
+
+        {
+            QPainter p(&fb.getImage());
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setRenderHint(QPainter::TextAntialiasing, true);
+            const qreal innerW = m_cardW - padX * 2;
+            const qreal cardCx = x + m_cardW * 0.5;
+
+            const qreal diffY = thumbY + thumbH + 5.0;
+            p.setFont(makeUiFont(8, true, false));
+            p.setPen(QColor(178, 196, 216));
+            p.drawText(QRectF(x + padX + 1.0, diffY, 54.0, 18.0), Qt::AlignLeft | Qt::AlignVCenter, "DIFFICULTY:");
+            const qreal starR = 4.4;
+            const qreal starStep = 11.5;
+            const qreal starsStartX = x + padX + 58.0;
+            const qreal starCy = diffY + 9.0;
+            for (int s = 0; s < 5; ++s) {
+                QPolygonF starPoly;
+                qreal scx = starsStartX + s * starStep;
+                for (int k = 0; k < 10; ++k) {
+                    qreal sr = (k % 2 == 0) ? starR : starR * 0.44;
+                    qreal ang = -1.57079632679 + k * 0.62831853071;
+                    starPoly << QPointF(scx + std::cos(ang) * sr, starCy + std::sin(ang) * sr);
+                }
+                bool filled = (s < stage.difficultyStars);
+                p.setPen(QPen(filled ? QColor(255, 160, 0) : QColor(78, 96, 118), 1.0));
+                p.setBrush(filled ? QBrush(QColor(255, 198, 24)) : QBrush(QColor(34, 46, 62)));
+                p.drawPolygon(starPoly);
+            }
+
+            const int cpCleared = profile.getStageCheckpointProgress(stage.id);
+            const bool completed = profile.isStageCompleted(stage.id);
+            const QRectF progR(x + padX, diffY + 22.0, innerW, 96.0);
+            p.setBrush(QColor(11, 18, 28, 228));
+            p.setPen(QPen(QColor(56, 76, 102, 200), 1.2));
+            p.drawRoundedRect(progR, 7.0, 7.0);
+
+            if (completed) {
+                p.setFont(makeUiFont(9, true, false));
+                p.setPen(QColor(52, 224, 114));
+                p.drawText(QRectF(progR.left(), progR.top() + 8.0, progR.width(), 18.0),
+                           Qt::AlignCenter, "STAGE CLEARED  (5/5)");
+                const qreal bigStarR = 5.8;
+                const qreal bigStep = 16.0;
+                const qreal bsStartX = cardCx - 2.0 * bigStep;
+                const qreal bsY = progR.top() + 62.0;
+                for (int s = 0; s < 5; ++s) {
+                    QPolygonF starPoly;
+                    qreal scx = bsStartX + s * bigStep;
+                    for (int k = 0; k < 10; ++k) {
+                        qreal sr = (k % 2 == 0) ? bigStarR : bigStarR * 0.44;
+                        qreal ang = -1.57079632679 + k * 0.62831853071;
+                        starPoly << QPointF(scx + std::cos(ang) * sr, bsY + std::sin(ang) * sr);
+                    }
+                    p.setPen(QPen(QColor(240, 148, 0), 1.0));
+                    p.setBrush(QColor(255, 204, 24));
+                    p.drawPolygon(starPoly);
+                }
+            } else {
+                p.setFont(makeUiFont(9, true, false));
+                p.setPen(QColor(216, 228, 240));
+                p.drawText(QRectF(progR.left(), progR.top() + 8.0, progR.width(), 18.0),
+                           Qt::AlignCenter, QString("CHECKPOINTS  %1 / 5").arg(cpCleared));
+
+                const qreal barPad = 12.0;
+                const qreal barW = innerW - barPad * 2.0;
+                const qreal barH = 13.0;
+                const qreal barY = progR.top() + 58.0;
+                const qreal segGap = 4.0;
+                const qreal segW = (barW - 4.0 * segGap) / 5.0;
+                for (int s = 0; s < 5; ++s) {
+                    QRectF sr(x + padX + barPad + s * (segW + segGap), barY, segW, barH);
+                    if (s < cpCleared) {
+                        QLinearGradient sg(sr.topLeft(), sr.bottomLeft());
+                        sg.setColorAt(0.0, QColor(92, 242, 118));
+                        sg.setColorAt(1.0, QColor(28, 178, 64));
+                        p.setBrush(sg);
+                        p.setPen(QPen(QColor(148, 255, 166, 200), 1.0));
+                    } else {
+                        p.setBrush(QColor(24, 36, 52));
+                        p.setPen(QPen(QColor(52, 70, 92), 1.0));
+                    }
+                    p.drawRoundedRect(sr, 3.0, 3.0);
+                }
+            }
+
+            const bool unlocked = m_multiplayerFlow || profile.isStageUnlocked(stage.id);
+            auto& btn = m_btnStageAction[idx];
+            if (unlocked) {
+                btn.setText(m_multiplayerFlow ? "2P RACE" : "PLAY");
+                btn.setBaseColor(Theme::GREEN_GAS);
+                btn.setEnabled(true);
+            } else {
+                int cost = profile.getStageUnlockCost(stage.id);
+                bool canAfford = (profile.coins() >= cost);
+                btn.setText("UNLOCK $" + UIComponents::formatNumber(cost));
+                btn.setBaseColor(canAfford ? Theme::GOLD : 0xFF37474F);
+                btn.setEnabled(canAfford);
+                p.setFont(makeUiFont(7, false, false));
+                p.setPen(QColor(152, 172, 194));
+                QString reqHint = "(" + QString::fromStdString(stage.unlockRequirement) + ")";
+                p.drawText(QRectF(x + padX, btn.y() - 16.0, innerW, 14.0), Qt::AlignCenter, reqHint);
+            }
+            drawPlayActionButton(p, btn, unlocked, false, false);
+        }
+    }
+}
+
 void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManager& profile) {
+    if (m_width <= 760) {
+        renderMobile(fb, profile);
+        return;
+    }
+
     const bool hiRes = (m_width >= 1200 && m_height >= 700);
 
     // 1. Scenic Twilight Mountain & Forest Backdrop

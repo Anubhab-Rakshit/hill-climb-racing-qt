@@ -668,6 +668,127 @@ void GarageScreen::setDimensions(int width, int height) {
     m_width = width;
     m_height = height;
 
+    if (width <= 760) {
+        const auto hide = [](RetroButton& b) {
+            b.setPosition(-1000, -1000);
+            b.setSize(10, 10);
+        };
+
+        m_btnBack.setPosition(8, 6);
+        m_btnBack.setSize(100, 28);
+        m_btnDrive.setPosition(width - 116, 6);
+        m_btnDrive.setSize(108, 28);
+        m_coinX = m_btnDrive.x() - 8 - 142;
+        m_coinY = 6;
+        m_coinW = 142;
+        m_coinH = 28;
+        m_headerX = 220;
+        m_headerY = 4;
+        m_headerW = 226;
+        m_headerH = 28;
+        if (m_multiplayerFlow && m_navSection == 0) {
+            m_btnToggleRacer.setPosition(width - 376, 82);
+            m_btnToggleRacer.setSize(88, 28);
+        } else {
+            hide(m_btnToggleRacer);
+        }
+
+        const int navY = 40;
+        const int navH = 28;
+        const int navGap = 6;
+        const int navW = (width - 16 - 2 * navGap) / 3;
+        m_btnNavVehicle.setPosition(8, navY);
+        m_btnNavVehicle.setSize(navW, navH);
+        m_btnNavTuning.setPosition(8 + navW + navGap, navY);
+        m_btnNavTuning.setSize(navW, navH);
+        m_btnNavUpgrades.setPosition(8 + 2 * (navW + navGap), navY);
+        m_btnNavUpgrades.setSize(navW, navH);
+
+        if (m_navSection == 0) {
+            m_showX = 8;
+            m_showY = 74;
+            m_showW = 440;
+            m_showH = 250;
+
+            m_btnPrevVeh.setPosition(16, 84);
+            m_btnPrevVeh.setSize(36, 32);
+            m_btnNextVeh.setPosition(m_showX + m_showW - 52, 84);
+            m_btnNextVeh.setSize(36, 32);
+            m_btnUnlockVeh.setPosition(8, 332);
+            m_btnUnlockVeh.setSize(440, 38);
+
+            m_btnPrevDriver.setPosition(464, 284);
+            m_btnPrevDriver.setSize(30, 30);
+            m_btnNextDriver.setPosition(width - 46, 284);
+            m_btnNextDriver.setSize(30, 30);
+
+            m_rightX = 456;
+            m_rightW = width - 456 - 8;
+            m_rightPanelY = 74;
+            m_rightPanelH = 250;
+
+            hide(m_btnTabPowertrain);
+            hide(m_btnTabChassis);
+            for (int i = 0; i < Core::ProfileManager::UPGRADE_COUNT; ++i) {
+                hide(m_btnUpgrades[i]);
+            }
+        } else {
+            hide(m_btnPrevVeh);
+            hide(m_btnNextVeh);
+            hide(m_btnUnlockVeh);
+            hide(m_btnPrevDriver);
+            hide(m_btnNextDriver);
+
+            m_showX = 8;
+            m_showY = 74;
+            m_showW = width - 16;
+            m_showH = 250;
+
+            const int tabY = 78;
+            const int tabH = 30;
+            const int tabGap = 6;
+            const int tabW = (width - 16 - tabGap) / 2;
+            m_btnTabPowertrain.setPosition(8, tabY);
+            m_btnTabPowertrain.setSize(tabW, tabH);
+            m_btnTabChassis.setPosition(8 + tabW + tabGap, tabY);
+            m_btnTabChassis.setSize(tabW, tabH);
+
+            m_rightX = 8;
+            m_rightPanelY = 114;
+            m_rightW = width - 16;
+            m_rightPanelH = height - m_rightPanelY - 8;
+
+            const int panelPad = 8;
+            const int rowGap = 8;
+            const int rowH = (m_rightPanelH - 2 * panelPad - 3 * rowGap) / 4;
+            const int upgBtnW = 118;
+            const int upgBtnH = 40;
+            const int upgBtnX = m_rightX + m_rightW - panelPad - upgBtnW;
+            for (int i = 0; i < 4; ++i) {
+                const int rowY = m_rightPanelY + panelPad + i * (rowH + rowGap);
+                const int btnY = rowY + (rowH - upgBtnH) / 2;
+                m_btnUpgrades[i].setPosition(upgBtnX, btnY);
+                m_btnUpgrades[i].setSize(upgBtnW, upgBtnH);
+                m_btnUpgrades[i + 4].setPosition(upgBtnX, btnY);
+                m_btnUpgrades[i + 4].setSize(upgBtnW, upgBtnH);
+            }
+        }
+        m_btnBack.setKeyHint("");
+        m_btnDrive.setKeyHint("");
+        m_btnToggleRacer.setKeyHint("");
+        m_btnPrevVeh.setKeyHint("");
+        m_btnNextVeh.setKeyHint("");
+        m_btnUnlockVeh.setKeyHint("");
+        m_btnPrevDriver.setKeyHint("");
+        m_btnNextDriver.setKeyHint("");
+        m_btnTabPowertrain.setKeyHint("");
+        m_btnTabChassis.setKeyHint("");
+        for (int i = 0; i < Core::ProfileManager::UPGRADE_COUNT; ++i) {
+            m_btnUpgrades[i].setKeyHint("");
+        }
+        return;
+    }
+
     const bool hiRes = (width >= 1200 && height >= 700);
     const int marginX = hiRes ? 24 : 14;
     const int topY = hiRes ? 15 : 10;
@@ -774,6 +895,9 @@ void GarageScreen::setDimensions(int width, int height) {
     const int ctaY = m_showY + m_showH + (hiRes ? 12 : 9);
     m_btnUnlockVeh.setPosition(ctaX, ctaY);
     m_btnUnlockVeh.setSize(ctaW, ctaH);
+    m_btnBack.setKeyHint("ESC");
+    m_btnDrive.setKeyHint("ENTER");
+    m_btnToggleRacer.setKeyHint("R");
 }
 
 void GarageScreen::onMouseMove(int px, int py) {
@@ -846,18 +970,21 @@ void GarageScreen::onMouseUp(int px, int py, Core::ProfileManager& profile) {
     if (m_btnNavVehicle.isPressed() && m_btnNavVehicle.contains(px, py)) {
         m_navSection = 0;
         m_carBounceVel = -110.0f;
+        if (m_width <= 760) setDimensions(m_width, m_height);
     }
     m_btnNavVehicle.onMouseUp(px, py);
 
     if (m_btnNavTuning.isPressed() && m_btnNavTuning.contains(px, py)) {
         m_navSection = 1;
         m_activeTab = 1;
+        if (m_width <= 760) setDimensions(m_width, m_height);
     }
     m_btnNavTuning.onMouseUp(px, py);
 
     if (m_btnNavUpgrades.isPressed() && m_btnNavUpgrades.contains(px, py)) {
         m_navSection = 2;
         m_activeTab = 0;
+        if (m_width <= 760) setDimensions(m_width, m_height);
     }
     m_btnNavUpgrades.onMouseUp(px, py);
 
@@ -936,12 +1063,14 @@ void GarageScreen::onMouseUp(int px, int py, Core::ProfileManager& profile) {
     if (m_btnTabPowertrain.isPressed() && m_btnTabPowertrain.contains(px, py)) {
         m_activeTab = 0;
         m_navSection = 2;
+        if (m_width <= 760) setDimensions(m_width, m_height);
     }
     m_btnTabPowertrain.onMouseUp(px, py);
 
     if (m_btnTabChassis.isPressed() && m_btnTabChassis.contains(px, py)) {
         m_activeTab = 1;
         m_navSection = 1;
+        if (m_width <= 760) setDimensions(m_width, m_height);
     }
     m_btnTabChassis.onMouseUp(px, py);
 
@@ -1255,7 +1384,272 @@ void GarageScreen::drawVehicleShowcase(Graphics::Framebuffer& fb, const Core::Pr
     }
 }
 
+void GarageScreen::renderMobile(Graphics::Framebuffer& fb, Core::ProfileManager& profile) {
+    const Physics::VehicleType displayVeh = (m_multiplayerFlow && m_activeRacer == 1) ? m_p2Vehicle : m_viewedVehicle;
+    const Physics::DriverType displayDriver = (m_multiplayerFlow && m_activeRacer == 1) ? m_p2Driver : profile.selectedDriver();
+
+    drawWorkshopBackdrop(fb);
+
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+
+        drawMenuPillButton(p, m_btnBack, false);
+        drawDriveHeaderButton(p, m_btnDrive, false);
+        drawCoinPillWithPlus(p, m_coinX, m_coinY, m_coinW, m_coinH, profile.coins(), m_animTime, false);
+
+        QFont titleFont = makeUiFont(18, true, true);
+        p.setFont(titleFont);
+        p.setPen(QColor(4, 8, 16, 220));
+        p.drawText(QRectF(m_headerX + 2.0, m_headerY + 2.0, m_headerW, m_headerH), Qt::AlignCenter, "GARAGE");
+        p.setPen(QColor(246, 250, 255));
+        p.drawText(QRectF(m_headerX, m_headerY, m_headerW, m_headerH), Qt::AlignCenter, "GARAGE");
+    }
+
+    m_btnNavVehicle.setBaseColor(m_navSection == 0 ? Theme::GOLD : 0xFF263238);
+    m_btnNavTuning.setBaseColor(m_navSection == 1 ? Theme::GOLD : 0xFF263238);
+    m_btnNavUpgrades.setBaseColor(m_navSection == 2 ? Theme::GOLD : 0xFF263238);
+    m_btnNavVehicle.render(fb, 2);
+    m_btnNavTuning.render(fb, 2);
+    m_btnNavUpgrades.render(fb, 2);
+
+    if (m_multiplayerFlow && m_navSection == 0) {
+        m_btnToggleRacer.setText(m_activeRacer == 0 ? "RACER 1" : "RACER 2");
+        m_btnToggleRacer.render(fb, 2);
+    }
+
+    const auto& vehCfg = Physics::VehicleRegistry::getConfig(displayVeh);
+    const bool isUnlocked = m_multiplayerFlow || profile.isVehicleUnlocked(displayVeh);
+    const bool isSelected = (profile.selectedVehicle() == displayVeh);
+    if (!m_multiplayerFlow && isUnlocked && !isSelected) {
+        profile.setSelectedVehicle(displayVeh);
+    }
+
+    if (m_navSection == 0) {
+        UIComponents::drawArcadePanel(fb, 8, 74, 440, 250, 0xEE090E18, Theme::CARD_BORDER,
+                                      isSelected ? Theme::GOLD : 0xFF546E7A, 2, true, true);
+
+        Graphics::SpriteRenderer::renderGarageVehicle(fb, 228, 190, m_carBounceY, profile,
+                                                      displayVeh, displayDriver, false);
+
+        {
+            QPainter p(&fb.getImage());
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setRenderHint(QPainter::TextAntialiasing, true);
+
+            QFont nameF = makeUiFont(13, true, false);
+            QString name = QString::fromStdString(vehCfg.name).toUpper();
+            while (nameF.pixelSize() > 9 && QFontMetrics(nameF).horizontalAdvance(name) > 380) {
+                nameF.setPixelSize(nameF.pixelSize() - 1);
+            }
+            p.setFont(nameF);
+            p.setPen(QColor(255, 198, 36));
+            p.drawText(QRectF(64.0, 82.0, 232.0, 22.0), Qt::AlignCenter, name);
+
+            p.setFont(makeUiFont(8, true, false));
+            p.setPen(isUnlocked ? QColor(86, 232, 134) : QColor(255, 154, 110));
+            p.drawText(QRectF(64.0, 108.0, 232.0, 16.0), Qt::AlignCenter,
+                       isUnlocked ? (isSelected ? "ACTIVE VEHICLE" : "UNLOCKED") : "LOCKED - UNLOCK BELOW");
+
+            p.setFont(makeUiFont(8, true, false));
+            p.setPen(QColor(196, 214, 234));
+            QString stats = QString("MASS %1 KG   TORQUE %2   TOP %3 KM/H")
+                                .arg(static_cast<int>(vehCfg.mass))
+                                .arg(static_cast<int>(vehCfg.basePeakTorque))
+                                .arg(static_cast<int>(vehCfg.baseTopSpeedKmh));
+            p.drawText(QRectF(20.0, 286.0, 416.0, 18.0), Qt::AlignCenter, stats);
+
+            drawArrowSquareButton(p, m_btnPrevVeh, true, false);
+            drawArrowSquareButton(p, m_btnNextVeh, false, false);
+        }
+
+        UIComponents::drawArcadePanel(fb, 456, 74, m_width - 464, 250, 0xEE090E18, Theme::CARD_BORDER,
+                                      0xFF7C4DFF, 2, true, true);
+        {
+            QPainter p(&fb.getImage());
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setRenderHint(QPainter::TextAntialiasing, true);
+            const int panelX = 456;
+            const int panelW = m_width - 464;
+            const auto& driverCfg = Physics::VehicleRegistry::getDriver(displayDriver);
+            const QImage& portrait = Graphics::VehicleSprites::getDriverPortrait(displayDriver);
+
+            p.setFont(makeUiFont(9, true, false));
+            p.setPen(QColor(186, 204, 226));
+            p.drawText(QRectF(panelX, 82.0, panelW, 18.0), Qt::AlignCenter, "DRIVER");
+
+            const qreal portSz = 64.0;
+            if (!portrait.isNull()) {
+                p.drawImage(QRectF(panelX + (panelW - portSz) * 0.5, 108.0, portSz, portSz), portrait);
+            }
+
+            QFont df = makeUiFont(12, true, false);
+            QString drvName = QString::fromStdString(driverCfg.name).toUpper();
+            while (df.pixelSize() > 8 && QFontMetrics(df).horizontalAdvance(drvName) > panelW - 24) {
+                df.setPixelSize(df.pixelSize() - 1);
+            }
+            p.setFont(df);
+            p.setPen(toQColor(driverCfg.themeColor));
+            p.drawText(QRectF(panelX + 12.0, 180.0, panelW - 24.0, 20.0), Qt::AlignCenter, drvName);
+
+            p.setFont(makeUiFont(8, true, true));
+            p.setPen(QColor(200, 216, 234));
+            p.drawText(QRectF(panelX + 8.0, 202.0, panelW - 16.0, 30.0), Qt::AlignHCenter | Qt::AlignTop,
+                       QString::fromStdString(driverCfg.title).toUpper());
+
+            drawArrowSquareButton(p, m_btnPrevDriver, true, false);
+            drawArrowSquareButton(p, m_btnNextDriver, false, false);
+            p.setFont(makeUiFont(7, false, false));
+            p.setPen(QColor(152, 172, 194));
+            p.drawText(QRectF(panelX, 318.0, panelW, 14.0), Qt::AlignCenter, "PREV / NEXT DRIVER");
+        }
+
+        {
+            QPainter p(&fb.getImage());
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setRenderHint(QPainter::TextAntialiasing, true);
+            const QRectF cta(8, 332, 440, 38);
+            if (!isUnlocked) {
+                int cost = vehCfg.unlockCost;
+                bool canAfford = (profile.coins() >= cost);
+                m_btnUnlockVeh.setText("UNLOCK $" + UIComponents::formatNumber(cost));
+                m_btnUnlockVeh.setBaseColor(canAfford ? Theme::GOLD : 0xFF455A64);
+                m_btnUnlockVeh.setEnabled(canAfford);
+                m_btnUnlockVeh.render(fb, 2);
+            } else {
+                QLinearGradient ag(cta.topLeft(), cta.bottomLeft());
+                ag.setColorAt(0.0, QColor(24, 68, 42, 238));
+                ag.setColorAt(1.0, QColor(14, 40, 24, 246));
+                p.setBrush(ag);
+                p.setPen(QPen(QColor(46, 224, 114, 225), 1.5));
+                p.drawRoundedRect(cta, 8.0, 8.0);
+                p.setFont(makeUiFont(11, true, false));
+                p.setPen(QColor(92, 244, 150));
+                p.drawText(cta, Qt::AlignCenter, "READY TO RIDE");
+            }
+        }
+        return;
+    }
+
+    UIComponents::drawArcadePanel(fb, m_rightX, m_rightPanelY, m_rightW, m_rightPanelH,
+                                  0xEE090E18, Theme::CARD_BORDER, 0xFF546E7A, 1, true, true);
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+
+        drawCategoryTab(p, m_btnTabPowertrain, (m_activeTab == 0), false);
+        drawCategoryTab(p, m_btnTabChassis, (m_activeTab == 1), false);
+
+        const int panelPad = 8;
+        const int rowGap = 8;
+        const int rowH = (m_rightPanelH - 2 * panelPad - 3 * rowGap) / 4;
+        const int startIdx = (m_activeTab == 0) ? 0 : 4;
+
+        for (int i = 0; i < 4; ++i) {
+            const int cardIdx = startIdx + i;
+            const auto& meta = s_cards[cardIdx];
+            const int rowX = m_rightX + panelPad;
+            const int rowY = m_rightPanelY + panelPad + i * (rowH + rowGap);
+            const int rowW = m_rightW - 2 * panelPad;
+            const QRectF rowR(rowX, rowY, rowW, rowH);
+
+            bool isFlashing = (m_flashTimer > 0.0f && m_flashCardIdx == cardIdx);
+            QLinearGradient rBg(rowR.topLeft(), rowR.bottomLeft());
+            rBg.setColorAt(0.0, QColor(26, 37, 52, 236));
+            rBg.setColorAt(1.0, QColor(15, 22, 33, 244));
+            p.setBrush(rBg);
+            p.setPen(QPen(isFlashing ? QColor(255, 255, 255) : QColor(58, 78, 102, 195), isFlashing ? 2.0 : 1.2));
+            p.drawRoundedRect(rowR, 8.0, 8.0);
+
+            const qreal iconSz = 30.0;
+            const qreal iconCx = rowX + 26.0;
+            const qreal iconCy = rowR.center().y();
+            drawVectorUpgradeIcon(p, iconCx, iconCy, iconSz, meta.type);
+
+            const qreal textX = rowX + 50.0;
+            const qreal titleW = 128.0;
+            QFont nameF = makeUiFont(11, true, false);
+            while (nameF.pixelSize() > 8 && QFontMetrics(nameF).horizontalAdvance(meta.name) > titleW) {
+                nameF.setPixelSize(nameF.pixelSize() - 1);
+            }
+            p.setFont(nameF);
+            p.setPen(QColor(244, 248, 255));
+            p.drawText(QRectF(textX, rowY + rowH * 0.16, titleW, rowH * 0.34),
+                       Qt::AlignLeft | Qt::AlignVCenter, meta.name);
+
+            QFont subF = makeUiFont(8, true, false);
+            while (subF.pixelSize() > 7 && QFontMetrics(subF).horizontalAdvance(meta.subtitle) > titleW) {
+                subF.setPixelSize(subF.pixelSize() - 1);
+            }
+            p.setFont(subF);
+            p.setPen(QColor(46, 212, 248));
+            p.drawText(QRectF(textX, rowY + rowH * 0.50, titleW, rowH * 0.30),
+                       Qt::AlignLeft | Qt::AlignVCenter, meta.subtitle);
+
+            auto& btn = m_btnUpgrades[cardIdx];
+            const qreal midX = textX + titleW + 4.0;
+            const qreal midW = std::max<qreal>(40.0, btn.x() - midX - 8.0);
+            const int lvl = profile.getUpgradeLevel(displayVeh, meta.type);
+            const QString lvlStr = QString("LEVEL %1 / %2").arg(lvl).arg(Core::ProfileManager::MAX_UPGRADE_LEVEL);
+
+            p.setFont(makeUiFont(9, true, false));
+            p.setPen(QColor(255, 198, 36));
+            p.drawText(QRectF(midX, rowY + rowH * 0.16, midW, rowH * 0.32),
+                       Qt::AlignLeft | Qt::AlignVCenter, lvlStr);
+
+            const int segs = 10;
+            const int filledSegs = std::clamp(
+                static_cast<int>(std::round(static_cast<float>(lvl) * segs / static_cast<float>(Core::ProfileManager::MAX_UPGRADE_LEVEL))),
+                (lvl > 0 ? 1 : 0), segs);
+            const qreal segGap = 2.0;
+            const qreal segW = std::max<qreal>(3.0, (midW - (segs - 1) * segGap) / segs);
+            const qreal segH = 9.0;
+            const qreal segY = rowY + rowH * 0.58;
+            for (int s = 0; s < segs; ++s) {
+                QRectF sr(midX + s * (segW + segGap), segY, segW, segH);
+                if (s < filledSegs) {
+                    QLinearGradient sg(sr.topLeft(), sr.bottomLeft());
+                    sg.setColorAt(0.0, QColor(92, 242, 118));
+                    sg.setColorAt(1.0, QColor(28, 180, 64));
+                    p.setBrush(sg);
+                    p.setPen(Qt::NoPen);
+                } else {
+                    p.setBrush(QColor(30, 42, 58));
+                    p.setPen(QPen(QColor(52, 68, 88), 0.7));
+                }
+                p.drawRoundedRect(sr, 2.2, 2.2);
+            }
+
+            const bool maxed = (lvl >= Core::ProfileManager::MAX_UPGRADE_LEVEL);
+            bool canAfford = false;
+            if (!isUnlocked) {
+                btn.setText("VEHICLE LOCKED");
+                btn.setBaseColor(0xFF37474F);
+                btn.setEnabled(false);
+            } else if (maxed) {
+                btn.setText("MAX LEVEL");
+                btn.setBaseColor(0xFF37474F);
+                btn.setEnabled(false);
+            } else {
+                int cost = profile.getUpgradeCost(displayVeh, meta.type);
+                btn.setText("BUY $" + UIComponents::formatNumber(cost));
+                canAfford = profile.canAffordUpgrade(displayVeh, meta.type);
+                btn.setBaseColor(canAfford ? Theme::GOLD : 0xFF455A64);
+                btn.setEnabled(canAfford);
+            }
+            drawUpgradeActionButton(p, btn, !isUnlocked, maxed, canAfford, false);
+        }
+    }
+}
+
 void GarageScreen::render(Graphics::Framebuffer& fb, Core::ProfileManager& profile) {
+    if (m_width <= 760) {
+        renderMobile(fb, profile);
+        return;
+    }
+
     const bool hiRes = (m_width >= 1200 && m_height >= 700);
     const Physics::VehicleType displayVeh = (m_multiplayerFlow && m_activeRacer == 1) ? m_p2Vehicle : m_viewedVehicle;
     const Physics::DriverType displayDriver = (m_multiplayerFlow && m_activeRacer == 1) ? m_p2Driver : profile.selectedDriver();

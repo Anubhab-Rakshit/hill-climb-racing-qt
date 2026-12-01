@@ -17,6 +17,10 @@ public:
                 float redlineFrac = 0.8f);
 
     void setCenter(int xc, int yc) { m_xc = xc; m_yc = yc; }
+    void setRadius(int radius) {
+        m_radius = radius;
+        m_faceCached = false;
+    }
     void setValue(float targetVal);
     void update(float dt); // Smooth needle damping
     void render(Graphics::Framebuffer& fb);

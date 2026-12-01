@@ -48,6 +48,7 @@ struct ResolutionLayout {
     MinimapRadar minimapWidget;
     StageSelectScreen stageSelectWidget;
     GarageScreen garageWidget;
+    MainMenuScreen mainMenuWidget;
 
     ResolutionLayout(int w, int h)
         : width(w), height(h)
@@ -58,31 +59,33 @@ struct ResolutionLayout {
         minimapWidget.setDimensions((w - miniW) / 2, 10, miniW, miniH);
         stageSelectWidget.setDimensions(w, h);
         garageWidget.setDimensions(w, h);
+        mainMenuWidget.setDimensions(w, h);
     }
 
     Rect screenRect() const {
         return {0, 0, width, height};
     }
 
-    // Main Menu Buttons (10 buttons)
+    // Main Menu Buttons (desktop: 10 buttons, mobile: visible page buttons)
     std::vector<Rect> getMainMenuButtons() const {
-        int btnW = (width >= 1200) ? 350 : 320;
-        int btnX = width - btnW - (width >= 1200 ? 75 : 60);
-        int startY = (height >= 700) ? 100 : 78;
-        int btnH = (height >= 700) ? 40 : 36;
-        int gap = (height >= 700) ? 42 : 40;
+        auto toRect = [](const RetroButton& b) {
+            return Rect{b.x(), b.y(), b.width(), b.height()};
+        };
+        std::vector<int> indices;
+        if (width <= 760) {
+            if (mainMenuWidget.mobileExtrasPage()) {
+                indices = {3, 6, 7, 8, 10};
+            } else {
+                indices = {0, 1, 2, 4, 5, 9, 10};
+            }
+        } else {
+            for (int i = 0; i < 10; ++i) indices.push_back(i);
+        }
 
         std::vector<Rect> btns;
-        btns.push_back({btnX, startY, btnW, btnH});                                // Start
-        btns.push_back({btnX, startY + gap, btnW, btnH});                          // Local 2P
-        btns.push_back({btnX, startY + gap * 2, btnW, btnH});                      // Online
-        btns.push_back({btnX, startY + gap * 3, btnW, btnH});                      // Grand Prix
-        btns.push_back({btnX, startY + gap * 4, btnW, btnH});                      // Garage
-        btns.push_back({btnX, startY + gap * 5, btnW, btnH});                      // Stages
-        btns.push_back({btnX, startY + gap * 6, btnW, btnH});                      // Account
-        btns.push_back({btnX, startY + gap * 7, btnW, btnH});                      // Achievements
-        btns.push_back({btnX, startY + gap * 8, btnW, btnH});                      // Evaluator
-        btns.push_back({btnX, startY + gap * 9, btnW, (height >= 700) ? 38 : 34}); // Quit
+        for (int idx : indices) {
+            btns.push_back(toRect(mainMenuWidget.button(idx)));
+        }
         return btns;
     }
 
@@ -119,18 +122,18 @@ struct ResolutionLayout {
 
     // Game Over Modal Box and Buttons
     Rect getGameOverModalPanel() const {
-        int boxW = (width >= 1200) ? 680 : 620;
-        int boxH = (height >= 700) ? 450 : 410;
+        int boxW = (width <= 760) ? (width - 24) : ((width >= 1200) ? 680 : 620);
+        int boxH = (width <= 760) ? (height - 24) : ((height >= 700) ? 450 : 410);
         return {(width - boxW) / 2, (height - boxH) / 2, boxW, boxH};
     }
 
     std::vector<Rect> getGameOverButtons() const {
-        int btnW = (width >= 1200) ? 195 : 180;
-        int btnH = (height >= 700) ? 48 : 46;
-        int gap = (width >= 1200) ? 20 : 18;
+        int btnW = (width <= 760) ? 170 : ((width >= 1200) ? 195 : 180);
+        int btnH = (width <= 760) ? 40 : ((height >= 700) ? 48 : 46);
+        int gap = (width <= 760) ? 12 : ((width >= 1200) ? 20 : 18);
         int totalW = 3 * btnW + 2 * gap;
         int startX = (width - totalW) / 2;
-        int boxH = (height >= 700) ? 450 : 410;
+        int boxH = (width <= 760) ? (height - 24) : ((height >= 700) ? 450 : 410);
         int boxY = (height - boxH) / 2;
         int btnY = boxY + boxH - btnH - 24;
 
@@ -225,13 +228,14 @@ int UILayoutRegression::run() {
     QDir().mkpath("scratch/ui_regression");
 
     const std::vector<std::pair<int, int>> resolutions = {
+        {720, 405},
         {960, 540},
         {1280, 720}
     };
 
     Core::ProfileManager profile;
 
-    // 1. Render and capture all 7 screens at both resolutions (14 total captures)
+    // 1. Render and capture all 7 screens at each resolution (21 total captures)
     int captureCount = 0;
     for (const auto& [w, h] : resolutions) {
         // MainMenuScreen
@@ -308,11 +312,11 @@ int UILayoutRegression::run() {
         }
     }
 
-    std::cout << "[CAPTURE] Wrote " << captureCount << " screenshots (Target: 14) to scratch/ui_regression/" << std::endl;
-    bool allPassed = (captureCount == 14);
+    std::cout << "[CAPTURE] Wrote " << captureCount << " screenshots (Target: 21) to scratch/ui_regression/" << std::endl;
+    bool allPassed = (captureCount == 21);
 
     // 2. CHECK 1: SCREEN BOUNDS CONTAINMENT
-    std::cout << "\n--- CHECK 1: SCREEN BOUNDS CONTAINMENT (960x540 & 1280x720) ---" << std::endl;
+    std::cout << "\n--- CHECK 1: SCREEN BOUNDS CONTAINMENT (720x405, 960x540, 1280x720) ---" << std::endl;
     bool check1Pass = true;
     for (const auto& [w, h] : resolutions) {
         ResolutionLayout layout{w, h};
@@ -340,7 +344,7 @@ int UILayoutRegression::run() {
         if (!screen.contains(layout.getGarageHeaderPanel())) check1Pass = false;
         if (!screen.contains(layout.getGarageCoinBadge())) check1Pass = false;
         for (const auto& btn : layout.getGarageButtons()) {
-            if (!screen.contains(btn)) check1Pass = false;
+            if (btn.x >= 0 && !screen.contains(btn)) check1Pass = false;
         }
         // Check HUD buttons and radar
         if (!screen.contains(layout.getMinimapRadar())) check1Pass = false;
@@ -368,7 +372,7 @@ int UILayoutRegression::run() {
             }
         }
         std::cout << "  " << w << "x" << h << " Menu Buttons Non-Overlap: "
-                  << (!resOverlap ? "PASS (0 overlaps among 10 buttons)" : "FAIL") << std::endl;
+                  << (!resOverlap ? "PASS (0 overlaps)" : "FAIL") << std::endl;
         if (resOverlap) check2Pass = false;
     }
     if (!check2Pass) allPassed = false;

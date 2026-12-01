@@ -40,7 +40,7 @@ public:
     bool onMouseDown(int px, int py);
     void onMouseUp(int px, int py);
 
-    void render(Graphics::Framebuffer& fb, int fontScale = 2);
+    void render(Graphics::Framebuffer& fb, int fontScale = 2) const;
 
     bool isHovered() const { return m_hovered; }
     bool isPressed() const { return m_pressed; }

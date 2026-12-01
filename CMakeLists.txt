@@ -236,7 +236,13 @@ if(IOS)
         "-framework CoreVideo"
         "-framework VideoToolbox"
     )
+    set(IOS_APPICON_CATALOG "${CMAKE_CURRENT_SOURCE_DIR}/ios/Assets.xcassets")
+    target_sources(${PROJECT_NAME} PRIVATE ${IOS_APPICON_CATALOG})
+    set_source_files_properties(${IOS_APPICON_CATALOG} PROPERTIES
+        MACOSX_PACKAGE_LOCATION "Resources"
+    )
     set_target_properties(${PROJECT_NAME} PROPERTIES
+        XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon"
         MACOSX_BUNDLE_GUI_IDENTIFIER "${HILLCLIMB_IOS_BUNDLE_IDENTIFIER}"
         MACOSX_BUNDLE_BUNDLE_NAME "Hill Climb Racing Qt"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0.0"

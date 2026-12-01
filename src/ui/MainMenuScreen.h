@@ -49,10 +49,15 @@ public:
     void render(Graphics::Framebuffer& fb, const Core::ProfileManager& profile);
     void render(Graphics::Framebuffer& fb, int totalCoins);
 
+    bool compactMode() const { return m_width <= 760; }
+    bool mobileExtrasPage() const { return m_mobilePage == 1; }
+    const RetroButton& button(int index) const;
+
 private:
     int m_width;
     int m_height;
     float m_animTime;
+    int m_mobilePage = 0;
 
     RetroButton m_btnStart;
     RetroButton m_btnMultiplayer;
@@ -64,6 +69,9 @@ private:
     RetroButton m_btnAchievements;
     RetroButton m_btnEvaluator;
     RetroButton m_btnQuit;
+    RetroButton m_btnMore;
+
+    void renderMobile(Graphics::Framebuffer& fb, const Core::ProfileManager& profile);
 };
 
 } // namespace UI

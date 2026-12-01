@@ -135,6 +135,7 @@ private:
     void drawWorkshopBackdrop(Graphics::Framebuffer& fb);
     void drawVehicleShowcase(Graphics::Framebuffer& fb, const Core::ProfileManager& profile,
                              Physics::VehicleType displayVeh, Physics::DriverType displayDriver);
+    void renderMobile(Graphics::Framebuffer& fb, Core::ProfileManager& profile);
 };
 
 } // namespace UI

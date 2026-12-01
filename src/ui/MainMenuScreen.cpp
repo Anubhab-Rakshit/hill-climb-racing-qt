@@ -127,6 +127,7 @@ MainMenuScreen::MainMenuScreen()
     , m_btnAchievements(540, 359, 340, 38, "ACHIEVEMENTS", 0xFF00E5FF)
     , m_btnEvaluator(540, 402, 340, 38, "VIP EVALUATOR MODE", 0xFF00B0FF)
     , m_btnQuit(540, 445, 340, 34, "QUIT GAME", 0xFF2A3A4E)
+    , m_btnMore(540, 402, 340, 38, "MORE OPTIONS >", 0xFF7C4DFF)
 {
     m_btnStart.setKeyHint("ENTER");
     m_btnMultiplayer.setKeyHint("M");
@@ -144,6 +145,76 @@ MainMenuScreen::MainMenuScreen()
 void MainMenuScreen::setDimensions(int width, int height) {
     m_width = width;
     m_height = height;
+
+    const bool compact = (width <= 760);
+    if (compact) {
+        const int panelX = std::max(330, width - 368);
+        const int panelW = width - panelX - 12;
+        const int halfW = (panelW - 7) / 2;
+        const auto hide = [](RetroButton& b) {
+            b.setPosition(-1000, -1000);
+            b.setSize(10, 10);
+        };
+
+        if (m_mobilePage == 0) {
+            hide(m_btnAccount);
+            hide(m_btnAchievements);
+            hide(m_btnGrandPrix);
+            hide(m_btnEvaluator);
+
+            m_btnStart.setPosition(panelX, 58);
+            m_btnStart.setSize(panelW, 42);
+
+            m_btnMultiplayer.setPosition(panelX, 108);
+            m_btnMultiplayer.setSize(halfW, 38);
+            m_btnOnline.setPosition(panelX + halfW + 7, 108);
+            m_btnOnline.setSize(halfW, 38);
+
+            m_btnGarage.setPosition(panelX, 153);
+            m_btnGarage.setSize(halfW, 38);
+            m_btnStages.setPosition(panelX + halfW + 7, 153);
+            m_btnStages.setSize(halfW, 38);
+
+            m_btnMore.setPosition(panelX, 198);
+            m_btnMore.setSize(halfW, 38);
+            m_btnQuit.setPosition(panelX + halfW + 7, 198);
+            m_btnQuit.setSize(halfW, 38);
+        } else {
+            hide(m_btnStart);
+            hide(m_btnMultiplayer);
+            hide(m_btnOnline);
+            hide(m_btnGarage);
+            hide(m_btnStages);
+            hide(m_btnQuit);
+
+            m_btnAccount.setPosition(panelX, 58);
+            m_btnAccount.setSize(panelW, 40);
+            m_btnAchievements.setPosition(panelX, 106);
+            m_btnAchievements.setSize(panelW, 40);
+            m_btnGrandPrix.setPosition(panelX, 154);
+            m_btnGrandPrix.setSize(panelW, 40);
+            m_btnEvaluator.setPosition(panelX, 202);
+            m_btnEvaluator.setSize(panelW, 40);
+            m_btnMore.setPosition(panelX, 250);
+            m_btnMore.setSize(panelW, 36);
+        }
+
+        m_btnMore.setText(m_mobilePage == 0 ? "MORE OPTIONS >" : "< BACK");
+        m_btnMore.setBaseColor(m_mobilePage == 0 ? 0xFF7C4DFF : 0xFF37474F);
+        const char* hints[] = {"", "", "", "", "", "", "", "", "", "", ""};
+        m_btnStart.setKeyHint(hints[0]);
+        m_btnMultiplayer.setKeyHint(hints[1]);
+        m_btnOnline.setKeyHint(hints[2]);
+        m_btnGrandPrix.setKeyHint(hints[3]);
+        m_btnGarage.setKeyHint(hints[4]);
+        m_btnStages.setKeyHint(hints[5]);
+        m_btnAccount.setKeyHint(hints[6]);
+        m_btnAchievements.setKeyHint(hints[7]);
+        m_btnEvaluator.setKeyHint(hints[8]);
+        m_btnQuit.setKeyHint(hints[9]);
+        m_btnMore.setKeyHint(hints[10]);
+        return;
+    }
 
     const bool hiRes = (width >= 1200 && height >= 700);
     int btnW = hiRes ? 430 : 330;
@@ -181,6 +252,35 @@ void MainMenuScreen::setDimensions(int width, int height) {
 
     m_btnQuit.setPosition(btnX, startY + gap * 9);
     m_btnQuit.setSize(btnW, btnH);
+
+    m_btnMore.setPosition(-1000, -1000);
+    m_btnMore.setSize(10, 10);
+    m_btnStart.setKeyHint("ENTER");
+    m_btnMultiplayer.setKeyHint("M");
+    m_btnOnline.setKeyHint("N");
+    m_btnGrandPrix.setKeyHint("C");
+    m_btnGarage.setKeyHint("G");
+    m_btnStages.setKeyHint("S");
+    m_btnAccount.setKeyHint("P");
+    m_btnAchievements.setKeyHint("A");
+    m_btnEvaluator.setKeyHint("E");
+    m_btnQuit.setKeyHint("ESC");
+}
+
+const RetroButton& MainMenuScreen::button(int index) const {
+    switch (index) {
+        case 0: return m_btnStart;
+        case 1: return m_btnMultiplayer;
+        case 2: return m_btnOnline;
+        case 3: return m_btnGrandPrix;
+        case 4: return m_btnGarage;
+        case 5: return m_btnStages;
+        case 6: return m_btnAccount;
+        case 7: return m_btnAchievements;
+        case 8: return m_btnEvaluator;
+        case 9: return m_btnQuit;
+        default: return m_btnMore;
+    }
 }
 
 void MainMenuScreen::onMouseMove(int px, int py) {
@@ -194,6 +294,7 @@ void MainMenuScreen::onMouseMove(int px, int py) {
     m_btnAchievements.onMouseMove(px, py);
     m_btnEvaluator.onMouseMove(px, py);
     m_btnQuit.onMouseMove(px, py);
+    m_btnMore.onMouseMove(px, py);
 }
 
 bool MainMenuScreen::onMouseDown(int px, int py) {
@@ -207,10 +308,12 @@ bool MainMenuScreen::onMouseDown(int px, int py) {
     if (m_btnAchievements.onMouseDown(px, py)) return true;
     if (m_btnEvaluator.onMouseDown(px, py)) return true;
     if (m_btnQuit.onMouseDown(px, py)) return true;
+    if (m_btnMore.onMouseDown(px, py)) return true;
     return false;
 }
 
 void MainMenuScreen::onMouseUp(int px, int py) {
+    const bool moreClicked = compactMode() && m_btnMore.isPressed() && m_btnMore.contains(px, py);
     m_btnStart.onMouseUp(px, py);
     m_btnMultiplayer.onMouseUp(px, py);
     m_btnOnline.onMouseUp(px, py);
@@ -221,6 +324,11 @@ void MainMenuScreen::onMouseUp(int px, int py) {
     m_btnAchievements.onMouseUp(px, py);
     m_btnEvaluator.onMouseUp(px, py);
     m_btnQuit.onMouseUp(px, py);
+    m_btnMore.onMouseUp(px, py);
+    if (moreClicked) {
+        m_mobilePage = (m_mobilePage == 0) ? 1 : 0;
+        setDimensions(m_width, m_height);
+    }
 }
 
 void MainMenuScreen::update(float dt) {
@@ -233,7 +341,214 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, int totalCoins) {
     render(fb, dummy);
 }
 
+void MainMenuScreen::renderMobile(Graphics::Framebuffer& fb, const Core::ProfileManager& profile) {
+    const bool isBn = Core::LocalizationManager::instance().isBengali();
+    m_btnStart.setText(isBn ? "KHELA SHURU" : "RACE");
+    m_btnMultiplayer.setText(isBn ? "STHANIYA 2P" : "LOCAL 2P");
+    m_btnOnline.setText(isBn ? "ANLINE LORAI" : "ONLINE");
+    m_btnGrandPrix.setText(isBn ? "SERADER CHALLENGE" : "GRAND PRIX");
+    m_btnGarage.setText(isBn ? "GARIR KARKHANA" : "GARAGE");
+    m_btnStages.setText(isBn ? "POHTH BACHHO" : "STAGES");
+    m_btnAccount.setText(isBn ? "PILOT PROFILE" : "PROFILE");
+    m_btnAchievements.setText(isBn ? "SOPHOLTA" : "ACHIEVEMENTS");
+    m_btnEvaluator.setText(isBn ? "PROFESSOR BABUR PASS" : "EVALUATOR");
+    m_btnQuit.setText(isBn ? "BERIYE JAWA" : "QUIT");
+    m_btnMore.setText(m_mobilePage == 0 ? "MORE OPTIONS >" : "< BACK");
+
+    fb.fillVerticalGradient(0, 0, m_width, m_height, 0xFF1565C0, 0xFFBFEAFF);
+
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        QRadialGradient sun(84.0, 66.0, 58.0);
+        sun.setColorAt(0.0, QColor(255, 253, 215, 255));
+        sun.setColorAt(0.30, QColor(255, 238, 128, 220));
+        sun.setColorAt(0.60, QColor(255, 218, 105, 80));
+        sun.setColorAt(1.0, QColor(255, 218, 105, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(sun);
+        p.drawEllipse(QPointF(84.0, 66.0), 58.0, 58.0);
+
+        QPainterPath far;
+        far.moveTo(0, m_height);
+        far.lineTo(0, 214);
+        far.cubicTo(150, 172, 260, 238, 380, 206);
+        far.cubicTo(500, 172, 610, 214, m_width, 186);
+        far.lineTo(m_width, m_height);
+        far.closeSubpath();
+        QLinearGradient farGrad(0, 170, 0, m_height);
+        farGrad.setColorAt(0.0, QColor(92, 150, 188));
+        farGrad.setColorAt(1.0, QColor(52, 88, 116));
+        p.setBrush(farGrad);
+        p.drawPath(far);
+
+        QPainterPath mid;
+        mid.moveTo(0, m_height);
+        mid.lineTo(0, 286);
+        mid.cubicTo(120, 248, 250, 314, 390, 274);
+        mid.cubicTo(520, 238, 620, 292, m_width, 254);
+        mid.lineTo(m_width, m_height);
+        mid.closeSubpath();
+        QLinearGradient midGrad(0, 230, 0, m_height);
+        midGrad.setColorAt(0.0, QColor(118, 202, 66));
+        midGrad.setColorAt(1.0, QColor(38, 112, 42));
+        p.setBrush(midGrad);
+        p.drawPath(mid);
+
+        QPainterPath fg;
+        fg.moveTo(0, m_height);
+        fg.lineTo(0, 340);
+        fg.cubicTo(120, 312, 250, 358, 390, 326);
+        fg.cubicTo(520, 298, 630, 338, m_width, 314);
+        fg.lineTo(m_width, m_height);
+        fg.closeSubpath();
+        QLinearGradient fgGrad(0, 300, 0, m_height);
+        fgGrad.setColorAt(0.0, QColor(138, 86, 52));
+        fgGrad.setColorAt(1.0, QColor(62, 37, 22));
+        p.setBrush(fgGrad);
+        p.drawPath(fg);
+
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(64, 168, 48), 8.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(fg);
+    }
+
+    const int vehX = 180;
+    const int vehY = 258;
+    const float bob = std::sin(m_animTime * 3.2f) * 1.2f;
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(22, 14, 8, 125));
+        p.drawEllipse(QPointF(vehX, vehY + 36), 82.0, 9.0);
+    }
+    Graphics::SpriteRenderer::renderGarageVehicle(fb, vehX, vehY, bob, profile,
+                                                  profile.selectedVehicle(), profile.selectedDriver(),
+                                                  false);
+
+    const int panelX = std::max(330, m_width - 368) - 8;
+    const int panelW = m_width - panelX - 10;
+    const int panelH = (m_mobilePage == 0) ? 204 : 254;
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+
+        const QRectF panel(panelX, 46, panelW, panelH);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(4, 8, 16, 145));
+        p.drawRoundedRect(panel.translated(0.0, 3.0), 12.0, 12.0);
+        QLinearGradient bg(panel.topLeft(), panel.bottomLeft());
+        bg.setColorAt(0.0, QColor(30, 44, 62, 242));
+        bg.setColorAt(1.0, QColor(12, 19, 30, 248));
+        p.setBrush(bg);
+        p.setPen(QPen(QColor(92, 120, 150, 225), 1.6));
+        p.drawRoundedRect(panel, 10.0, 10.0);
+
+        QFont titleFont = makeArcadeFont(19, true, true);
+        p.setFont(titleFont);
+        QFontMetrics tfm(titleFont);
+        const QString part1 = isBn ? "PAHARI GARI " : "HILL CLIMB ";
+        const QString part2 = "RACING";
+        const qreal w1 = tfm.horizontalAdvance(part1);
+        const qreal w2 = tfm.horizontalAdvance(part2);
+        const qreal tx = m_width * 0.5 - (w1 + w2) * 0.5;
+        p.setPen(QColor(4, 8, 14, 210));
+        p.drawText(QRectF(tx + 1.5, 11.5, w1 + 6.0, 28.0), Qt::AlignLeft | Qt::AlignVCenter, part1);
+        p.drawText(QRectF(tx + w1 + 1.5, 11.5, w2 + 6.0, 28.0), Qt::AlignLeft | Qt::AlignVCenter, part2);
+        p.setPen(QColor(246, 250, 255));
+        p.drawText(QRectF(tx, 10.0, w1 + 6.0, 28.0), Qt::AlignLeft | Qt::AlignVCenter, part1);
+        p.setPen(QColor(255, 178, 22));
+        p.drawText(QRectF(tx + w1, 10.0, w2 + 6.0, 28.0), Qt::AlignLeft | Qt::AlignVCenter, part2);
+    }
+
+    const int panelXBtn = panelX + 8;
+    const int panelWBtn = panelW - 16;
+    const int halfW = (panelWBtn - 7) / 2;
+    if (m_mobilePage == 0) {
+        m_btnStart.setPosition(panelXBtn, 58);       m_btnStart.setSize(panelWBtn, 42);
+        m_btnMultiplayer.setPosition(panelXBtn, 108); m_btnMultiplayer.setSize(halfW, 38);
+        m_btnOnline.setPosition(panelXBtn + halfW + 7, 108); m_btnOnline.setSize(halfW, 38);
+        m_btnGarage.setPosition(panelXBtn, 153);      m_btnGarage.setSize(halfW, 38);
+        m_btnStages.setPosition(panelXBtn + halfW + 7, 153); m_btnStages.setSize(halfW, 38);
+        m_btnMore.setPosition(panelXBtn, 198);        m_btnMore.setSize(halfW, 38);
+        m_btnQuit.setPosition(panelXBtn + halfW + 7, 198); m_btnQuit.setSize(halfW, 38);
+        button(0).render(fb, 2);
+        button(1).render(fb, 2);
+        button(2).render(fb, 2);
+        button(4).render(fb, 2);
+        button(5).render(fb, 2);
+        button(9).render(fb, 2);
+        button(10).render(fb, 2);
+    } else {
+        m_btnAccount.setPosition(panelXBtn, 58);      m_btnAccount.setSize(panelWBtn, 40);
+        m_btnAchievements.setPosition(panelXBtn, 106); m_btnAchievements.setSize(panelWBtn, 40);
+        m_btnGrandPrix.setPosition(panelXBtn, 154);    m_btnGrandPrix.setSize(panelWBtn, 40);
+        m_btnEvaluator.setPosition(panelXBtn, 202);    m_btnEvaluator.setSize(panelWBtn, 40);
+        m_btnMore.setPosition(panelXBtn, 250);         m_btnMore.setSize(panelWBtn, 36);
+        button(6).render(fb, 2);
+        button(7).render(fb, 2);
+        button(3).render(fb, 2);
+        button(8).render(fb, 2);
+        button(10).render(fb, 2);
+    }
+
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+
+        const QRectF card(14, 320, panelX - 24, 70);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(4, 8, 14, 125));
+        p.drawRoundedRect(card.translated(0.0, 2.5), 9.0, 9.0);
+        QLinearGradient cg(card.topLeft(), card.bottomLeft());
+        cg.setColorAt(0.0, QColor(25, 38, 55, 238));
+        cg.setColorAt(1.0, QColor(11, 18, 28, 246));
+        p.setBrush(cg);
+        p.setPen(QPen(QColor(242, 152, 24, 220), 1.5));
+        p.drawRoundedRect(card, 9.0, 9.0);
+
+        QFont nameFont = makeArcadeFont(13, true, true);
+        p.setFont(nameFont);
+        p.setPen(QColor(255, 184, 28));
+        QString vName = QString::fromStdString(
+            Core::LocalizationManager::instance().getVehicleName(static_cast<int>(profile.selectedVehicle())));
+        p.drawText(QRectF(card.left() + 12.0, card.top() + 7.0, card.width() - 24.0, 20.0),
+                   Qt::AlignLeft | Qt::AlignVCenter, vName.toUpper());
+
+        const auto& drv = Physics::VehicleRegistry::getDriver(profile.selectedDriver());
+        int unlocked = 0;
+        for (int v = 0; v < static_cast<int>(Physics::VehicleType::COUNT); ++v) {
+            if (profile.isVehicleUnlocked(static_cast<Physics::VehicleType>(v))) unlocked++;
+        }
+        QFont subFont = makeArcadeFont(9, true, false);
+        p.setFont(subFont);
+        p.setPen(QColor(208, 222, 238));
+        QString info = QString("PILOT %1   FLEET %2/%3")
+                           .arg(QString::fromStdString(drv.name).toUpper())
+                           .arg(unlocked)
+                           .arg(static_cast<int>(Physics::VehicleType::COUNT));
+        p.drawText(QRectF(card.left() + 12.0, card.top() + 29.0, card.width() - 24.0, 16.0),
+                   Qt::AlignLeft | Qt::AlignVCenter, info);
+
+        p.setPen(QColor(255, 198, 36));
+        p.drawText(QRectF(card.left() + 12.0, card.top() + 45.0, card.width() - 24.0, 16.0),
+                   Qt::AlignLeft | Qt::AlignVCenter,
+                   QString("CHECKPOINT %1/5   %2 COINS")
+                       .arg(profile.getStageCheckpointProgress("countryside"))
+                       .arg(profile.coins()));
+    }
+}
+
 void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManager& profile) {
+    if (compactMode()) {
+        renderMobile(fb, profile);
+        return;
+    }
+
     const bool hiRes = (m_width >= 1200 && m_height >= 700);
 
     // 1. Radiant Countryside Sky Gradient (Atmospheric daylight)
