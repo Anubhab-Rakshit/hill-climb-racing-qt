@@ -5,6 +5,7 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include <cstdint>
 #include "VehicleConfig.h"
 
 namespace Core {
@@ -29,6 +30,7 @@ public:
     };
 
     ProfileManager();
+    ~ProfileManager();
 
     // Economy
     int coins() const { return m_coins; }
@@ -120,6 +122,7 @@ public:
     // Serialization
     void load();
     void save() const;
+    void flushSaveNow() const;
 
 private:
     int m_coins;
@@ -140,6 +143,8 @@ private:
     std::map<std::string, int> m_stageCheckpoints;
     std::map<std::string, bool> m_stageCompleted;
     std::map<std::string, int> m_stageLevelProgress;
+    mutable bool m_saveDirty = false;
+    mutable int64_t m_lastSaveMs = 0;
 };
 
 } // namespace Core

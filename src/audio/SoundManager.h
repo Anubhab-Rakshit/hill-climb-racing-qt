@@ -7,6 +7,7 @@
 #include <mutex>
 #include <QtGlobal>
 #include <QString>
+#include <QAudioFormat>
 #include "VehicleConfig.h"
 #include "Vehicle.h"
 #include "Terrain.h"
@@ -245,6 +246,7 @@ private:
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     std::unique_ptr<QAudioSink> m_audioSink;
 #endif
+    QAudioFormat m_outputFormat;
     std::unique_ptr<QIODevice> m_mixerDevice;
 
     void initProceduralSounds();

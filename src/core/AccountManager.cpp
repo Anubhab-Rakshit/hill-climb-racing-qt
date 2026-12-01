@@ -1,13 +1,40 @@
 #include "AccountManager.h"
 #include <QFile>
+#include <chrono>
+#include <mutex>
+#include "ThreadPool.h"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QDir>
+#include <QStandardPaths>
 #include <algorithm>
+#include <cctype>
 #include <random>
 
 namespace Core {
+
+namespace {
+
+QString accountStoragePath() {
+    QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dir.isEmpty()) dir = QDir::currentPath();
+    QDir().mkpath(dir);
+    return QDir(dir).filePath(QStringLiteral("accounts.json"));
+}
+
+QString accountLegacyPath() {
+    return QDir::current().filePath(QStringLiteral("accounts.json"));
+}
+
+bool openAccountFileForRead(QFile& file) {
+    file.setFileName(accountStoragePath());
+    if (file.open(QIODevice::ReadOnly)) return true;
+    file.setFileName(accountLegacyPath());
+    return file.open(QIODevice::ReadOnly);
+}
+
+}
 
 AccountManager& AccountManager::instance() {
     static AccountManager s_mgr;
@@ -26,9 +53,15 @@ AccountManager::AccountManager() {
     load();
 }
 
+AccountManager::~AccountManager() {
+    if (m_saveDirty) {
+        flushSaveNow();
+    }
+}
+
 void AccountManager::load() {
-    QFile file("accounts.json");
-    if (!file.open(QIODevice::ReadOnly)) {
+    QFile file;
+    if (!openAccountFileForRead(file)) {
         return;
     }
 
@@ -94,6 +127,15 @@ void AccountManager::load() {
 }
 
 void AccountManager::save() const {
+    m_saveDirty = true;
+    const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (m_lastSaveMs != 0 && (nowMs - m_lastSaveMs) < 2500) {
+        return;
+    }
+    m_saveDirty = false;
+    m_lastSaveMs = nowMs;
+
     QJsonObject root;
     QJsonObject accountsObj;
 
@@ -142,7 +184,55 @@ void AccountManager::save() const {
     root["accounts"] = accountsObj;
     root["lastUser"] = QString::fromStdString(m_activeUsername);
 
-    QFile file("accounts.json");
+    QByteArray payload = QJsonDocument(root).toJson(QJsonDocument::Indented);
+    Core::ThreadPool::global().submit([payload = std::move(payload)]() {
+        static std::mutex s_fileMutex;
+        std::lock_guard<std::mutex> lock(s_fileMutex);
+        QFile file(accountStoragePath());
+        if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            file.write(payload);
+            file.close();
+        }
+    });
+}
+
+void AccountManager::flushSaveNow() const {
+    Core::ThreadPool::global().waitIdle();
+    m_saveDirty = false;
+    m_lastSaveMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+
+    QJsonObject root;
+    QJsonObject accountsObj;
+    for (const auto& pair : m_accounts) {
+        const UserAccount& acc = pair.second;
+        QJsonObject accJson;
+        accJson["password"] = QString::fromStdString(acc.password);
+        accJson["level"] = acc.level;
+        accJson["xp"] = acc.xp;
+        accJson["coins"] = acc.coins;
+        accJson["trophies"] = acc.grandPrixTrophies;
+        QJsonArray vehArr;
+        for (const auto& v : acc.unlockedVehicles) vehArr.append(QString::fromStdString(v));
+        accJson["unlockedVehicles"] = vehArr;
+        QJsonArray stgArr;
+        for (const auto& s : acc.unlockedStages) stgArr.append(QString::fromStdString(s));
+        accJson["unlockedStages"] = stgArr;
+        QJsonObject recObj;
+        for (const auto& r : acc.records) recObj[QString::fromStdString(r.first)] = r.second;
+        accJson["records"] = recObj;
+        QJsonObject statsObj;
+        for (const auto& s : acc.stats) statsObj[QString::fromStdString(s.first)] = s.second;
+        accJson["stats"] = statsObj;
+        QJsonArray achArr;
+        for (const auto& a : acc.achievements) achArr.append(QString::fromStdString(a));
+        accJson["achievements"] = achArr;
+        accountsObj[QString::fromStdString(acc.username)] = accJson;
+    }
+    root["accounts"] = accountsObj;
+    root["lastUser"] = QString::fromStdString(m_activeUsername);
+
+    QFile file(accountStoragePath());
     if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
         file.close();
@@ -191,7 +281,7 @@ bool AccountManager::registerAccount(const std::string& username, const std::str
                                      std::string& outError, std::vector<std::string>& outSuggestions) {
     outSuggestions.clear();
     std::string trimmed = username;
-    trimmed.erase(std::remove_if(trimmed.begin(), trimmed.end(), ::isspace), trimmed.end());
+    trimmed.erase(std::remove_if(trimmed.begin(), trimmed.end(), [](unsigned char c) { return std::isspace(c) != 0; }), trimmed.end());
 
     if (trimmed.length() < 3) {
         outError = "USERNAME MUST BE AT LEAST 3 CHARACTERS!";

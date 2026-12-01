@@ -31,6 +31,7 @@ public:
 
     void load();
     void save() const;
+    void flushSaveNow() const;
 
     bool isUsernameTaken(const std::string& username) const;
     std::vector<std::string> generateSuggestions(const std::string& baseName) const;
@@ -73,12 +74,14 @@ public:
 
 private:
     AccountManager();
-    ~AccountManager() = default;
+    ~AccountManager();
 
     std::map<std::string, UserAccount> m_accounts;
     std::string m_activeUsername;
     bool m_loggedIn = false;
     UserAccount m_guestAccount;
+    mutable bool m_saveDirty = false;
+    mutable int64_t m_lastSaveMs = 0;
 };
 
 } // namespace Core

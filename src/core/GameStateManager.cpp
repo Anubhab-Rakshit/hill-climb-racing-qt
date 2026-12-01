@@ -1036,6 +1036,7 @@ void GameStateManager::handleInput(const InputController::State& input) {
         m_hud.setBrakeVirtualPressed(brakeActive);
         m_hud.setReverseVirtualPressed(reverseActive);
         m_hud.setBoostVirtualPressed(boostActive);
+        m_hud.setTiltVirtualPressed(input.p1.tiltLeft, input.p1.tiltRight);
 
         m_physics.vehicle().applyInput(gasActive ? 1.0f : 0.0f,
                                        brakeActive ? 1.0f : 0.0f,
@@ -1103,6 +1104,7 @@ void GameStateManager::handleInput(const InputController::State& input) {
         m_hud.setBrakeVirtualPressed(brakeActive);
         m_hud.setReverseVirtualPressed(reverseActive);
         m_hud.setBoostVirtualPressed(boostActive);
+        m_hud.setTiltVirtualPressed(input.p1.tiltLeft, input.p1.tiltRight);
 
         m_physics.vehicle().applyInput(gasActive ? 1.0f : 0.0f,
                                        brakeActive ? 1.0f : 0.0f,
@@ -1548,6 +1550,9 @@ void GameStateManager::fixedUpdate(float dt) {
         checkNetworkRaceFinish();
     }
 
+}
+
+void GameStateManager::updateAudio(float dt) {
     m_audio.update(dt, m_physics.vehicle(), m_physics.terrain(), m_currentState);
 }
 
@@ -1724,6 +1729,15 @@ void GameStateManager::renderMultiplayer(Graphics::Framebuffer& fb, float alpha)
     }
 }
 
+static void drawSplitStopBanner(Graphics::Framebuffer& targetFb, const std::string& reason) {
+    int bw = 240;
+    int bh = 30;
+    int bx = targetFb.width() / 2 - bw / 2;
+    int by = targetFb.height() / 2 - bh / 2;
+    UI::UIComponents::drawArcadePanel(targetFb, bx, by, bw, bh, 0xDD090F1A, UI::Theme::RED_BRAKE, UI::Theme::RED_BRAKE, 2, true, true);
+    Graphics::RasterFont::drawStringCentered(targetFb, targetFb.width() / 2, by + 10, reason, UI::Theme::RED_BRAKE, 1);
+}
+
 void GameStateManager::renderLocalMultiplayerRace(Graphics::Framebuffer& fb, float alpha) {
     m_camera.setRenderAlpha(alpha);
     m_camera2.setRenderAlpha(alpha);
@@ -1749,20 +1763,11 @@ void GameStateManager::renderLocalMultiplayerRace(Graphics::Framebuffer& fb, flo
                                       Theme::CARD_BORDER, 0xFF00E5FF, 0, false, true);
         Graphics::RasterFont::drawString(m_fbP1, ix + 7, indY - 5, indStr, 0xFF00E5FF, 1);
     }
-    auto drawStopBanner = [](Graphics::Framebuffer& targetFb, const std::string& reason) {
-        int bw = 240;
-        int bh = 30;
-        int bx = targetFb.width() / 2 - bw / 2;
-        int by = targetFb.height() / 2 - bh / 2;
-        UI::UIComponents::drawArcadePanel(targetFb, bx, by, bw, bh, 0xDD090F1A, UI::Theme::RED_BRAKE, UI::Theme::RED_BRAKE, 2, true, true);
-        Graphics::RasterFont::drawStringCentered(targetFb, targetFb.width() / 2, by + 10, reason, UI::Theme::RED_BRAKE, 1);
-    };
-
     std::string vehName1 = m_physics.vehicle().config().name;
     renderCompactHud(m_fbP1, m_physics.vehicle(), m_physics.distanceReached(),
                      "P1 - " + vehName1, 0xFFFF3D00, "P1: [W] GAS  [S] BRK/REV  [A/D] TILT  [SHIFT] NOS");
     if (m_physics.isGameOver()) {
-        drawStopBanner(m_fbP1, m_physics.gameOverReason());
+        drawSplitStopBanner(m_fbP1, m_physics.gameOverReason());
     }
 
     m_terrainRasterizer.render(m_fbP2, m_camera2, m_physics.terrain(), m_gameTime, &m_physics.itemsCollectedP2());
@@ -1790,7 +1795,7 @@ void GameStateManager::renderLocalMultiplayerRace(Graphics::Framebuffer& fb, flo
     renderCompactHud(m_fbP2, m_physics.vehicle2(), m_physics.distanceReached2(),
                      "P2 - " + vehName2, 0xFF00E5FF, "P2: [UP] GAS  [DN] BRK/REV  [LT/RT] TILT  [CTRL/0] NOS");
     if (m_physics.isGameOver2()) {
-        drawStopBanner(m_fbP2, m_physics.gameOverReason2());
+        drawSplitStopBanner(m_fbP2, m_physics.gameOverReason2());
     }
 
     fb.blit(0, 0, m_fbP1);
@@ -2103,6 +2108,223 @@ void GameStateManager::renderGhostVehicle(Graphics::Framebuffer& fb, const Graph
 
     float distDiff = gX - m_physics.distanceReached();
     renderOverheadTag(fb, cam, {gX, gY}, "PERSONAL BEST", 0xFF00E5FF, distDiff);
+}
+
+
+bool GameStateManager::isWorldSceneActive() const {
+    return m_currentState == StateType::GAMEPLAY ||
+           m_currentState == StateType::PAUSED ||
+           m_currentState == StateType::GAME_OVER ||
+           m_currentState == StateType::LEVEL_COMPLETE ||
+           m_currentState == StateType::MULTIPLAYER_RACE ||
+           m_currentState == StateType::ONLINE_RACE;
+}
+
+bool GameStateManager::isSplitScreenActive() const {
+    return m_currentState == StateType::MULTIPLAYER_RACE ||
+           (m_isLocalMultiplayerFlow &&
+            (m_currentState == StateType::PAUSED || m_currentState == StateType::GAME_OVER));
+}
+
+bool GameStateManager::getGhostRenderState(Network::RemotePlayerState& outState) const {
+    if (m_bestRunGhost.empty()) return false;
+    float sampleIndexF = m_gameTime / 0.08f;
+    size_t idx0 = static_cast<size_t>(sampleIndexF);
+    if (idx0 >= m_bestRunGhost.size()) return false;
+
+    size_t idx1 = std::min(idx0 + 1, m_bestRunGhost.size() - 1);
+    float frac = sampleIndexF - static_cast<float>(idx0);
+
+    const auto& f0 = m_bestRunGhost[idx0];
+    const auto& f1 = m_bestRunGhost[idx1];
+
+    outState.id = -1;
+    outState.name = "BEST RECORD";
+    outState.color = 0x8800E5FF;
+    outState.vehicleType = static_cast<int>(m_profile.selectedVehicle());
+    outState.driverType = static_cast<int>(m_profile.selectedDriver());
+    outState.posX = f0.x + (f1.x - f0.x) * frac;
+    outState.posY = f0.y + (f1.y - f0.y) * frac;
+    outState.chassisAngle = f0.angle + (f1.angle - f0.angle) * frac;
+    outState.rearSuspLen = f0.rearSuspLen + (f1.rearSuspLen - f0.rearSuspLen) * frac;
+    outState.frontSuspLen = f0.frontSuspLen + (f1.frontSuspLen - f0.frontSuspLen) * frac;
+    outState.rearWheelAngle = f0.rearWheelAngle + (f1.rearWheelAngle - f0.rearWheelAngle) * frac;
+    outState.frontWheelAngle = f0.frontWheelAngle + (f1.frontWheelAngle - f0.frontWheelAngle) * frac;
+    return true;
+}
+
+void GameStateManager::renderUiOverlayOnly(Graphics::Framebuffer& fb, float /*alpha*/) {
+    fb.clearTransparent();
+
+    if (isSplitScreenActive()) {
+        m_fbP1.clearTransparent();
+        m_fbP2.clearTransparent();
+
+        Physics::Vec2 p2Scr = m_camera.worldToScreen(m_physics.vehicle2().chassisPos());
+        float relDistP2 = m_physics.vehicle2().chassisPos().x - m_physics.vehicle().chassisPos().x;
+        if (p2Scr.x >= 20 && p2Scr.x <= m_fbP1.width() - 20 && p2Scr.y >= 15 && p2Scr.y <= m_fbP1.height() - 15) {
+            Graphics::RasterFont::drawStringCentered(m_fbP1, static_cast<int>(p2Scr.x),
+                                                     static_cast<int>(p2Scr.y - 34), "[P2]", 0xFF00E5FF, 1);
+        } else {
+            int indY = m_fbP1.height() / 2;
+            std::string indStr = relDistP2 >= 0.0f
+                                     ? "P2 +" + std::to_string(static_cast<int>(relDistP2)) + "m >"
+                                     : "< P2 " + std::to_string(static_cast<int>(relDistP2)) + "m";
+            int tw = Graphics::RasterFont::getTextWidth(indStr, 1);
+            int ix = relDistP2 >= 0.0f ? m_fbP1.width() - tw - 18 : 10;
+            UIComponents::drawArcadePanel(m_fbP1, ix, indY - 10, tw + 14, 20, 0xDD090F1A,
+                                          Theme::CARD_BORDER, 0xFF00E5FF, 0, false, true);
+            Graphics::RasterFont::drawString(m_fbP1, ix + 7, indY - 5, indStr, 0xFF00E5FF, 1);
+        }
+        renderCompactHud(m_fbP1, m_physics.vehicle(), m_physics.distanceReached(),
+                         "P1 - " + m_physics.vehicle().config().name, 0xFFFF3D00,
+                         "P1: [W] GAS  [S] BRK/REV  [A/D] TILT  [SHIFT] NOS");
+        if (m_physics.isGameOver()) {
+            drawSplitStopBanner(m_fbP1, m_physics.gameOverReason());
+        }
+
+        Physics::Vec2 p1Scr = m_camera2.worldToScreen(m_physics.vehicle().chassisPos());
+        float relDistP1 = m_physics.vehicle().chassisPos().x - m_physics.vehicle2().chassisPos().x;
+        if (p1Scr.x >= 20 && p1Scr.x <= m_fbP2.width() - 20 && p1Scr.y >= 15 && p1Scr.y <= m_fbP2.height() - 15) {
+            Graphics::RasterFont::drawStringCentered(m_fbP2, static_cast<int>(p1Scr.x),
+                                                     static_cast<int>(p1Scr.y - 34), "[P1]", 0xFFFF3D00, 1);
+        } else {
+            int indY = m_fbP2.height() / 2;
+            std::string indStr = relDistP1 >= 0.0f
+                                     ? "P1 +" + std::to_string(static_cast<int>(relDistP1)) + "m >"
+                                     : "< P1 " + std::to_string(static_cast<int>(relDistP1)) + "m";
+            int tw = Graphics::RasterFont::getTextWidth(indStr, 1);
+            int ix = relDistP1 >= 0.0f ? m_fbP2.width() - tw - 18 : 10;
+            UIComponents::drawArcadePanel(m_fbP2, ix, indY - 10, tw + 14, 20, 0xDD090F1A,
+                                          Theme::CARD_BORDER, 0xFFFF3D00, 0, false, true);
+            Graphics::RasterFont::drawString(m_fbP2, ix + 7, indY - 5, indStr, 0xFFFF3D00, 1);
+        }
+        renderCompactHud(m_fbP2, m_physics.vehicle2(), m_physics.distanceReached2(),
+                         "P2 - " + m_physics.vehicle2().config().name, 0xFF00E5FF,
+                         "P2: [UP] GAS  [DN] BRK/REV  [LT/RT] TILT  [CTRL/0] NOS");
+        if (m_physics.isGameOver2()) {
+            drawSplitStopBanner(m_fbP2, m_physics.gameOverReason2());
+        }
+
+        // Copy split-screen transparent HUD halves into main overlay buffer
+        auto copyAlphaSub = [&](const Graphics::Framebuffer& src, int dstY) {
+            int maxY = std::min(src.height(), fb.height() - dstY);
+            int maxX = std::min(src.width(), fb.width());
+            for (int y = 0; y < maxY; ++y) {
+                const uint32_t* sLine = src.scanLine(y);
+                uint32_t* dLine = fb.scanLine(dstY + y);
+                std::copy(sLine, sLine + maxX, dLine);
+            }
+        };
+        copyAlphaSub(m_fbP1, 0);
+        copyAlphaSub(m_fbP2, 274);
+
+        int cx = m_width / 2;
+        fb.fillRect(0, 266, m_width, 8, 0xFF0A0F18);
+        fb.drawLine(0, 266, m_width, 266, 0xFFFF3D00);
+        fb.drawLine(0, 273, m_width, 273, 0xFF00E5FF);
+        fb.fillCircle(cx, 270, 14, 0xFF0E1826);
+        fb.drawCircle(cx, 270, 14, Theme::GOLD);
+        Graphics::RasterFont::drawStringCentered(fb, cx, 266, "VS", Theme::GOLD, 1);
+
+        const std::string& status = m_physics.mpStatusMessage();
+        if (!status.empty()) {
+            int sw = Graphics::RasterFont::getTextWidth(status, 1) + 20;
+            int sx = cx - sw / 2;
+            UIComponents::drawArcadePanel(fb, sx, 248, sw, 18, 0xF00A111D, Theme::CARD_BORDER,
+                                          Theme::GOLD, 0, false, true);
+            Graphics::RasterFont::drawStringCentered(fb, cx, 252, status, Theme::GOLD, 1);
+        }
+    } else if (m_currentState == StateType::ONLINE_RACE) {
+        for (const auto& pair : m_networkOpponents) {
+            const auto& opp = pair.second;
+            float distDiff = opp.distance - m_physics.distanceReached();
+            renderOverheadTag(fb, m_camera, {opp.posX, opp.posY}, opp.name, opp.color, distDiff);
+        }
+        std::vector<UI::RadarRacer> racers;
+        std::string myName = AccountManager::instance().activeAccount()->username;
+        racers.push_back({myName, m_physics.distanceReached(), Theme::GOLD, true, m_physics.isGameOver()});
+        for (const auto& pair : m_networkOpponents) {
+            racers.push_back({pair.second.name, pair.second.distance, pair.second.color, false, pair.second.isCrashed});
+        }
+        m_minimapRadar.render(fb, racers);
+        m_hud.render(fb);
+        if (m_onlineResultShown) {
+            renderOnlineResultOverlay(fb);
+        }
+    } else {
+        // Ghost overhead tag
+        Network::RemotePlayerState ghostState;
+        if (getGhostRenderState(ghostState)) {
+            float distDiff = ghostState.posX - m_physics.distanceReached();
+            renderOverheadTag(fb, m_camera, {ghostState.posX, ghostState.posY}, "PERSONAL BEST", 0xFF00E5FF, distDiff);
+        }
+
+        if (m_physics.vehicle().isBoosting() && m_physics.vehicle().getSpeedKmh() > 40.0f) {
+            renderSpeedStreaks(fb, std::clamp(m_physics.vehicle().getSpeedKmh() / 110.0f, 0.4f, 1.0f));
+        }
+        if (m_inCrashSequence) {
+            renderCrashSequenceOverlay(fb);
+        }
+
+        std::vector<UI::RadarRacer> racers;
+        std::string myName = AccountManager::instance().activeAccount()->username;
+        racers.push_back({myName, m_physics.distanceReached(), Theme::GOLD, true, m_physics.isGameOver()});
+        if (!m_bestRunGhost.empty()) {
+            size_t gIdx = static_cast<size_t>(m_gameTime / 0.08f);
+            if (gIdx < m_bestRunGhost.size()) {
+                racers.push_back({"RECORD", m_bestRunGhost[gIdx].x, 0xFF00E5FF, false, false});
+            }
+        }
+        if (m_isGrandPrix) {
+            for (size_t i = 1; i < m_gpStandings.size(); ++i) {
+                float aiDist = std::min(m_gpStandings[i].bestDistance,
+                                        m_physics.distanceReached() + (static_cast<float>(i) * 45.0f - 70.0f));
+                racers.push_back({m_gpStandings[i].name, aiDist, m_gpStandings[i].color, false, false});
+            }
+        }
+        m_minimapRadar.render(fb, racers);
+        m_hud.render(fb);
+
+        if (m_isEvaluatorMode) {
+            const auto& cfg = Physics::VehicleRegistry::getConfig(m_profile.selectedVehicle());
+            const auto& bSpec = Physics::BiomeRegistry::getBiome(m_selectedBiome);
+            m_evaluatorOverlay.render(fb, cfg.name, bSpec.name);
+        }
+    }
+
+    if (m_currentState == StateType::PAUSED) {
+        m_pauseOverlay.render(fb);
+    } else if (m_currentState == StateType::GAME_OVER) {
+        m_gameOverScreen.render(fb);
+    } else if (m_currentState == StateType::LEVEL_COMPLETE) {
+        m_levelCompleteScreen.render(fb);
+    }
+
+    if (m_showDevOverlay) {
+        m_devOverlay.render(fb, m_physics, m_audio);
+    }
+
+    if (m_transitionTimer > 0.0f) {
+        float frac = m_transitionTimer / 0.12f;
+        uint32_t a = static_cast<uint32_t>(frac * 160.0f);
+        fb.fillRect(0, 0, m_width, m_height, (a << 24) | 0x060A12);
+    }
+
+    if (m_achievementToastTimer > 0.0f && !m_achievementToastTitle.empty()) {
+        int toastW = std::min(460, m_width - 40);
+        int toastH = 62;
+        int toastX = (m_width - toastW) / 2;
+        int toastY = 62;
+        float fade = std::min(1.0f, m_achievementToastTimer / 0.6f);
+        uint32_t bg = (static_cast<uint32_t>(fade * 0xE8) << 24) | 0x11263A;
+        UI::UIComponents::drawArcadePanel(fb, toastX, toastY, toastW, toastH,
+                                          bg, Theme::GOLD, Theme::GOLD, 3);
+        Graphics::RasterFont::drawStringCentered(fb, m_width / 2, toastY + 8,
+                                                 "* ACHIEVEMENT UNLOCKED *", Theme::GOLD);
+        Graphics::RasterFont::drawStringCentered(fb, m_width / 2, toastY + 28,
+                                                 m_achievementToastTitle, Theme::TEXT_WHITE, 2);
+    }
 }
 
 } // namespace Core

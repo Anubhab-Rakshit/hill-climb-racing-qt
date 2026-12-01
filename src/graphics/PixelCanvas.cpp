@@ -4,15 +4,18 @@
 
 namespace Graphics {
 
-PixelCanvas::PixelCanvas(Framebuffer& framebuffer, Core::InputController& inputController, QWidget* parent)
+PixelCanvas::PixelCanvas(Framebuffer& framebuffer, Core::InputController& inputController,
+                         std::mutex& uiBufferMutex, QWidget* parent)
     : QWidget(parent)
     , m_framebuffer(framebuffer)
     , m_input(inputController)
+    , m_uiBufferMutex(uiBufferMutex)
 {
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     setAttribute(Qt::WA_OpaquePaintEvent);
     setAttribute(Qt::WA_NoSystemBackground);
+    setAttribute(Qt::WA_AcceptTouchEvents);
 }
 
 void PixelCanvas::paintEvent(QPaintEvent* /*event*/) {
@@ -40,6 +43,7 @@ void PixelCanvas::paintEvent(QPaintEvent* /*event*/) {
     }
 
     // Blit internal software framebuffer: direct point blit when 1:1, scaled rect otherwise
+    std::lock_guard<std::mutex> lock(m_uiBufferMutex);
     if (destW == virtW && destH == virtH) {
         painter.drawImage(destX, destY, m_framebuffer.getImage());
     } else {
@@ -65,6 +69,20 @@ void PixelCanvas::mousePressEvent(QMouseEvent* event) {
 
 void PixelCanvas::mouseReleaseEvent(QMouseEvent* event) {
     m_input.onMouseRelease(event, m_framebuffer.width(), m_framebuffer.height(), width(), height());
+}
+
+bool PixelCanvas::event(QEvent* event) {
+    switch (event->type()) {
+    case QEvent::TouchBegin:
+    case QEvent::TouchUpdate:
+    case QEvent::TouchEnd:
+    case QEvent::TouchCancel:
+        m_input.onTouchEvent(static_cast<QTouchEvent*>(event), m_framebuffer.width(), m_framebuffer.height(), width(), height());
+        event->accept();
+        return true;
+    default:
+        return QWidget::event(event);
+    }
 }
 
 } // namespace Graphics

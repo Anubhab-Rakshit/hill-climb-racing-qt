@@ -2,6 +2,7 @@
 
 #include "PhysicsTypes.h"
 #include <algorithm>
+#include <atomic>
 
 namespace Graphics {
 
@@ -18,7 +19,7 @@ public:
 
     void update(float dt, const Physics::Vec2& targetPos, float targetSpeedX);
     void addTrauma(float amount);
-    void setRenderAlpha(float alpha) { m_renderAlpha = std::clamp(alpha, 0.0f, 1.0f); }
+    void setRenderAlpha(float alpha) { m_renderAlpha.store(std::clamp(alpha, 0.0f, 1.0f), std::memory_order_release); }
 
     float x() const;
     float y() const;
@@ -38,7 +39,7 @@ private:
     float m_zoom;
     float m_prevZoom;
     float m_trauma;
-    float m_renderAlpha;
+    std::atomic<float> m_renderAlpha;
     bool m_compactMode = false;
 };
 

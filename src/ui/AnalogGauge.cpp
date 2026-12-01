@@ -2,10 +2,18 @@
 #include "AnalogGauge.h"
 #include "RasterFont.h"
 #include "UITheme.h"
-#include <cmath>
+
+#include <QColor>
+#include <QConicalGradient>
+#include <QFont>
+#include <QLinearGradient>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPen>
+#include <QRadialGradient>
 #include <algorithm>
-#include <sstream>
-#include <iomanip>
+#include <cmath>
+#include <string>
 
 namespace UI {
 
@@ -33,112 +41,143 @@ void AnalogGauge::setValue(float targetVal) {
 
 void AnalogGauge::update(float dt) {
     m_animTime += dt;
-    // Smooth needle damping (lerp with exponential decay)
     float speed = 14.0f;
     m_currentVal += (m_targetVal - m_currentVal) * (1.0f - std::exp(-speed * dt));
 }
 
 void AnalogGauge::bakeDialFace() {
-    int r = m_radius;
-    int size = (r + 4) * 2;
+    const int r = m_radius;
+    const int pad = 8;
+    const int size = (r + pad) * 2;
     m_faceCache.resize(size, size);
-    m_faceCache.clear(0x00000000);
+    m_faceCache.clearTransparent();
 
-    int c = r + 4; // Local center inside cache
+    const qreal c = r + static_cast<qreal>(pad);
 
-    // 1. Drop shadow
-    m_faceCache.fillCircle(c + 2, c + 2, r + 1, 0x8805080E);
+    {
+        QPainter p(&m_faceCache.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
 
-    // 2. Bezel layers
-    m_faceCache.fillCircle(c, c, r + 2, 0xFF1A232E);
-    m_faceCache.drawCircle(c, c, r + 2, 0xFF05080E);
-    m_faceCache.fillCircle(c, c, r, Theme::CHROME_MID);
-    m_faceCache.drawCircle(c, c, r, Theme::CHROME_BRIGHT);
-    m_faceCache.drawCircle(c, c, r - 1, Theme::CHROME_DARK);
+        // 1. Deep ambient drop shadow
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(2, 4, 8, 165));
+        p.drawEllipse(QPointF(c + 1.0, c + 2.5), r + 5.5, r + 5.5);
 
-    // 3. Dial face (Deep carbon weave texture)
-    m_faceCache.fillCircle(c, c, r - 2, 0xFF0E1520);
-    for (int y = c - r + 3; y <= c + r - 3; ++y) {
-        for (int x = c - r + 3; x <= c + r - 3; ++x) {
-            int dx = x - c;
-            int dy = y - c;
-            if (dx * dx + dy * dy < (r - 3) * (r - 3)) {
-                if (((x ^ y) & 2) == 0) {
-                    m_faceCache.setPixelFast(x, y, 0xFF141D2C);
+        // 2. Sculpted outer gunmetal housing ring
+        QLinearGradient outerBezel(c - r, c - r, c + r, c + r);
+        outerBezel.setColorAt(0.0, QColor(92, 100, 110));
+        outerBezel.setColorAt(0.45, QColor(42, 48, 56));
+        outerBezel.setColorAt(1.0, QColor(18, 22, 28));
+        p.setBrush(outerBezel);
+        p.setPen(QPen(QColor(10, 12, 16), 1.4));
+        p.drawEllipse(QPointF(c, c), r + 4.5, r + 4.5);
+
+        // 3. Brushed silver-chrome inner bezel rim
+        QLinearGradient chromeRim(c - r, c - r, c + r, c + r);
+        chromeRim.setColorAt(0.0, QColor(235, 240, 246));
+        chromeRim.setColorAt(0.35, QColor(156, 166, 178));
+        chromeRim.setColorAt(0.7, QColor(74, 82, 92));
+        chromeRim.setColorAt(1.0, QColor(178, 188, 198));
+        p.setBrush(chromeRim);
+        p.setPen(QPen(QColor(24, 28, 34), 1.0));
+        p.drawEllipse(QPointF(c, c), r + 1.5, r + 1.5);
+
+        // 4. Deep matte obsidian-black recessed dial face
+        QRadialGradient faceGrad(c, c - r * 0.18, r * 1.1);
+        faceGrad.setColorAt(0.0, QColor(34, 38, 44, 252));
+        faceGrad.setColorAt(0.68, QColor(16, 19, 23, 255));
+        faceGrad.setColorAt(1.0, QColor(8, 10, 13, 255));
+        p.setBrush(faceGrad);
+        p.setPen(QPen(QColor(10, 12, 16), 1.5));
+        p.drawEllipse(QPointF(c, c), r - 1.5, r - 1.5);
+
+        // 5. Automotive 240-degree sweep (150 deg bottom-left -> 390 deg bottom-right)
+        constexpr float startDeg = 150.0f;
+        constexpr float sweepDeg = 240.0f;
+        const bool isRpm = (m_label == "RPM");
+
+        // Redline outer arc segment on right
+        const qreal arcR = r - 4.8;
+        const QRectF arcRect(c - arcR, c - arcR, arcR * 2.0, arcR * 2.0);
+        // Qt angles are CCW from 3 o'clock: 0 deg = 3 o'clock, 90 = 12 o'clock, 210 = 8 o'clock
+        // Screen angle thetaDeg (CW from 3 o'clock) maps to Qt angle = -thetaDeg
+        const qreal redStartQt = -(startDeg + sweepDeg * m_redlineFrac);
+        const qreal redSpanQt = -(sweepDeg * (1.0f - m_redlineFrac));
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(245, 28, 38, 240), 2.8, Qt::SolidLine, Qt::FlatCap));
+        p.drawArc(arcRect, static_cast<int>(redStartQt * 16.0), static_cast<int>(redSpanQt * 16.0));
+
+        // 6. Crisp major & minor radial ticks + numeric scale labels
+        const int majorCount = isRpm ? 9 : 10; // RPM: 0..8, SPEED: 0..180 (step 20)
+        const int subDivs = isRpm ? 4 : 2;
+        const int totalTicks = (majorCount - 1) * subDivs + 1;
+
+        QFont numFont("DejaVu Sans");
+        numFont.setStyleHint(QFont::SansSerif);
+        numFont.setPixelSize(std::max(7, static_cast<int>(r * 0.165)));
+        numFont.setBold(true);
+        numFont.setItalic(true);
+        p.setFont(numFont);
+
+        for (int i = 0; i < totalTicks; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(totalTicks - 1);
+            const float rad = (startDeg + t * sweepDeg) * (static_cast<float>(M_PI) / 180.0f);
+            const bool major = (i % subDivs == 0);
+            const bool isRed = (t >= m_redlineFrac - 0.005f);
+
+            const qreal rOut = r - 4.5;
+            const qreal rIn = rOut - (major ? 5.5 : 3.0);
+            const QColor tickCol = isRed ? QColor(255, 42, 48)
+                                         : (major ? QColor(238, 244, 250, 240) : QColor(175, 186, 198, 175));
+            p.setPen(QPen(tickCol, major ? 1.5 : 0.9, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(c + std::cos(rad) * rIn, c + std::sin(rad) * rIn),
+                       QPointF(c + std::cos(rad) * rOut, c + std::sin(rad) * rOut));
+
+            if (major) {
+                const int majorIdx = i / subDivs;
+                QString numStr;
+                if (isRpm) {
+                    numStr = QString::number(majorIdx);
+                } else {
+                    int val = static_cast<int>(std::round(m_minVal + t * (m_maxVal - m_minVal)));
+                    numStr = QString::number(val);
                 }
+                const qreal labelR = r - 15.2;
+                const qreal lx = c + std::cos(rad) * labelR;
+                const qreal ly = c + std::sin(rad) * labelR;
+                p.setPen(isRed ? QColor(255, 92, 92) : QColor(232, 238, 246));
+                p.drawText(QRectF(lx - 11.0, ly - 6.0, 22.0, 12.0), Qt::AlignCenter, numStr);
             }
         }
+
+        // 7. Subtle upper curved glass reflection crescent
+        QLinearGradient glare(c, c - r + 2.0, c, c - 2.0);
+        glare.setColorAt(0.0, QColor(255, 255, 255, 38));
+        glare.setColorAt(1.0, QColor(255, 255, 255, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(glare);
+        p.drawEllipse(QPointF(c, c - r * 0.36), r * 0.62, r * 0.30);
+
+        // 8. Center-upper gauge title ("SPEED" / "RPM") and unit ("KM/H" / "x1000")
+        QFont titleFont("DejaVu Sans");
+        titleFont.setStyleHint(QFont::SansSerif);
+        titleFont.setPixelSize(std::max(8, static_cast<int>(r * 0.19)));
+        titleFont.setBold(true);
+        titleFont.setItalic(true);
+        p.setFont(titleFont);
+        p.setPen(QColor(238, 244, 250));
+        p.drawText(QRectF(c - r * 0.55, c - r * 0.42, r * 1.1, 13.0), Qt::AlignCenter, QString::fromStdString(m_label));
+
+        QFont unitFont("DejaVu Sans");
+        unitFont.setStyleHint(QFont::SansSerif);
+        unitFont.setPixelSize(std::max(7, static_cast<int>(r * 0.135)));
+        unitFont.setBold(false);
+        unitFont.setItalic(true);
+        p.setFont(unitFont);
+        p.setPen(QColor(158, 170, 184));
+        p.drawText(QRectF(c - r * 0.5, c - r * 0.23, r * 1.0, 11.0), Qt::AlignCenter, QString::fromStdString(m_unit));
     }
-    m_faceCache.drawCircle(c, c, r - 2, 0xFF1E2838);
-
-    // Convex mineral glass reflection across upper quadrant
-    for (int y = c - r + 4; y < c; ++y) {
-        for (int x = c - r + 4; x <= c + r - 4; ++x) {
-            int dx = x - c;
-            int dy = y - c;
-            if (dx * dx + dy * dy < (r - 4) * (r - 4)) {
-                if (dx > -r * 0.7f && dx < r * 0.5f && (dy + dx * 0.35f < -3)) {
-                    m_faceCache.blendPixelFast(x, y, 0x22FFFFFF);
-                }
-            }
-        }
-    }
-
-    // 4 Corner Mounting Hex Rivets at 45, 135, 225, 315 deg
-    const float rivetAngles[4] = {0.785f, 2.356f, 3.927f, 5.498f};
-    for (float ang : rivetAngles) {
-        int rx = static_cast<int>(c + std::cos(ang) * (r + 0.5f));
-        int ry = static_cast<int>(c + std::sin(ang) * (r + 0.5f));
-        m_faceCache.setPixelFast(rx, ry, Theme::CHROME_BRIGHT);
-        m_faceCache.setPixelFast(rx + 1, ry, 0xFF1A232E);
-    }
-
-    // 4. Colored Perimeter Arc Sweep (135 deg to 405 deg = 270 deg)
-    const float startAngleDeg = 135.0f;
-    const float sweepAngleDeg = 270.0f;
-
-    int arcR = r - 5;
-    for (float a = 0.0f; a <= sweepAngleDeg; a += 3.0f) {
-        float rad = (startAngleDeg + a) * (static_cast<float>(M_PI) / 180.0f);
-        float frac = a / sweepAngleDeg;
-        uint32_t arcCol;
-        if (frac >= m_redlineFrac) {
-            arcCol = Theme::GAUGE_REDLINE;
-        } else if (frac >= m_redlineFrac * 0.7f) {
-            arcCol = Theme::GOLD;
-        } else {
-            arcCol = (m_label == "RPM") ? Theme::GREEN_GAS : Theme::CYAN_UPGRADE;
-        }
-        int px = static_cast<int>(c + std::cos(rad) * arcR);
-        int py = static_cast<int>(c + std::sin(rad) * arcR);
-        m_faceCache.setPixelFast(px, py, arcCol);
-    }
-
-    // 5. Tick Marks
-    const int numMajorTicks = 9;
-    for (int i = 0; i < numMajorTicks; ++i) {
-        float t = static_cast<float>(i) / (numMajorTicks - 1);
-        float angleDeg = startAngleDeg + t * sweepAngleDeg;
-        float angleRad = angleDeg * (static_cast<float>(M_PI) / 180.0f);
-
-        bool isRedline = (t >= m_redlineFrac);
-        uint32_t tickColor = isRedline ? Theme::GAUGE_REDLINE : Theme::TEXT_WHITE;
-        int tickLen = (i % 2 == 0) ? 6 : 4;
-
-        int rOuter = r - 6;
-        int rInner = rOuter - tickLen;
-
-        int x1 = static_cast<int>(c + std::cos(angleRad) * rInner);
-        int y1 = static_cast<int>(c + std::sin(angleRad) * rInner);
-        int x2 = static_cast<int>(c + std::cos(angleRad) * rOuter);
-        int y2 = static_cast<int>(c + std::sin(angleRad) * rOuter);
-
-        m_faceCache.drawLine(x1, y1, x2, y2, tickColor);
-    }
-
-    // 6. Dial Title & Unit
-    Graphics::RasterFont::drawStringCentered(m_faceCache, c, c - r / 2 - 2, m_label, Theme::TEXT_MUTED, 1);
-    Graphics::RasterFont::drawStringCentered(m_faceCache, c, c - r / 2 + 7, m_unit, 0xFF546E7A, 1);
 
     m_faceCached = true;
 }
@@ -148,92 +187,91 @@ void AnalogGauge::render(Graphics::Framebuffer& fb) {
         bakeDialFace();
     }
 
-    int r = m_radius;
-    int size = (r + 4) * 2;
-    int dstX = m_xc - (r + 4);
-    int dstY = m_yc - (r + 4);
-    int c = r + 4;
-    int rLimitSq = (r + 2) * (r + 2);
+    const int r = m_radius;
+    const int pad = 8;
+    const int dstX = m_xc - (r + pad);
+    const int dstY = m_yc - (r + pad);
 
-    // Fast blit cached static dial face with circular clipping mask & alpha blending
-    for (int y = 0; y < size; ++y) {
-        int targetY = dstY + y;
-        if (targetY < 0 || targetY >= fb.height()) continue;
-        const uint32_t* srcLine = m_faceCache.scanLine(y);
-        uint32_t* dstLine = fb.scanLine(targetY);
-        int dy = y - c;
-        int dySq = dy * dy;
-        for (int x = 0; x < size; ++x) {
-            int dx = x - c;
-            if (dx * dx + dySq > rLimitSq) continue;
-            uint32_t col = srcLine[x];
-            if ((col >> 24) == 0) continue;
-            int targetX = dstX + x;
-            if (targetX < 0 || targetX >= fb.width()) continue;
-            uint8_t a = (col >> 24) & 0xFF;
-            if (a == 255) {
-                dstLine[targetX] = col;
-            } else {
-                fb.blendPixelFast(targetX, targetY, col);
-            }
-        }
-    }
-
-    // Dynamic components:
-    // 5. Shift Light / Redline Flash Lamp
     float range = m_maxVal - m_minVal;
     float valFrac = (range > 0.0001f) ? ((m_currentVal - m_minVal) / range) : 0.0f;
     valFrac = std::clamp(valFrac, 0.0f, 1.0f);
 
-    if (valFrac >= m_redlineFrac) {
-        bool flash = (std::fmod(m_animTime * 12.0f, 2.0f) < 1.0f);
-        uint32_t lampCol = flash ? 0xFFFF1744 : 0xFF880E4F;
-        fb.fillCircle(m_xc, m_yc - r + 9, 3, lampCol);
-        fb.setPixelFast(m_xc, m_yc - r + 9, 0xFFFFFFFF);
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+
+        // Blit cached antialiased dial face
+        p.drawImage(dstX, dstY, m_faceCache.getImage());
+
+        // Redline shift lamp glow
+        if (valFrac >= m_redlineFrac) {
+            bool flash = (std::fmod(m_animTime * 12.0f, 2.0f) < 1.0f);
+            p.setPen(Qt::NoPen);
+            p.setBrush(flash ? QColor(255, 28, 48, 245) : QColor(145, 16, 32, 200));
+            p.drawEllipse(QPointF(m_xc, m_yc - r * 0.48), 3.0, 3.0);
+        }
+
+        // Tapered crimson-red racing needle (240-deg sweep matching dial ticks)
+        constexpr float startDeg = 150.0f;
+        constexpr float sweepDeg = 240.0f;
+        const float angleRad = (startDeg + valFrac * sweepDeg) * (static_cast<float>(M_PI) / 180.0f);
+        const qreal cosA = std::cos(angleRad);
+        const qreal sinA = std::sin(angleRad);
+        const qreal nx = -sinA;
+        const qreal ny = cosA;
+        const qreal len = r - 10.5;
+        const qreal tail = 6.5;
+
+        auto drawNeedlePoly = [&](qreal ox, qreal oy, const QColor& col) {
+            QPolygonF poly;
+            poly << QPointF(m_xc + ox + cosA * len, m_yc + oy + sinA * len)
+                 << QPointF(m_xc + ox - cosA * tail + nx * 2.2, m_yc + oy - sinA * tail + ny * 2.2)
+                 << QPointF(m_xc + ox - cosA * tail - nx * 2.2, m_yc + oy - sinA * tail - ny * 2.2);
+            p.setPen(Qt::NoPen);
+            p.setBrush(col);
+            p.drawPolygon(poly);
+        };
+
+        drawNeedlePoly(1.5, 2.0, QColor(4, 6, 10, 145));
+        drawNeedlePoly(0.0, 0.0, QColor(255, 36, 28, 250));
+
+        // Dark brushed metallic center hub cap
+        QRadialGradient hubGrad(m_xc - 1.5, m_yc - 1.5, 7.0);
+        hubGrad.setColorAt(0.0, QColor(115, 126, 138));
+        hubGrad.setColorAt(0.55, QColor(48, 54, 62));
+        hubGrad.setColorAt(1.0, QColor(16, 20, 26));
+        p.setBrush(hubGrad);
+        p.setPen(QPen(QColor(8, 10, 14), 1.2));
+        p.drawEllipse(QPointF(m_xc, m_yc), 6.2, 6.2);
+
+        // Trapezoidal digital readout window at bottom of dial
+        const qreal topW = 34.0;
+        const qreal botW = 46.0;
+        const qreal boxH = 16.0;
+        const qreal boxTop = m_yc + r * 0.36;
+        QPainterPath lcdTrap;
+        lcdTrap.moveTo(m_xc - topW * 0.5, boxTop);
+        lcdTrap.lineTo(m_xc + topW * 0.5, boxTop);
+        lcdTrap.lineTo(m_xc + botW * 0.5, boxTop + boxH);
+        lcdTrap.lineTo(m_xc - botW * 0.5, boxTop + boxH);
+        lcdTrap.closeSubpath();
+
+        p.setBrush(QColor(10, 13, 18, 245));
+        p.setPen(QPen(QColor(106, 118, 132, 220), 1.1));
+        p.drawPath(lcdTrap);
+
+        // Crisp bold italic white digital odometer value
+        QFont lcdFont("DejaVu Sans");
+        lcdFont.setStyleHint(QFont::SansSerif);
+        lcdFont.setPixelSize(11);
+        lcdFont.setBold(true);
+        lcdFont.setItalic(true);
+        p.setFont(lcdFont);
+        const QString valQ = QString::number(static_cast<int>(std::round(m_currentVal)));
+        p.setPen(QColor(244, 248, 252));
+        p.drawText(QRectF(m_xc - botW * 0.5, boxTop, botW, boxH), Qt::AlignCenter, valQ);
     }
-
-    // 6. Swept Needle with Drop Shadow
-    const float startAngleDeg = 135.0f;
-    const float sweepAngleDeg = 270.0f;
-    float needleAngleDeg = startAngleDeg + valFrac * sweepAngleDeg;
-    float needleAngleRad = needleAngleDeg * (static_cast<float>(M_PI) / 180.0f);
-
-    int needleLen = r - 8;
-    int tipX = static_cast<int>(m_xc + std::cos(needleAngleRad) * needleLen);
-    int tipY = static_cast<int>(m_yc + std::sin(needleAngleRad) * needleLen);
-
-    // Needle drop shadow on dial face (offset by +2, +2)
-    fb.drawLine(m_xc + 2, m_yc + 2, tipX + 2, tipY + 2, 0x7705080E);
-    fb.drawLine(m_xc + 3, m_yc + 2, tipX + 3, tipY + 2, 0x7705080E);
-
-    // Crisp high-visibility racing needle with glowing illumination
-    fb.drawLine(m_xc, m_yc, tipX, tipY, Theme::GAUGE_NEEDLE);
-    fb.drawLine(m_xc + 1, m_yc, tipX, tipY, 0xFFFF7043);
-    fb.drawLine(m_xc, m_yc + 1, tipX, tipY, 0xFFFF7043);
-    fb.setPixelFast(tipX, tipY, 0xFFFFFFFF);
-    fb.setPixelFast(tipX + 1, tipY, 0xFFFF8A65);
-
-    // 7. Center Anodized Pivot Hub
-    fb.fillCircle(m_xc, m_yc, 6, 0xFF21272F);
-    fb.drawCircle(m_xc, m_yc, 6, Theme::CHROME_MID);
-    fb.fillCircle(m_xc, m_yc, 3, 0xFFECEFF1);
-    fb.setPixelFast(m_xc, m_yc, Theme::GAUGE_NEEDLE);
-
-    // 8. Digital LCD Display Box
-    int valInt = static_cast<int>(m_currentVal);
-    std::string valStr = std::to_string(valInt);
-    int boxW = 46;
-    int boxH = 14;
-    int boxX = m_xc - boxW / 2;
-    int boxY = m_yc + r / 3;
-
-    fb.fillRect(boxX, boxY, boxW, boxH, 0xEE080C14);
-    fb.drawRect(boxX, boxY, boxW, boxH, 0xFF2A3A4D);
-    fb.drawRect(boxX + 1, boxY + 1, boxW - 2, boxH - 2, 0xFF141F2C);
-    // Unlit segment ghost
-    Graphics::RasterFont::drawStringCentered(fb, m_xc, boxY + 3, "888", 0x1878909C, 1);
-    Graphics::RasterFont::drawStringCentered(fb, m_xc + 1, boxY + 3, valStr, 0xFF05080E, 1);
-    Graphics::RasterFont::drawStringCentered(fb, m_xc, boxY + 2, valStr, Theme::GOLD, 1);
 }
 
 } // namespace UI

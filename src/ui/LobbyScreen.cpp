@@ -7,6 +7,7 @@
 #include <QKeyEvent>
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 
 namespace UI {
 
@@ -137,7 +138,6 @@ void LobbyScreen::setDimensions(int width, int height) {
     m_btnJoinMode.setPosition(cx - 180, cy + 35);
 
     int leftX = 40;
-    int leftW = 400;
     int panY = 70;
 
     // Host screen layout
@@ -278,7 +278,7 @@ void LobbyScreen::onKeyPress(int key, const std::string& text) {
             m_hostIpInput.pop_back();
             return;
         }
-        if (!text.empty() && (std::isdigit(text[0]) || text[0] == '.' || text[0] == ':')) {
+        if (!text.empty() && (std::isdigit(static_cast<unsigned char>(text[0])) || text[0] == '.' || text[0] == ':')) {
             if (m_hostIpInput.length() < 24) {
                 m_hostIpInput += text[0];
             }
@@ -310,7 +310,7 @@ void LobbyScreen::render(Graphics::Framebuffer& fb, Network::GameServer* server,
     else if (m_mode == LobbyMode::HOST_LOBBY) {
         // Top Header with Host IP banner
         std::string ip = server ? server->getLocalIpAddress().toStdString() : "127.0.0.1";
-        std::string titleStr = "HOST LOBBY - SERVER IP: " + ip + ":7777";
+        std::string titleStr = "HOST LOBBY - SERVER IP: " + ip + ":" + std::to_string(m_hostPort);
 
         UIComponents::drawArcadePanel(fb, cx - 340, 16, 680, 42, 0xF00A1322, Theme::CARD_BORDER, Theme::GREEN_GAS, 3, true, true);
         Graphics::RasterFont::drawStringCentered(fb, cx, 28, titleStr, Theme::GREEN_GAS, 2);
@@ -463,7 +463,9 @@ void LobbyScreen::render(Graphics::Framebuffer& fb, Network::GameServer* server,
             Graphics::RasterFont::drawString(fb, leftX + 30, panY + 315, "Connected! Waiting for host launch...", Theme::GREEN_GAS, 1);
         } else {
             Graphics::RasterFont::drawString(fb, leftX + 30, panY + 315, "Type Host IP and click CONNECT.", Theme::TEXT_MUTED, 1);
-            Graphics::RasterFont::drawString(fb, leftX + 30, panY + 335, "Port 7777 is used automatically.", Theme::TEXT_MUTED, 1);
+            Graphics::RasterFont::drawString(fb, leftX + 30, panY + 335,
+                                             "Port " + std::to_string(m_hostPort) + " is used automatically.",
+                                             Theme::TEXT_MUTED, 1);
         }
 
         // --- RIGHT PANEL: ROOM TRACK & CONNECTED ROSTER ---

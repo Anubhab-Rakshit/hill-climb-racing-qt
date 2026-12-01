@@ -1,6 +1,15 @@
 # Build directories
 build/
 build-*/
+android/.gradle/
+android/build/
+android/local.properties
+*.apk
+*.aab
+*.ipa
+*.dSYM.zip
+*.orig
+game.zip
 *.user
 *.user.*
 .DS_Store
@@ -29,3 +38,4 @@ __pycache__/
 
 opencode_ses.txt
 accounts.json
+android/assets/

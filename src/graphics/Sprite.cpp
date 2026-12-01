@@ -4,6 +4,7 @@
 #include "UITheme.h"
 #include <cmath>
 #include <algorithm>
+#include <QPainter>
 
 namespace Graphics {
 
@@ -23,76 +24,15 @@ void SpriteRenderer::blitRotated(Framebuffer& fb, const QImage& img, float targe
     if (img.isNull() || scale <= 0.001f || opacity <= 0.001f) return;
     opacity = std::clamp(opacity, 0.0f, 1.0f);
 
-    float invScale = 1.0f / scale;
-    float cosA = std::cos(angleRad);
-    float sinA = std::sin(angleRad);
+    QPainter p(&fb.getImage());
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    p.setOpacity(opacity);
 
-    int imgW = img.width();
-    int imgH = img.height();
-
-    // 4 rotated corners relative to anchor in screen pixels
-    float c0x = -anchorX * scale;
-    float c0y = -anchorY * scale;
-    float c1x = (imgW - anchorX) * scale;
-    float c1y = -anchorY * scale;
-    float c2x = -anchorX * scale;
-    float c2y = (imgH - anchorY) * scale;
-    float c3x = (imgW - anchorX) * scale;
-    float c3y = (imgH - anchorY) * scale;
-
-    auto rotX = [&](float lx, float ly) { return targetX + (lx * cosA - ly * sinA); };
-    auto rotY = [&](float lx, float ly) { return targetY + (lx * sinA + ly * cosA); };
-
-    float r0x = rotX(c0x, c0y), r0y = rotY(c0x, c0y);
-    float r1x = rotX(c1x, c1y), r1y = rotY(c1x, c1y);
-    float r2x = rotX(c2x, c2y), r2y = rotY(c2x, c2y);
-    float r3x = rotX(c3x, c3y), r3y = rotY(c3x, c3y);
-
-    int minPx = std::max(0, static_cast<int>(std::floor(std::min({r0x, r1x, r2x, r3x}))) - 1);
-    int maxPx = std::min(fb.width() - 1, static_cast<int>(std::ceil(std::max({r0x, r1x, r2x, r3x}))) + 1);
-    int minPy = std::max(0, static_cast<int>(std::floor(std::min({r0y, r1y, r2y, r3y}))) - 1);
-    int maxPy = std::min(fb.height() - 1, static_cast<int>(std::ceil(std::max({r0y, r1y, r2y, r3y}))) + 1);
-
-    if (minPx > maxPx || minPy > maxPy) return;
-
-    float drx = cosA * invScale;
-    float dry = -sinA * invScale;
-
-    const uint32_t* srcBits = reinterpret_cast<const uint32_t*>(img.constBits());
-    int srcStride = img.bytesPerLine() / static_cast<int>(sizeof(uint32_t));
-
-    for (int py = minPy; py <= maxPy; ++py) {
-        float dy = py - targetY;
-        float dx0 = minPx - targetX;
-
-        float rx = (dx0 * cosA + dy * sinA) * invScale + anchorX;
-        float ry = (-dx0 * sinA + dy * cosA) * invScale + anchorY;
-
-        uint32_t* dstLine = fb.scanLine(py);
-
-        for (int px = minPx; px <= maxPx; ++px, rx += drx, ry += dry) {
-            int u = static_cast<int>(rx);
-            int v = static_cast<int>(ry);
-
-            if (static_cast<unsigned>(u) < static_cast<unsigned>(imgW) &&
-                static_cast<unsigned>(v) < static_cast<unsigned>(imgH)) {
-                uint32_t pixel = srcBits[v * srcStride + u];
-                uint32_t srcAlpha = (pixel >> 24) & 0xFF;
-                uint32_t sa = static_cast<uint32_t>(srcAlpha * opacity);
-                if (sa > 0) {
-                    uint32_t sr = (pixel >> 16) & 0xFF;
-                    uint32_t sg = (pixel >> 8) & 0xFF;
-                    uint32_t sb = pixel & 0xFF;
-                    if (sa >= 255) {
-                        dstLine[px] = 0xFF000000 | (pixel & 0x00FFFFFF);
-                    } else {
-                        uint32_t invA = 255 - sa;
-                        dstLine[px] = Framebuffer::blendOpaqueDst(dstLine[px], sr, sg, sb, sa, invA);
-                    }
-                }
-            }
-        }
-    }
+    p.translate(targetX, targetY);
+    p.rotate(angleRad * (180.0 / 3.14159265358979323846));
+    p.scale(scale, scale);
+    p.drawImage(QPointF(-anchorX, -anchorY), img);
 }
 
 void SpriteRenderer::renderVehicle(Framebuffer& fb, const Camera& cam, const Physics::Vehicle& vehicle, float alpha, float opacity) {

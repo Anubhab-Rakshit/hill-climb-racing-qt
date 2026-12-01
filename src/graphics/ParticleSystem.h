@@ -51,6 +51,7 @@ public:
     void update(float dt);
     void render(Framebuffer& fb, const Camera& cam);
     void clear();
+    const std::vector<Particle>& particles() const { return m_particles; }
 
 private:
     static constexpr size_t MAX_PARTICLES = 320;

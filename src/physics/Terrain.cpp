@@ -1,5 +1,6 @@
 #define _USE_MATH_DEFINES
 #include "Terrain.h"
+#include "ThreadPool.h"
 #include <cmath>
 #include <algorithm>
 
@@ -27,10 +28,12 @@ void Terrain::setBiome(const std::string& biomeId, int level) {
     m_hasSurfaceOverride = false;
 
     m_baseHeightCache.resize(DEFORM_SAMPLES);
-    for (size_t i = 0; i < DEFORM_SAMPLES; ++i) {
-        float px = DEFORM_MIN_X + i * DEFORM_DX;
-        m_baseHeightCache[i] = computeRawBaseHeight(px);
-    }
+    Core::ThreadPool::global().parallelFor(0, DEFORM_SAMPLES, [this](size_t begin, size_t end) {
+        for (size_t i = begin; i < end; ++i) {
+            float px = DEFORM_MIN_X + static_cast<float>(i) * DEFORM_DX;
+            m_baseHeightCache[i] = computeRawBaseHeight(px);
+        }
+    }, 2048);
 
     resetDeformation();
     spawnItems();

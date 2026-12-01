@@ -7,6 +7,9 @@
 #include <iomanip>
 #include <sstream>
 #include <algorithm>
+#include <QPainter>
+#include <QLinearGradient>
+#include <QPen>
 
 namespace UI {
 
@@ -21,6 +24,8 @@ HUD::HUD()
     , m_reversePedal(148, 445, 115, 80, "REVERSE", 0xFFFF6D00)
     , m_gasPedal(821, 445, 115, 80, "GAS", Theme::GREEN_GAS)
     , m_boostPedal(821, 385, 115, 54, "BOOST", 0xFF00E5FF)
+    , m_tiltLeftButton(24, 385, 115, 54, "TILT L", 0xFF64B5F6)
+    , m_tiltRightButton(148, 385, 115, 54, "TILT R", 0xFF64B5F6)
     , m_pauseButton(902, 12, 42, 36, "||", 0xFF2A3644)
     , m_distance(0.0f)
     , m_recordDistance(500.0f)
@@ -30,10 +35,12 @@ HUD::HUD()
     , m_nextCheckpointName("THE FOOTHILLS")
     , m_nextCheckpointDist(250.0f)
 {
-    m_brakePedal.setKeyHint("[A]");
+    m_brakePedal.setKeyHint("[S]");
     m_reversePedal.setKeyHint("[S]");
-    m_gasPedal.setKeyHint("[D]");
+    m_gasPedal.setKeyHint("[W]");
     m_boostPedal.setKeyHint("SHIFT");
+    m_tiltLeftButton.setKeyHint("[A]");
+    m_tiltRightButton.setKeyHint("[D]");
     m_pauseButton.setKeyHint("ESC");
     setDimensions(m_width, m_height);
 }
@@ -51,6 +58,10 @@ void HUD::setDimensions(int width, int height) {
     m_gasPedal.setPosition(m_width - 139, m_height - 95);
     m_boostPedal.setPosition(m_width - 139, m_height - 156);
     m_boostPedal.setSize(115, 54);
+    m_tiltLeftButton.setPosition(24, m_height - 156);
+    m_tiltLeftButton.setSize(115, 54);
+    m_tiltRightButton.setPosition(148, m_height - 156);
+    m_tiltRightButton.setSize(115, 54);
     m_pauseButton.setPosition(m_width - 16 - 42, 12);
     m_pauseButton.setSize(42, 36);
 }
@@ -71,6 +82,11 @@ void HUD::setBoostVirtualPressed(bool pressed) {
     m_boostPedal.setPressed(pressed);
 }
 
+void HUD::setTiltVirtualPressed(bool left, bool right) {
+    m_tiltLeftButton.setPressed(left);
+    m_tiltRightButton.setPressed(right);
+}
+
 void HUD::addFloatingText(const std::string& text, float x, float y, uint32_t color) {
     FloatingText ft;
     ft.text = text;
@@ -87,12 +103,16 @@ void HUD::onMouseMove(int px, int py) {
     m_reversePedal.onMouseMove(px, py);
     m_gasPedal.onMouseMove(px, py);
     m_boostPedal.onMouseMove(px, py);
+    m_tiltLeftButton.onMouseMove(px, py);
+    m_tiltRightButton.onMouseMove(px, py);
     m_pauseButton.onMouseMove(px, py);
 }
 
 bool HUD::onMouseDown(int px, int py) {
     if (m_pauseButton.onMouseDown(px, py)) return true;
     if (m_boostPedal.onMouseDown(px, py)) return true;
+    if (m_tiltLeftButton.onMouseDown(px, py)) return true;
+    if (m_tiltRightButton.onMouseDown(px, py)) return true;
     if (m_brakePedal.onMouseDown(px, py)) return true;
     if (m_reversePedal.onMouseDown(px, py)) return true;
     if (m_gasPedal.onMouseDown(px, py)) return true;
@@ -105,6 +125,8 @@ void HUD::onMouseUp(int px, int py) {
     m_reversePedal.onMouseUp(px, py);
     m_gasPedal.onMouseUp(px, py);
     m_boostPedal.onMouseUp(px, py);
+    m_tiltLeftButton.onMouseUp(px, py);
+    m_tiltRightButton.onMouseUp(px, py);
 }
 
 void HUD::update(float dt) {
@@ -137,99 +159,99 @@ static void drawArcadeRacingPedal(Graphics::Framebuffer& fb,
                                   int pedalType) {
     if (pw <= 0 || ph <= 0) return;
 
-    // 1. Recessed floor drop shadow
-    fb.fillRect(px + 2, py + 2, pw, ph, 0x8805080E);
-
-    // 2. 3D Mechanical Depression Offset (shifts down & inward into footwell when active)
-    int dx = pressed ? 1 : 0;
-    int dy = pressed ? 3 : 0;
-    int x = px + dx;
-    int y = py + dy;
-
-    // 3. Active LED Perimeter Halo Glow
-    if (pressed) {
-        fb.drawRect(px - 1, py - 1, pw + 2, ph + 2, themeCol);
-        fb.drawRect(px - 2, py - 2, pw + 4, ph + 4, (themeCol & 0x00FFFFFF) | 0x55000000);
-    } else if (hovered) {
-        fb.drawRect(px - 1, py - 1, pw + 2, ph + 2, UI::Theme::lighten(themeCol, 40));
-    }
-
-    // 4. Heavy Gunmetal / Brushed Titanium Pedal Plate
-    uint32_t plateCol = pressed ? 0xFF1E2834 : (hovered ? 0xFF2E3B4D : 0xFF253242);
-    fb.fillRect(x, y, pw, ph, 0xFF0A0F17); // Dark chassis rim
-    fb.fillRect(x + 2, y + 2, pw - 4, ph - 4, plateCol);
-
-    // 5. 3D Chamfered Metallic Edge Bevels
-    uint32_t bevelHi = UI::Theme::lighten(plateCol, 45);
-    uint32_t bevelShd = UI::Theme::darken(plateCol, 55);
-    fb.fillRect(x + 1, y + 1, pw - 2, 2, pressed ? bevelShd : bevelHi);
-    fb.fillRect(x + 1, y + 1, 2, ph - 2, pressed ? bevelShd : bevelHi);
-    fb.fillRect(x + 1, y + ph - 3, pw - 2, 2, pressed ? bevelHi : bevelShd);
-    fb.fillRect(x + pw - 3, y + 1, 2, ph - 2, pressed ? bevelHi : bevelShd);
-
-    // 6. Functional Perimeter Racing Outline
-    fb.drawRect(x + 3, y + 3, pw - 6, ph - 6, themeCol);
-
-    // 7. Four Corner Socket Head Hex Screws
-    auto drawBolt = [&](int bx, int by) {
-        fb.fillRect(bx - 1, by - 1, 3, 3, 0xFF78909C);
-        fb.setPixelFast(bx, by, 0xFF141C24);
+    auto toQCol = [](uint32_t argb) {
+        return QColor(static_cast<int>((argb >> 16) & 0xFF),
+                      static_cast<int>((argb >> 8) & 0xFF),
+                      static_cast<int>(argb & 0xFF),
+                      static_cast<int>((argb >> 24) & 0xFF));
     };
-    drawBolt(x + 7, y + 7);
-    drawBolt(x + pw - 8, y + 7);
-    drawBolt(x + 7, y + ph - 8);
-    drawBolt(x + pw - 8, y + ph - 8);
 
-    // 8. Non-Slip Rubber Grip Tread Plates
-    if (pedalType == 0) {
-        // BRAKE: Heavy-Duty Horizontal Rubber Traction Slats
-        int treadW = pw - 28;
-        int treadX = x + 14;
-        const int slatYs[4] = {y + 11, y + 17, y + ph - 20, y + ph - 14};
-        for (int ty : slatYs) {
-            fb.fillRect(treadX, ty, treadW, 3, 0xFF101722);
-            fb.fillRect(treadX, ty, treadW, 1, 0x44FFFFFF);
-            if (pressed) fb.fillRect(treadX + 2, ty + 1, treadW - 4, 1, 0x88FF1744);
+    const int dy = pressed ? 3 : 0;
+    const int x = px;
+    const int y = py + dy;
+    const QColor accent = toQCol(themeCol);
+    const qreal radius = 10.0;
+
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        const QRectF body(x, y, pw, ph - dy * 0.4);
+
+        // 1. Elevated drop shadow
+        if (!pressed) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(4, 7, 13, 145));
+            p.drawRoundedRect(body.translated(1.5, 3.0), radius, radius);
         }
-    } else if (pedalType == 1) {
-        // REVERSE: Safety Hazard Textured Tread with Amber Accents
-        int treadW = pw - 28;
-        int treadX = x + 14;
-        const int slatYs[4] = {y + 11, y + 17, y + ph - 20, y + ph - 14};
-        for (int ty : slatYs) {
-            fb.fillRect(treadX, ty, treadW, 3, 0xFF1C1208);
-            for (int hx = treadX; hx < treadX + treadW; hx += 8) {
-                fb.fillRect(hx, ty, 4, 2, 0xFFFF6D00);
-            }
+
+        // 2. Active/hover neon halo
+        if (pressed || hovered) {
+            QColor glow = accent;
+            glow.setAlpha(pressed ? 160 : 95);
+            p.setPen(QPen(glow, pressed ? 3.0 : 2.0));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(body.adjusted(-1.5, -1.5, 1.5, 1.5), radius + 1.5, radius + 1.5);
         }
-    } else {
-        // GAS: Performance Accelerator Longitudinal Racing Ribs
-        int ribH = ph - 26;
-        int ribY = y + 13;
-        const int ribXs[4] = {x + 12, x + 18, x + pw - 21, x + pw - 15};
-        for (int rx : ribXs) {
-            fb.fillRect(rx, ribY, 3, ribH, 0xFF101722);
-            fb.fillRect(rx, ribY, 1, ribH, 0x44FFFFFF);
-            if (pressed) fb.fillRect(rx + 1, ribY, 1, ribH, 0x8800E676);
+
+        // 3. Brushed titanium rounded pedal body
+        QLinearGradient plateGrad(body.topLeft(), body.bottomLeft());
+        if (pressed) {
+            plateGrad.setColorAt(0.0, QColor(24, 34, 46, 245));
+            plateGrad.setColorAt(1.0, QColor(36, 50, 66, 248));
+        } else {
+            plateGrad.setColorAt(0.0, hovered ? QColor(56, 74, 96, 245) : QColor(44, 58, 76, 242));
+            plateGrad.setColorAt(1.0, QColor(20, 28, 38, 248));
+        }
+        p.setBrush(plateGrad);
+        p.setPen(QPen(QColor(8, 12, 20, 240), 1.6));
+        p.drawRoundedRect(body, radius, radius);
+
+        // 4. Crisp glowing inner accent frame
+        QColor rimCol = accent;
+        rimCol.setAlpha(pressed ? 255 : 210);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(rimCol, 1.6));
+        p.drawRoundedRect(body.adjusted(3.0, 3.0, -3.0, -3.0), radius - 2.5, radius - 2.5);
+
+        // 5. Smooth rounded grip tread accents
+        p.setPen(Qt::NoPen);
+        if (pedalType == 0 || pedalType == 1) {
+            QColor ribCol = (pedalType == 1) ? QColor(255, 135, 30, pressed ? 210 : 120)
+                                             : QColor(12, 18, 26, 185);
+            p.setBrush(ribCol);
+            p.drawRoundedRect(QRectF(x + 14, y + ph - 18 - dy * 0.4, pw - 28, 4.0), 2.0, 2.0);
+            p.drawRoundedRect(QRectF(x + 22, y + ph - 11 - dy * 0.4, pw - 44, 3.0), 1.5, 1.5);
+        } else {
+            QColor ribCol = QColor(12, 18, 26, 170);
+            p.setBrush(ribCol);
+            p.drawRoundedRect(QRectF(x + 11, y + 14, 4.0, ph - 28 - dy * 0.4), 2.0, 2.0);
+            p.drawRoundedRect(QRectF(x + pw - 15, y + 14, 4.0, ph - 28 - dy * 0.4), 2.0, 2.0);
+        }
+
+        // 6. Clean rounded keycap badge in top-right corner
+        if (!keyHint.empty()) {
+            int kw = std::max(22, Graphics::RasterFont::getTextWidth(keyHint, 1) + 8);
+            int kh = 13;
+            int kx = x + pw - kw - 7;
+            int ky = y + 6;
+            p.setBrush(QColor(8, 13, 22, 232));
+            p.setPen(QPen(accent, 1.1));
+            p.drawRoundedRect(QRectF(kx, ky, kw, kh), 4.0, 4.0);
         }
     }
 
-    // 9. Stencil Typography Label with Drop Shadow
     int cx = x + pw / 2;
-    int cy = y + (ph - Graphics::RasterFont::getTextHeight(2)) / 2;
-    Graphics::RasterFont::drawStringCentered(fb, cx + 1, cy + 1, label, 0xFF05080E, 2);
-    uint32_t textCol = hovered ? 0xFFFFFFFF : (pressed ? themeCol : 0xFFECEFF1);
+    int cy = y + (ph - Graphics::RasterFont::getTextHeight(2)) / 2 + 2;
+    Graphics::RasterFont::drawStringCentered(fb, cx + 1, cy + 1, label, 0xCC05080E, 2);
+    uint32_t textCol = hovered ? 0xFFFFFFFF : (pressed ? themeCol : 0xFFF2F6FA);
     Graphics::RasterFont::drawStringCentered(fb, cx, cy, label, textCol, 2);
 
-    // 10. Tactile Keycap Hint Badge in Corner (e.g. "[A]", "[S]", "[D]")
     if (!keyHint.empty()) {
-        int kw = Graphics::RasterFont::getTextWidth(keyHint, 1) + 6;
-        int kh = 11;
-        int kx = x + pw - kw - 6;
-        int ky = y + 5;
-        fb.fillRect(kx, ky, kw, kh, 0xEE090E18);
-        fb.drawRect(kx, ky, kw, kh, themeCol);
-        Graphics::RasterFont::drawStringCentered(fb, kx + kw / 2, ky + 2, keyHint, UI::Theme::TEXT_WHITE, 1);
+        int kw = std::max(22, Graphics::RasterFont::getTextWidth(keyHint, 1) + 8);
+        int kx = x + pw - kw - 7;
+        int ky = y + 6;
+        Graphics::RasterFont::drawStringCentered(fb, kx + kw / 2, ky + 3, keyHint, UI::Theme::TEXT_WHITE, 1);
     }
 }
 
@@ -383,23 +405,32 @@ void HUD::render(Graphics::Framebuffer& fb) {
     std::string gasText = isBn ? "CHALAO" : "GAS";
 
     drawArcadeRacingPedal(fb, 24, m_height - 95, 115, 80,
-                         brakeText, "[A]", Theme::RED_BRAKE,
-                         m_brakePedal.isPressed(), m_brakePedal.isHovered(), 0);
+                          brakeText, "[S]", Theme::RED_BRAKE,
+                          m_brakePedal.isPressed(), m_brakePedal.isHovered(), 0);
 
     drawArcadeRacingPedal(fb, 148, m_height - 95, 115, 80,
                          revText, "[S]", 0xFFFF6D00,
                          m_reversePedal.isPressed(), m_reversePedal.isHovered(), 1);
 
     drawArcadeRacingPedal(fb, m_width - 139, m_height - 95, 115, 80,
-                         gasText, "[D]", Theme::GREEN_GAS,
-                         m_gasPedal.isPressed(), m_gasPedal.isHovered(), 2);
+                          gasText, "[W]", Theme::GREEN_GAS,
+                          m_gasPedal.isPressed(), m_gasPedal.isHovered(), 2);
 
     // Boost Pedal (Mounted directly above the Gas Pedal)
     drawArcadeRacingPedal(fb, m_width - 139, m_height - 156, 115, 54,
-                         "BOOST", "SHIFT", 0xFF00E5FF,
-                         m_boostPedal.isPressed() || m_isBoosting, m_boostPedal.isHovered(), 2);
+                          "BOOST", "SHIFT", 0xFF00E5FF,
+                          m_boostPedal.isPressed() || m_isBoosting, m_boostPedal.isHovered(), 2);
+
+    drawArcadeRacingPedal(fb, 24, m_height - 156, 115, 54,
+                          "TILT L", "[A]", 0xFF64B5F6,
+                          m_tiltLeftButton.isPressed(), m_tiltLeftButton.isHovered(), 0);
+
+    drawArcadeRacingPedal(fb, 148, m_height - 156, 115, 54,
+                          "TILT R", "[D]", 0xFF64B5F6,
+                          m_tiltRightButton.isPressed(), m_tiltRightButton.isHovered(), 1);
 
     // 7b. In-Run Active Bounty Challenge Card (Top Right, underneath Coins/Pause)
+
     if (!m_bountyTitle.empty()) {
         int bW = 210;
         int bH = 34;

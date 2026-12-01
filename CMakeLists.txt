@@ -1,6 +1,15 @@
 cmake_minimum_required(VERSION 3.16)
 project(HillClimbRacingQt LANGUAGES CXX)
 
+set(HILLCLIMB_IOS_TEAM_ID "" CACHE STRING "Apple Developer Team ID for iOS code signing")
+if(HILLCLIMB_IOS_TEAM_ID AND NOT CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM)
+    set(CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${HILLCLIMB_IOS_TEAM_ID}" CACHE STRING "Apple Developer Team ID used by Xcode" FORCE)
+endif()
+set(CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "" CACHE STRING "Apple Developer Team ID used by Xcode")
+set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic" CACHE STRING "iOS Xcode code signing style")
+set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "Apple Development" CACHE STRING "iOS Xcode code signing identity")
+set(HILLCLIMB_IOS_BUNDLE_IDENTIFIER "com.hillclimbqt.racing" CACHE STRING "iOS bundle identifier")
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -11,9 +20,9 @@ else()
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# Find Qt packages (Supports both Qt 6 and Qt 5 seamlessly)
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets Multimedia Network)
+# Find Qt packages
+find_package(Threads REQUIRED)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network OpenGL OpenGLWidgets)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -52,6 +61,8 @@ set(SOURCES
     # Graphics & Software Rasterizer
     src/graphics/Framebuffer.cpp
     src/graphics/PixelCanvas.cpp
+    src/graphics/GpuSceneRenderer.cpp
+    src/graphics/OpenGLCanvas.cpp
     src/graphics/RasterFont.cpp
     src/graphics/Sprite.cpp
     src/graphics/ItemRenderer.cpp
@@ -94,11 +105,12 @@ set(SOURCES
     src/audio/SoundManager.cpp
     # Vehicle & Driver Pixel Sprites
     src/graphics/VehicleSprites.cpp
-    # Vehicle Concept Pixel Art Resources
     assets/vehicles.qrc
+    assets/audio.qrc
 )
 
 set(HEADERS
+    src/core/ThreadPool.h
     src/core/GameEngine.h
     src/core/GameState.h
     src/core/GameStateManager.h
@@ -112,6 +124,8 @@ set(HEADERS
     src/network/GameClient.h
     src/graphics/Framebuffer.h
     src/graphics/PixelCanvas.h
+    src/graphics/GpuSceneRenderer.h
+    src/graphics/OpenGLCanvas.h
     src/graphics/RasterFont.h
     src/graphics/Sprite.h
     src/graphics/VehicleSprites.h
@@ -152,15 +166,92 @@ set(HEADERS
     src/audio/SoundManager.h
 )
 
-add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
+if(ANDROID OR IOS)
+    list(REMOVE_ITEM SOURCES
+        src/graphics/GpuSceneRenderer.cpp
+        src/graphics/OpenGLCanvas.cpp
+    )
+    list(REMOVE_ITEM HEADERS
+        src/graphics/GpuSceneRenderer.h
+        src/graphics/OpenGLCanvas.h
+    )
+endif()
+
+set(HILLCLIMB_QT_EXECUTABLE_OPTIONS MANUAL_FINALIZATION)
+if(IOS)
+    list(APPEND HILLCLIMB_QT_EXECUTABLE_OPTIONS MACOSX_BUNDLE)
+endif()
+qt_add_executable(${PROJECT_NAME}
+    ${HILLCLIMB_QT_EXECUTABLE_OPTIONS}
+    ${SOURCES}
+    ${HEADERS}
+)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
-    Qt${QT_VERSION_MAJOR}::Core
-    Qt${QT_VERSION_MAJOR}::Gui
-    Qt${QT_VERSION_MAJOR}::Widgets
-    Qt${QT_VERSION_MAJOR}::Multimedia
-    Qt${QT_VERSION_MAJOR}::Network
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::OpenGL
+    Qt6::OpenGLWidgets
+    Qt6::Multimedia
+    Qt6::Network
     Box2D
+    Threads::Threads
 )
+
+if(ANDROID)
+    target_link_options(${PROJECT_NAME} PRIVATE
+        "-Wl,-z,max-page-size=16384"
+        "-Wl,-z,common-page-size=16384"
+    )
+    set_target_properties(${PROJECT_NAME} PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
+        QT_ANDROID_PACKAGE_NAME "com.hillclimbqt.racing"
+        QT_ANDROID_APP_NAME "Hill Climb Racing Qt"
+        QT_ANDROID_VERSION_CODE 1
+        QT_ANDROID_VERSION_NAME "1.0.0"
+        QT_ANDROID_MIN_SDK_VERSION 28
+        QT_ANDROID_TARGET_SDK_VERSION 36
+        QT_ANDROID_COMPILE_SDK_VERSION 36
+        QT_ANDROID_ABIS "arm64-v8a;armeabi-v7a"
+        QT_ANDROID_LEGACY_PACKAGING FALSE
+    )
+endif()
+
+if(IOS)
+    if(CMAKE_VERSION VERSION_LESS 3.28)
+        message(FATAL_ERROR "iOS builds require CMake 3.28 or later for Qt Multimedia FFmpeg embedding.")
+    endif()
+    if(COMMAND qt_add_ios_ffmpeg_libraries)
+        qt_add_ios_ffmpeg_libraries(${PROJECT_NAME})
+    elseif(COMMAND qt6_add_ios_ffmpeg_libraries)
+        qt6_add_ios_ffmpeg_libraries(${PROJECT_NAME})
+    else()
+        message(FATAL_ERROR "Qt Multimedia iOS FFmpeg helper not found; reinstall Qt 6.11.1 for iOS with Multimedia.")
+    endif()
+    target_link_libraries(${PROJECT_NAME} PRIVATE
+        "-framework AVFoundation"
+        "-framework AudioToolbox"
+        "-framework CoreMedia"
+        "-framework CoreVideo"
+        "-framework VideoToolbox"
+    )
+    set_target_properties(${PROJECT_NAME} PROPERTIES
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${HILLCLIMB_IOS_BUNDLE_IDENTIFIER}"
+        MACOSX_BUNDLE_BUNDLE_NAME "Hill Climb Racing Qt"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0.0"
+        MACOSX_BUNDLE_BUNDLE_VERSION "1"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/ios/Info.plist.in"
+        XCODE_ATTRIBUTE_CODE_SIGN_STYLE "${CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_STYLE}"
+        XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "${CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY}"
+    )
+    if(CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM)
+        set_property(TARGET ${PROJECT_NAME} PROPERTY
+            XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM}"
+        )
+    endif()
+endif()
+
+qt_finalize_executable(${PROJECT_NAME})
 
 # add_subdirectory(tests)

@@ -6,53 +6,517 @@
 #include <cmath>
 #include <string>
 #include <algorithm>
+#include <QPainter>
+#include <QPainterPath>
+#include <QLinearGradient>
+#include <QRadialGradient>
+#include <QPen>
+#include <QFont>
+#include <QFontMetrics>
+#include <QPolygonF>
 
 namespace UI {
+
+namespace {
 
 struct StageCardMeta {
     std::string id;
     std::string name;
     std::string desc;
-    std::string gravity;
+    std::string gravityValue;
+    std::string gravityTag;
+    uint32_t gravityTagColor;
     int difficultyStars;
     std::string unlockRequirement;
     uint32_t stripeColor;
 };
 
 static const StageCardMeta s_stages[9] = {
-    {"countryside", "COUNTRYSIDE", "Smooth Rolling Hills", "1.0G (Normal)", 2, "Starter Stage", Theme::GREEN_GAS},
-    {"desert", "DESERT DUNES", "Loose Sand & Slip-Faces", "1.0G (Loose)", 3, "Clear Countryside", Theme::GOLD},
-    {"arctic", "ARCTIC TUNDRA", "Slippery Glacial Crevasses", "1.0G (Ice)", 4, "Clear Desert", 0xFF00E5FF},
-    {"mountain", "MOUNTAIN RIDGE", "Craggy Rocky Escarpments", "1.0G (Rocky)", 4, "Clear Arctic", 0xFF78909C},
-    {"moon", "THE MOON", "Floaty Low-G Impact Craters", "0.16G (Lunar)", 5, "Clear Mountain", 0xFFECEFF1},
-    {"volcano", "INFERNO PEAKS", "Dense Gravity & Calderas", "1.17G (Heavy)", 5, "Clear The Moon", 0xFFFF3D00},
-    {"neon", "NEON HIGHWAY", "Cyberpunk Synthwave Grid", "1.0G (Speed)", 4, "Clear Inferno", 0xFF00E5FF},
-    {"super_countryside", "SUPER COUNTRYSIDE", "Roller-Coaster Mega Jumps", "1.0G (Extreme)", 5, "Clear Neon", 0xFF00E676},
-    {"seasons", "CHANGING SEASONS", "Dynamic 4-Season Journey", "1.0G (Dynamic)", 5, "Clear Super Country", 0xFFFFB74D}
+    {"countryside", "COUNTRYSIDE", "Rolling emerald hills & pastoral tranquility", "1.0G", "(Normal)", 0xFF4ADE80, 3, "Starter Stage", Theme::GREEN_GAS},
+    {"desert", "DESERT", "Arid dunes with shifting sands & loose traction", "1.0G", "(Loose)", 0xFFFFB300, 3, "Clear Countryside", Theme::GOLD},
+    {"arctic", "ARCTIC", "Sub-zero ice sheets with minimal tyre grip", "1.0G", "(Ice)", 0xFF38BDF8, 4, "Clear Desert", 0xFF00E5FF},
+    {"mountain", "MOUNTAIN RIDGE", "Craggy rocky escarpments & steep climbs", "1.0G", "(Rocky)", 0xFF90A4AE, 4, "Clear Arctic", 0xFF78909C},
+    {"moon", "THE MOON", "Floaty low-G impact craters & mega air", "0.16G", "(Lunar)", 0xFFE2E8F0, 5, "Clear Mountain", 0xFFECEFF1},
+    {"volcano", "INFERNO PEAKS", "Dense gravity & molten volcanic calderas", "1.17G", "(Heavy)", 0xFFFF5722, 5, "Clear The Moon", 0xFFFF3D00},
+    {"neon", "NEON HIGHWAY", "Cyberpunk synthwave grid & high-speed loops", "1.0G", "(Speed)", 0xFF00E5FF, 4, "Clear Inferno", 0xFF00E5FF},
+    {"super_countryside", "SUPER COUNTRYSIDE", "Roller-coaster mega jumps & steep valleys", "1.0G", "(Extreme)", 0xFF00E676, 5, "Clear Neon", 0xFF00E676},
+    {"seasons", "CHANGING SEASONS", "Dynamic 4-season endurance journey", "1.0G", "(Dynamic)", 0xFFFFB74D, 5, "Clear Super Country", 0xFFFFB74D}
 };
+
+QColor toQColor(uint32_t argb) {
+    return QColor(static_cast<int>((argb >> 16) & 0xFF),
+                  static_cast<int>((argb >> 8) & 0xFF),
+                  static_cast<int>(argb & 0xFF),
+                  static_cast<int>((argb >> 24) & 0xFF));
+}
+
+QFont makeUiFont(int pxSize, bool bold = true, bool italic = false) {
+    QFont f("DejaVu Sans");
+    f.setStyleHint(QFont::SansSerif);
+    f.setPixelSize(pxSize);
+    f.setBold(bold);
+    f.setItalic(italic);
+    return f;
+}
+
+void drawCheckeredFlagVector(QPainter& p, qreal x, qreal y, qreal w, qreal h, bool waveRight) {
+    p.save();
+    p.setPen(QPen(QColor(220, 232, 245, 220), 1.5, Qt::SolidLine, Qt::RoundCap));
+    if (waveRight) {
+        p.drawLine(QPointF(x, y), QPointF(x - 2.0, y + h + 4.0));
+    } else {
+        p.drawLine(QPointF(x + w, y), QPointF(x + w + 2.0, y + h + 4.0));
+    }
+    const int cols = 4;
+    const int rows = 3;
+    const qreal cw = w / cols;
+    const qreal ch = h / rows;
+    p.setPen(Qt::NoPen);
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            bool isWhite = ((r + c) % 2 == 0);
+            qreal wave = std::sin((c / static_cast<qreal>(cols)) * 3.14159) * 1.2;
+            qreal slant = (waveRight ? -0.18 : 0.18) * r * ch;
+            QPolygonF cell;
+            qreal x0 = x + c * cw + slant;
+            qreal y0 = y + r * ch + wave;
+            cell << QPointF(x0, y0)
+                 << QPointF(x0 + cw + 0.3, y0)
+                 << QPointF(x0 + cw + 0.3 + (waveRight ? -0.18 : 0.18) * ch, y0 + ch + 0.3)
+                 << QPointF(x0 + (waveRight ? -0.18 : 0.18) * ch, y0 + ch + 0.3);
+            p.setBrush(isWhite ? QColor(245, 248, 252) : QColor(18, 24, 34));
+            p.drawPolygon(cell);
+        }
+    }
+    p.restore();
+}
+
+void drawHeaderPillButton(QPainter& p, const RetroButton& btn, bool hiRes) {
+    const QRectF r(btn.x(), btn.y() + (btn.isPressed() ? 1.5 : 0.0), btn.width(), btn.height());
+    const qreal rad = r.height() * 0.45;
+
+    // Shadow
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(3, 6, 12, 165));
+    p.drawRoundedRect(r.translated(0.0, 2.5), rad, rad);
+
+    // Metallic dark glass pill
+    QLinearGradient bg(r.topLeft(), r.bottomLeft());
+    if (btn.isHovered()) {
+        bg.setColorAt(0.0, QColor(44, 60, 82, 245));
+        bg.setColorAt(1.0, QColor(18, 26, 38, 250));
+    } else {
+        bg.setColorAt(0.0, QColor(30, 42, 58, 242));
+        bg.setColorAt(1.0, QColor(12, 18, 28, 248));
+    }
+    p.setBrush(bg);
+    p.setPen(QPen(btn.isHovered() ? QColor(120, 160, 200, 235) : QColor(84, 108, 136, 200), 1.4));
+    p.drawRoundedRect(r, rad, rad);
+
+    // Subtle top sheen
+    p.setPen(QPen(QColor(255, 255, 255, 36), 1.0));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(r.adjusted(1.2, 1.2, -1.2, -1.2), rad - 1.0, rad - 1.0);
+
+    // Orange left chevron '<'
+    const qreal chevX = r.left() + (hiRes ? 20.0 : 16.0);
+    const qreal chevY = r.center().y();
+    const qreal cs = hiRes ? 5.5 : 4.2;
+    QPainterPath chev;
+    chev.moveTo(chevX + cs, chevY - cs);
+    chev.lineTo(chevX, chevY);
+    chev.lineTo(chevX + cs, chevY + cs);
+    p.setPen(QPen(QColor(255, 178, 24), hiRes ? 2.6 : 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(chev);
+
+    // Label "MENU"
+    p.setFont(makeUiFont(hiRes ? 14 : 11, true, false));
+    p.setPen(QColor(242, 247, 252));
+    const qreal escW = hiRes ? 36.0 : 28.0;
+    const qreal escH = hiRes ? 20.0 : 16.0;
+    QRectF txtRect(chevX + cs + 7.0, r.top(), r.width() - (chevX - r.left()) - cs - escW - 18.0, r.height());
+    p.drawText(txtRect, Qt::AlignLeft | Qt::AlignVCenter, "MENU");
+
+    // ESC keycap pill
+    QRectF keyR(r.right() - escW - (hiRes ? 10.0 : 7.0), r.center().y() - escH * 0.5, escW, escH);
+    p.setBrush(QColor(10, 16, 26, 235));
+    p.setPen(QPen(QColor(68, 198, 235, 170), 1.1));
+    p.drawRoundedRect(keyR, 5.0, 5.0);
+    p.setFont(makeUiFont(hiRes ? 10 : 8, true, false));
+    p.setPen(QColor(210, 236, 250));
+    p.drawText(keyR, Qt::AlignCenter, "ESC");
+}
+
+void drawCoinPillWithPlus(QPainter& p, qreal x, qreal y, qreal w, qreal h, int coins, float animTime, bool hiRes) {
+    const QRectF r(x, y, w, h);
+    const qreal rad = h * 0.45;
+
+    // Drop shadow
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(3, 6, 12, 165));
+    p.drawRoundedRect(r.translated(0.0, 2.5), rad, rad);
+
+    // Dark metallic capsule
+    QLinearGradient bg(r.topLeft(), r.bottomLeft());
+    bg.setColorAt(0.0, QColor(32, 42, 56, 245));
+    bg.setColorAt(1.0, QColor(14, 20, 30, 250));
+    p.setBrush(bg);
+    p.setPen(QPen(QColor(115, 134, 158, 210), 1.4));
+    p.drawRoundedRect(r, rad, rad);
+
+    // Spinning gold coin icon on left
+    const qreal coinR = hiRes ? 11.5 : 9.0;
+    const qreal coinCx = x + (hiRes ? 20.0 : 16.0);
+    const qreal coinCy = y + h * 0.5;
+    const qreal spin = std::max<qreal>(0.42, std::abs(std::cos(animTime * 2.2f)));
+
+    QRadialGradient cg(coinCx - 3.0, coinCy - 3.0, coinR * 1.25);
+    cg.setColorAt(0.0, QColor(255, 248, 185));
+    cg.setColorAt(0.55, QColor(255, 192, 22));
+    cg.setColorAt(1.0, QColor(208, 108, 0));
+    p.setBrush(cg);
+    p.setPen(QPen(QColor(130, 60, 0), 1.3));
+    p.drawEllipse(QPointF(coinCx, coinCy), coinR * spin, coinR);
+    if (spin > 0.55) {
+        p.setFont(makeUiFont(hiRes ? 12 : 9, true, false));
+        p.setPen(QColor(112, 54, 0));
+        p.drawText(QRectF(coinCx - coinR, coinCy - coinR, coinR * 2.0, coinR * 2.0), Qt::AlignCenter, "$");
+    }
+
+    // Golden '+' square cap on right
+    const qreal plusSize = h - 6.0;
+    QRectF plusR(x + w - plusSize - 3.0, y + 3.0, plusSize, plusSize);
+    QLinearGradient pg(plusR.topLeft(), plusR.bottomLeft());
+    pg.setColorAt(0.0, QColor(255, 204, 52));
+    pg.setColorAt(1.0, QColor(232, 130, 12));
+    p.setBrush(pg);
+    p.setPen(QPen(QColor(255, 232, 145, 200), 1.0));
+    p.drawRoundedRect(plusR, 7.0, 7.0);
+    p.setPen(QPen(QColor(24, 18, 8), hiRes ? 2.6 : 2.0, Qt::SolidLine, Qt::RoundCap));
+    const qreal pcx = plusR.center().x();
+    const qreal pcy = plusR.center().y();
+    const qreal pr = hiRes ? 5.5 : 4.0;
+    p.drawLine(QPointF(pcx - pr, pcy), QPointF(pcx + pr, pcy));
+    p.drawLine(QPointF(pcx, pcy - pr), QPointF(pcx, pcy + pr));
+
+    // Coin count
+    const QString coinStr = QString::fromStdString(UIComponents::formatNumber(coins));
+    QFont cf = makeUiFont(hiRes ? 16 : 13, true, false);
+    p.setFont(cf);
+    QRectF txtR(coinCx + coinR + 8.0, y, plusR.left() - (coinCx + coinR + 12.0), h);
+    p.setPen(QColor(4, 8, 14, 190));
+    p.drawText(txtR.translated(1.0, 1.0), Qt::AlignLeft | Qt::AlignVCenter, coinStr);
+    p.setPen(QColor(255, 204, 48));
+    p.drawText(txtR, Qt::AlignLeft | Qt::AlignVCenter, coinStr);
+}
+
+void drawNavPillButton(QPainter& p, const RetroButton& btn, bool hiRes) {
+    const QRectF r(btn.x(), btn.y() + (btn.isPressed() ? 1.0 : 0.0), btn.width(), btn.height());
+    const qreal rad = r.height() * 0.36;
+
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(4, 8, 14, 130));
+    p.drawRoundedRect(r.translated(0.0, 2.0), rad, rad);
+
+    QLinearGradient bg(r.topLeft(), r.bottomLeft());
+    if (!btn.isEnabled()) {
+        bg.setColorAt(0.0, QColor(24, 33, 46, 175));
+        bg.setColorAt(1.0, QColor(14, 20, 30, 185));
+    } else if (btn.isHovered()) {
+        bg.setColorAt(0.0, QColor(52, 70, 94, 240));
+        bg.setColorAt(1.0, QColor(26, 36, 52, 245));
+    } else {
+        bg.setColorAt(0.0, QColor(34, 46, 64, 230));
+        bg.setColorAt(1.0, QColor(16, 23, 35, 240));
+    }
+    p.setBrush(bg);
+    QColor borderCol = !btn.isEnabled() ? QColor(52, 68, 88, 140)
+                     : (btn.isHovered() ? QColor(135, 175, 215, 220) : QColor(88, 112, 140, 190));
+    p.setPen(QPen(borderCol, 1.2));
+    p.drawRoundedRect(r, rad, rad);
+
+    p.setFont(makeUiFont(hiRes ? 12 : 10, true, false));
+    p.setPen(btn.isEnabled() ? QColor(235, 243, 252) : QColor(102, 122, 145));
+    p.drawText(r, Qt::AlignCenter, QString::fromStdString(btn.text()));
+}
+
+void drawVectorBiomeIcon(QPainter& p, qreal cx, qreal cy, qreal sz, int stageIdx) {
+    p.save();
+    const qreal r = sz * 0.5;
+    switch (stageIdx) {
+        case 0: { // Countryside: Pine / Oak tree
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(130, 82, 46));
+            p.drawRect(QRectF(cx - r * 0.18, cy + r * 0.2, r * 0.36, r * 0.65));
+            QPolygonF crown;
+            crown << QPointF(cx, cy - r * 0.9)
+                  << QPointF(cx + r * 0.78, cy + r * 0.32)
+                  << QPointF(cx - r * 0.78, cy + r * 0.32);
+            p.setBrush(QColor(74, 212, 102));
+            p.drawPolygon(crown);
+            p.setBrush(QColor(46, 168, 76));
+            p.drawEllipse(QPointF(cx, cy - r * 0.05), r * 0.56, r * 0.44);
+            break;
+        }
+        case 1: { // Desert: Saguaro Cactus
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(64, 206, 98));
+            p.drawRoundedRect(QRectF(cx - r * 0.22, cy - r * 0.82, r * 0.44, r * 1.64), r * 0.2, r * 0.2);
+            p.drawRoundedRect(QRectF(cx - r * 0.74, cy - r * 0.35, r * 0.32, r * 0.65), r * 0.14, r * 0.14);
+            p.drawRect(QRectF(cx - r * 0.58, cy + r * 0.06, r * 0.42, r * 0.24));
+            p.drawRoundedRect(QRectF(cx + r * 0.42, cy - r * 0.52, r * 0.32, r * 0.65), r * 0.14, r * 0.14);
+            p.drawRect(QRectF(cx + r * 0.16, cy - r * 0.10, r * 0.42, r * 0.24));
+            break;
+        }
+        case 2: { // Arctic: Crisp Snowflake
+            p.setPen(QPen(QColor(148, 228, 255), 1.9, Qt::SolidLine, Qt::RoundCap));
+            for (int a = 0; a < 3; ++a) {
+                qreal ang = a * 1.04719755;
+                qreal dx = std::cos(ang) * r * 0.82;
+                qreal dy = std::sin(ang) * r * 0.82;
+                p.drawLine(QPointF(cx - dx, cy - dy), QPointF(cx + dx, cy + dy));
+            }
+            p.setBrush(QColor(224, 248, 255));
+            p.setPen(Qt::NoPen);
+            p.drawEllipse(QPointF(cx, cy), r * 0.22, r * 0.22);
+            break;
+        }
+        case 3: { // Mountain: Snowcapped Peak
+            QPolygonF peak;
+            peak << QPointF(cx, cy - r * 0.85) << QPointF(cx + r * 0.88, cy + r * 0.78) << QPointF(cx - r * 0.88, cy + r * 0.78);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(120, 144, 156));
+            p.drawPolygon(peak);
+            QPolygonF cap;
+            cap << QPointF(cx, cy - r * 0.85) << QPointF(cx + r * 0.36, cy - r * 0.18) << QPointF(cx, cy - r * 0.30) << QPointF(cx - r * 0.36, cy - r * 0.18);
+            p.setBrush(QColor(240, 246, 252));
+            p.drawPolygon(cap);
+            break;
+        }
+        case 4: { // Moon: Cratered Moon
+            p.setPen(QPen(QColor(220, 232, 244), 1.2));
+            p.setBrush(QColor(176, 190, 197));
+            p.drawEllipse(QPointF(cx, cy), r * 0.78, r * 0.78);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(110, 126, 138));
+            p.drawEllipse(QPointF(cx - r * 0.24, cy - r * 0.18), r * 0.18, r * 0.18);
+            p.drawEllipse(QPointF(cx + r * 0.26, cy + r * 0.20), r * 0.24, r * 0.24);
+            break;
+        }
+        case 5: { // Volcano: Erupting Caldera
+            QPolygonF vol;
+            vol << QPointF(cx - r * 0.30, cy - r * 0.30) << QPointF(cx + r * 0.30, cy - r * 0.30)
+                << QPointF(cx + r * 0.86, cy + r * 0.78) << QPointF(cx - r * 0.86, cy + r * 0.78);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(92, 64, 58));
+            p.drawPolygon(vol);
+            p.setBrush(QColor(255, 87, 34));
+            p.drawEllipse(QPointF(cx, cy - r * 0.42), r * 0.32, r * 0.24);
+            p.setBrush(QColor(255, 213, 79));
+            p.drawEllipse(QPointF(cx, cy - r * 0.68), r * 0.16, r * 0.16);
+            break;
+        }
+        case 6: { // Neon Highway: Synthwave Grid Diamond
+            p.setPen(QPen(QColor(0, 229, 255), 1.8));
+            p.setBrush(QColor(106, 27, 154, 180));
+            QPolygonF d;
+            d << QPointF(cx, cy - r * 0.82) << QPointF(cx + r * 0.82, cy)
+              << QPointF(cx, cy + r * 0.82) << QPointF(cx - r * 0.82, cy);
+            p.drawPolygon(d);
+            break;
+        }
+        case 7: { // Super Countryside: Twin Peaks + Star
+            QPolygonF p1;
+            p1 << QPointF(cx - r * 0.85, cy + r * 0.75) << QPointF(cx - r * 0.25, cy - r * 0.55)
+               << QPointF(cx + r * 0.25, cy + r * 0.20) << QPointF(cx + r * 0.55, cy - r * 0.78)
+               << QPointF(cx + r * 0.90, cy + r * 0.75);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0, 230, 118));
+            p.drawPolygon(p1);
+            break;
+        }
+        default: { // Seasons: 4-Quadrant Leaf
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(129, 199, 132)); p.drawRoundedRect(QRectF(cx - r * 0.75, cy - r * 0.75, r * 0.68, r * 0.68), 2, 2);
+            p.setBrush(QColor(255, 213, 79));  p.drawRoundedRect(QRectF(cx + r * 0.07, cy - r * 0.75, r * 0.68, r * 0.68), 2, 2);
+            p.setBrush(QColor(255, 112, 67));  p.drawRoundedRect(QRectF(cx - r * 0.75, cy + r * 0.07, r * 0.68, r * 0.68), 2, 2);
+            p.setBrush(QColor(224, 247, 250)); p.drawRoundedRect(QRectF(cx + r * 0.07, cy + r * 0.07, r * 0.68, r * 0.68), 2, 2);
+            break;
+        }
+    }
+    p.restore();
+}
+
+void drawTrophyIcon(QPainter& p, qreal cx, qreal cy, qreal sz) {
+    p.save();
+    const qreal r = sz * 0.5;
+    p.setPen(QPen(QColor(255, 193, 24), 1.4));
+    p.setBrush(Qt::NoBrush);
+    // Handles
+    p.drawArc(QRectF(cx - r * 0.95, cy - r * 0.62, r * 0.55, r * 0.65), 90 * 16, 180 * 16);
+    p.drawArc(QRectF(cx + r * 0.40, cy - r * 0.62, r * 0.55, r * 0.65), -90 * 16, 180 * 16);
+    // Cup
+    QLinearGradient cupGrad(cx, cy - r * 0.8, cx, cy + r * 0.35);
+    cupGrad.setColorAt(0.0, QColor(255, 232, 102));
+    cupGrad.setColorAt(1.0, QColor(232, 148, 12));
+    p.setPen(Qt::NoPen);
+    p.setBrush(cupGrad);
+    QPolygonF cup;
+    cup << QPointF(cx - r * 0.62, cy - r * 0.75)
+        << QPointF(cx + r * 0.62, cy - r * 0.75)
+        << QPointF(cx + r * 0.42, cy + r * 0.20)
+        << QPointF(cx - r * 0.42, cy + r * 0.20);
+    p.drawPolygon(cup);
+    // Stem & Base
+    p.drawRect(QRectF(cx - r * 0.14, cy + r * 0.18, r * 0.28, r * 0.42));
+    p.drawRoundedRect(QRectF(cx - r * 0.48, cy + r * 0.56, r * 0.96, r * 0.28), 1.5, 1.5);
+    p.restore();
+}
+
+void drawPlayActionButton(QPainter& p, const RetroButton& btn, bool unlocked, bool hiRes) {
+    const qreal pressDy = (btn.isEnabled() && btn.isPressed()) ? 2.0 : 0.0;
+    const QRectF r(btn.x(), btn.y() + pressDy, btn.width(), btn.height());
+    const qreal rad = hiRes ? 11.0 : 9.0;
+
+    // Drop shadow
+    if (!btn.isPressed()) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(3, 8, 14, 155));
+        p.drawRoundedRect(r.translated(0.0, 3.0), rad, rad);
+    }
+
+    QLinearGradient bg(r.topLeft(), r.bottomLeft());
+    QColor borderCol;
+    if (!btn.isEnabled()) {
+        bg.setColorAt(0.0, QColor(42, 54, 68, 235));
+        bg.setColorAt(1.0, QColor(24, 32, 44, 245));
+        borderCol = QColor(72, 90, 110, 180);
+    } else if (unlocked) {
+        int lift = btn.isHovered() ? 22 : 0;
+        bg.setColorAt(0.0, QColor(std::min(255, 78 + lift), std::min(255, 224 + lift), std::min(255, 92 + lift)));
+        bg.setColorAt(0.48, QColor(std::min(255, 42 + lift), std::min(255, 194 + lift), std::min(255, 58 + lift)));
+        bg.setColorAt(1.0, QColor(22, 138, 38));
+        borderCol = QColor(140, 255, 148, 210);
+    } else {
+        int lift = btn.isHovered() ? 20 : 0;
+        bg.setColorAt(0.0, QColor(255, std::min(255, 206 + lift), std::min(255, 52 + lift)));
+        bg.setColorAt(0.55, QColor(245, std::min(255, 156 + lift), 16));
+        bg.setColorAt(1.0, QColor(204, 108, 6));
+        borderCol = QColor(255, 232, 138, 220);
+    }
+    p.setBrush(bg);
+    p.setPen(QPen(borderCol, 1.5));
+    p.drawRoundedRect(r, rad, rad);
+
+    // Top glossy highlight band
+    if (btn.isEnabled() && !btn.isPressed()) {
+        QPainterPath clip;
+        clip.addRoundedRect(r.adjusted(1.5, 1.5, -1.5, -1.5), rad - 1.5, rad - 1.5);
+        p.save();
+        p.setClipPath(clip);
+        QLinearGradient gloss(r.topLeft(), QPointF(r.left(), r.top() + r.height() * 0.48));
+        gloss.setColorAt(0.0, QColor(255, 255, 255, 82));
+        gloss.setColorAt(1.0, QColor(255, 255, 255, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(gloss);
+        p.drawRect(QRectF(r.left(), r.top(), r.width(), r.height() * 0.48));
+        p.restore();
+    }
+
+    // Keycap badge [ENTER] on right for unlocked buttons
+    qreal keyReserved = 0.0;
+    if (unlocked && !btn.keyHint().empty()) {
+        const qreal kw = hiRes ? 50.0 : 40.0;
+        const qreal kh = hiRes ? 22.0 : 18.0;
+        QRectF kr(r.right() - kw - (hiRes ? 12.0 : 8.0), r.center().y() - kh * 0.5, kw, kh);
+        p.setBrush(QColor(8, 16, 26, 232));
+        p.setPen(QPen(QColor(40, 210, 245, 210), 1.3));
+        p.drawRoundedRect(kr, 5.0, 5.0);
+        p.setFont(makeUiFont(hiRes ? 10 : 8, true, false));
+        p.setPen(QColor(220, 244, 255));
+        p.drawText(kr, Qt::AlignCenter, QString::fromStdString(btn.keyHint()));
+        keyReserved = kw + (hiRes ? 12.0 : 8.0);
+    }
+
+    // Play triangle icon or padlock + label
+    const QString label = QString::fromStdString(btn.text());
+    QFont bf = makeUiFont(hiRes ? 17 : 14, true, false);
+    QFontMetrics fm(bf);
+    int tw = fm.horizontalAdvance(label);
+    const qreal iconSz = hiRes ? 13.0 : 10.0;
+    const qreal iconGap = hiRes ? 9.0 : 7.0;
+    const qreal contentW = iconSz + iconGap + tw;
+    const qreal centerX = r.left() + (r.width() - (unlocked ? keyReserved * 0.35 : 0.0)) * 0.5;
+    const qreal startX = centerX - contentW * 0.5;
+    const qreal cy = r.center().y();
+
+    QColor fg = !btn.isEnabled() ? QColor(126, 146, 168)
+              : (unlocked ? QColor(252, 255, 252) : QColor(22, 16, 6));
+
+    if (unlocked) {
+        // White play triangle
+        QPolygonF tri;
+        tri << QPointF(startX, cy - iconSz * 0.52)
+            << QPointF(startX + iconSz * 0.88, cy)
+            << QPointF(startX, cy + iconSz * 0.52);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(6, 36, 12, 130));
+        p.drawPolygon(tri.translated(1.0, 1.5));
+        p.setBrush(fg);
+        p.drawPolygon(tri);
+    } else {
+        // Padlock icon
+        p.setPen(QPen(fg, 1.8));
+        p.setBrush(Qt::NoBrush);
+        p.drawArc(QRectF(startX + 1.5, cy - iconSz * 0.62, iconSz - 3.0, iconSz * 0.72), 0, 180 * 16);
+        p.setPen(Qt::NoPen);
+        p.setBrush(fg);
+        p.drawRoundedRect(QRectF(startX, cy - iconSz * 0.15, iconSz, iconSz * 0.68), 2.0, 2.0);
+    }
+
+    p.setFont(bf);
+    QRectF tr(startX + iconSz + iconGap, r.top(), tw + 10.0, r.height());
+    if (unlocked) {
+        p.setPen(QColor(5, 38, 12, 160));
+        p.drawText(tr.translated(1.0, 1.5), Qt::AlignLeft | Qt::AlignVCenter, label);
+    }
+    p.setPen(fg);
+    p.drawText(tr, Qt::AlignLeft | Qt::AlignVCenter, label);
+}
+
+} // namespace
 
 StageSelectScreen::StageSelectScreen()
     : m_width(Theme::VIRTUAL_WIDTH)
     , m_height(Theme::VIRTUAL_HEIGHT)
     , m_animTime(0.0f)
     , m_page(0)
-    , m_btnBack(20, 14, 110, 36, "< MENU", 0xFF37474F)
-    , m_btnPrevPage(0, 0, 80, 28, "< PREV", 0xFF263238)
-    , m_btnNextPage(0, 0, 80, 28, "NEXT >", 0xFF263238)
-    , m_btnPrevLevel(0, 0, 70, 28, "LVL <", 0xFF263238)
-    , m_btnNextLevel(0, 0, 70, 28, "LVL >", 0xFF263238)
+    , m_selectedStageIdx(1)
+    , m_hoveredCardCol(-1)
+    , m_btnBack(20, 14, 142, 38, "< MENU", 0xFF37474F)
+    , m_btnPrevPage(0, 0, 88, 30, "< PREV", 0xFF263238)
+    , m_btnNextPage(0, 0, 88, 30, "NEXT >", 0xFF263238)
+    , m_btnPrevLevel(0, 0, 78, 30, "LVL <", 0xFF263238)
+    , m_btnNextLevel(0, 0, 78, 30, "LVL >", 0xFF263238)
 {
     m_btnBack.setKeyHint("ESC");
     for (int i = 0; i < 9; ++i) {
-        m_btnStageAction[i] = RetroButton(0, 0, 240, 42, "PLAY", Theme::GREEN_GAS);
+        m_btnStageAction[i] = RetroButton(0, 0, 310, 50, "PLAY", Theme::GREEN_GAS);
         m_btnStageAction[i].setKeyHint("ENTER");
         std::string sId = s_stages[i].id;
-        m_btnStageAction[i].setOnClick([this, sId]() {
+        m_btnStageAction[i].setOnClick([this, sId, i]() {
+            m_selectedStageIdx = i;
             if (m_onSelectStage) m_onSelectStage(sId, m_selectedLevel);
         });
     }
 
     setDimensions(m_width, m_height);
+}
+
+int StageSelectScreen::cardX(int col) const {
+    int clamped = std::clamp(col, 0, 2);
+    return m_cardStartX + clamped * (m_cardW + m_cardGap);
 }
 
 void StageSelectScreen::setButtonSound(std::function<void()> cb) {
@@ -70,39 +534,49 @@ void StageSelectScreen::setDimensions(int width, int height) {
     m_width = width;
     m_height = height;
 
-    m_btnBack.setPosition(20, 14);
+    const bool hiRes = (width >= 1200 && height >= 700);
+
+    m_btnBack.setPosition(hiRes ? 28 : 16, hiRes ? 16 : 10);
+    m_btnBack.setSize(hiRes ? 142 : 114, hiRes ? 38 : 30);
 
     int cx = m_width / 2;
-    m_btnPrevPage.setPosition(cx - 130, 54);
-    m_btnPrevPage.setSize(75, 26);
-    m_btnNextPage.setPosition(cx + 55, 54);
-    m_btnNextPage.setSize(75, 26);
-    m_btnPrevLevel.setPosition(cx - 235, 54);
-    m_btnPrevLevel.setSize(70, 26);
-    m_btnNextLevel.setPosition(cx + 165, 54);
-    m_btnNextLevel.setSize(70, 26);
+    int navY = hiRes ? 72 : 54;
+    int navH = hiRes ? 30 : 24;
+    int centerGap = hiRes ? 256 : 206;
+    int pageBtnW = hiRes ? 88 : 72;
+    int lvlBtnW = hiRes ? 78 : 64;
+    int btnGap = hiRes ? 16 : 10;
 
-    int cardW = (width >= 1200) ? 320 : 270;
-    int cardGap = (width >= 1200) ? 30 : 20;
-    int totalCardsW = 3 * cardW + 2 * cardGap;
-    int startX = (m_width - totalCardsW) / 2;
-    int cardY = (height >= 700) ? 108 : 88;
-    int cardH = (height >= 700) ? 460 : 405;
-    int btnW = cardW - 28;
-    int btnH = (height >= 700) ? 42 : 40;
-    int btnY = cardY + cardH - btnH - 10;
+    m_btnPrevPage.setPosition(cx - centerGap / 2 - pageBtnW, navY);
+    m_btnPrevPage.setSize(pageBtnW, navH);
+    m_btnNextPage.setPosition(cx + centerGap / 2, navY);
+    m_btnNextPage.setSize(pageBtnW, navH);
+
+    m_btnPrevLevel.setPosition(m_btnPrevPage.x() - btnGap - lvlBtnW, navY);
+    m_btnPrevLevel.setSize(lvlBtnW, navH);
+    m_btnNextLevel.setPosition(m_btnNextPage.x() + m_btnNextPage.width() + btnGap, navY);
+    m_btnNextLevel.setSize(lvlBtnW, navH);
+
+    m_cardW = hiRes ? 344 : 284;
+    m_cardGap = hiRes ? 28 : 18;
+    int totalCardsW = 3 * m_cardW + 2 * m_cardGap;
+    m_cardStartX = (m_width - totalCardsW) / 2;
+    m_cardY = hiRes ? 122 : 92;
+    m_cardH = hiRes ? 536 : 424;
+
+    int padX = hiRes ? 16 : 12;
+    int btnW = m_cardW - padX * 2;
+    int btnH = hiRes ? 50 : 42;
+    int btnY = m_cardY + m_cardH - btnH - (hiRes ? 18 : 16);
 
     for (int i = 0; i < 3; ++i) {
-        // Page 0 buttons (0..2)
-        int x = startX + i * (cardW + cardGap) + 14;
+        int x = cardX(i) + padX;
         m_btnStageAction[i].setPosition(x, btnY);
         m_btnStageAction[i].setSize(btnW, btnH);
 
-        // Page 1 buttons (3..5)
         m_btnStageAction[i + 3].setPosition(x, btnY);
         m_btnStageAction[i + 3].setSize(btnW, btnH);
 
-        // Page 2 buttons (6..8)
         m_btnStageAction[i + 6].setPosition(x, btnY);
         m_btnStageAction[i + 6].setSize(btnW, btnH);
     }
@@ -119,6 +593,14 @@ void StageSelectScreen::onMouseMove(int px, int py) {
     m_btnPrevLevel.onMouseMove(px, py);
     m_btnNextLevel.onMouseMove(px, py);
 
+    m_hoveredCardCol = -1;
+    for (int i = 0; i < 3; ++i) {
+        int x = cardX(i);
+        if (px >= x && px < x + m_cardW && py >= m_cardY && py < m_cardY + m_cardH) {
+            m_hoveredCardCol = i;
+        }
+    }
+
     int startIdx = m_page * 3;
     for (int i = startIdx; i < startIdx + 3; ++i) {
         m_btnStageAction[i].onMouseMove(px, py);
@@ -133,16 +615,27 @@ bool StageSelectScreen::onMouseDown(int px, int py, Core::ProfileManager& profil
     if (m_btnNextLevel.onMouseDown(px, py)) return true;
 
     int startIdx = m_page * 3;
-    for (int i = startIdx; i < startIdx + 3; ++i) {
-        const std::string& sId = s_stages[i].id;
-        if (!profile.isStageUnlocked(sId) && m_btnStageAction[i].contains(px, py)) {
+    for (int i = 0; i < 3; ++i) {
+        int idx = startIdx + i;
+        const std::string& sId = s_stages[idx].id;
+        if (!m_multiplayerFlow && !profile.isStageUnlocked(sId) && m_btnStageAction[idx].contains(px, py)) {
+            m_selectedStageIdx = idx;
             if (profile.unlockStageWithCoins(sId)) {
-                m_btnStageAction[i].setText("PLAY");
-                m_btnStageAction[i].setBaseColor(Theme::GREEN_GAS);
+                m_btnStageAction[idx].setText("PLAY");
+                m_btnStageAction[idx].setBaseColor(Theme::GREEN_GAS);
             }
             return true;
         }
-        if (m_btnStageAction[i].onMouseDown(px, py)) return true;
+        if (m_btnStageAction[idx].onMouseDown(px, py)) {
+            m_selectedStageIdx = idx;
+            return true;
+        }
+        // Clicking the card body selects that stage card
+        int x = cardX(i);
+        if (px >= x && px < x + m_cardW && py >= m_cardY && py < m_cardY + m_cardH) {
+            m_selectedStageIdx = idx;
+            return true;
+        }
     }
 
     return false;
@@ -153,11 +646,13 @@ void StageSelectScreen::onMouseUp(int px, int py) {
 
     if (m_btnPrevPage.isPressed() && m_btnPrevPage.contains(px, py)) {
         m_page = std::max(0, m_page - 1);
+        m_selectedStageIdx = m_page * 3 + 1;
     }
     m_btnPrevPage.onMouseUp(px, py);
 
     if (m_btnNextPage.isPressed() && m_btnNextPage.contains(px, py)) {
         m_page = std::min(2, m_page + 1);
+        m_selectedStageIdx = m_page * 3 + 1;
     }
     m_btnNextPage.onMouseUp(px, py);
 
@@ -177,276 +672,747 @@ void StageSelectScreen::onMouseUp(int px, int py) {
     }
 }
 
+void StageSelectScreen::drawBackdrop(Graphics::Framebuffer& fb) {
+    QPainter p(&fb.getImage());
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    // 1. Deep twilight sky gradient
+    QLinearGradient sky(0, 0, 0, m_height);
+    sky.setColorAt(0.0, QColor(7, 15, 28));
+    sky.setColorAt(0.32, QColor(18, 42, 78));
+    sky.setColorAt(0.62, QColor(36, 70, 108));
+    sky.setColorAt(0.84, QColor(34, 48, 66));
+    sky.setColorAt(1.0, QColor(14, 20, 28));
+    p.fillRect(0, 0, m_width, m_height, sky);
+
+    // 2. Subtle warm twilight horizon glow on left and right edges
+    QRadialGradient leftGlow(m_width * 0.08, m_height * 0.62, m_width * 0.28);
+    leftGlow.setColorAt(0.0, QColor(245, 162, 92, 65));
+    leftGlow.setColorAt(1.0, QColor(245, 162, 92, 0));
+    p.fillRect(0, 0, m_width, m_height, leftGlow);
+
+    QRadialGradient rightGlow(m_width * 0.92, m_height * 0.64, m_width * 0.28);
+    rightGlow.setColorAt(0.0, QColor(245, 168, 96, 60));
+    rightGlow.setColorAt(1.0, QColor(245, 168, 96, 0));
+    p.fillRect(0, 0, m_width, m_height, rightGlow);
+
+    // 3. Soft twilight stars in upper sky
+    p.setPen(Qt::NoPen);
+    for (int s = 0; s < 32; ++s) {
+        qreal sx = std::fmod(s * 97.3 + 23.0, static_cast<qreal>(m_width));
+        qreal sy = std::fmod(s * 53.7 + 14.0, static_cast<qreal>(m_height * 0.42));
+        qreal twinkle = 0.55 + 0.45 * std::sin(m_animTime * 1.8f + s * 0.9f);
+        p.setBrush(QColor(210, 232, 255, static_cast<int>(130 * twinkle)));
+        qreal r = (s % 4 == 0) ? 1.8 : 1.1;
+        p.drawEllipse(QPointF(sx, sy), r, r);
+    }
+
+    // 4. Distant mountain silhouettes framing the left and right edges
+    QPainterPath farMtn;
+    farMtn.moveTo(0, m_height);
+    farMtn.lineTo(0, m_height * 0.46);
+    farMtn.lineTo(m_width * 0.12, m_height * 0.38);
+    farMtn.lineTo(m_width * 0.24, m_height * 0.52);
+    farMtn.lineTo(m_width * 0.42, m_height * 0.58);
+    farMtn.lineTo(m_width * 0.62, m_height * 0.55);
+    farMtn.lineTo(m_width * 0.80, m_height * 0.44);
+    farMtn.lineTo(m_width * 0.91, m_height * 0.35);
+    farMtn.lineTo(m_width, m_height * 0.44);
+    farMtn.lineTo(m_width, m_height);
+    farMtn.closeSubpath();
+
+    QLinearGradient mtnGrad(0, m_height * 0.35, 0, m_height);
+    mtnGrad.setColorAt(0.0, QColor(34, 52, 78, 220));
+    mtnGrad.setColorAt(1.0, QColor(14, 22, 34, 245));
+    p.setBrush(mtnGrad);
+    p.drawPath(farMtn);
+
+    // 5. Pine tree silhouettes on far left and far right margins
+    auto drawPine = [&](qreal tx, qreal baseY, qreal h) {
+        p.setBrush(QColor(11, 20, 30, 235));
+        for (int tier = 0; tier < 3; ++tier) {
+            qreal ty = baseY - h * (0.35 + tier * 0.28);
+            qreal tw = h * (0.30 - tier * 0.06);
+            QPolygonF tri;
+            tri << QPointF(tx, ty - h * 0.32) << QPointF(tx + tw, ty + h * 0.14) << QPointF(tx - tw, ty + h * 0.14);
+            p.drawPolygon(tri);
+        }
+    };
+    drawPine(m_width * 0.03, m_height * 0.90, m_height * 0.30);
+    drawPine(m_width * 0.07, m_height * 0.93, m_height * 0.24);
+    drawPine(m_width * 0.93, m_height * 0.92, m_height * 0.25);
+    drawPine(m_width * 0.97, m_height * 0.89, m_height * 0.33);
+
+    // 6. Dark rocky foreground floor strip
+    QLinearGradient fg(0, m_height * 0.82, 0, m_height);
+    fg.setColorAt(0.0, QColor(18, 26, 36, 0));
+    fg.setColorAt(0.55, QColor(14, 20, 28, 215));
+    fg.setColorAt(1.0, QColor(8, 12, 18, 250));
+    p.fillRect(0, static_cast<int>(m_height * 0.82), m_width, m_height, fg);
+
+    // 7. Subtle top header vignette band so title & buttons stay crisp
+    QLinearGradient topVig(0, 0, 0, m_height * 0.20);
+    topVig.setColorAt(0.0, QColor(4, 8, 16, 205));
+    topVig.setColorAt(1.0, QColor(4, 8, 16, 0));
+    p.fillRect(0, 0, m_width, static_cast<int>(m_height * 0.20), topVig);
+}
+
 void StageSelectScreen::drawStageThumbnail(Graphics::Framebuffer& fb, int x, int y, int w, int h, int stageIdx) {
-    fb.fillRect(x, y, w, h, 0xFF05080E);
+    QPainter p(&fb.getImage());
+    p.setRenderHint(QPainter::Antialiasing, true);
 
-    for (int px = 0; px < w; ++px) {
-        float t = static_cast<float>(px) / w;
-        float hillY = 0.0f;
-        uint32_t skyCol = 0;
-        uint32_t groundCol = 0;
-        uint32_t subCol = 0;
+    const QRectF r(x, y, w, h);
+    QPainterPath clip;
+    clip.addRoundedRect(r, 8.0, 8.0);
+    p.setClipPath(clip);
 
-        if (stageIdx == 0) { // Countryside
-            skyCol = 0xFF42A5F5;
-            groundCol = 0xFF43A047;
-            subCol = 0xFF2E7D32;
-            hillY = std::sin(t * 6.28f + m_animTime * 1.5f) * 14.0f + h * 0.55f;
-        } else if (stageIdx == 1) { // Desert
-            skyCol = 0xFFFFB74D;
-            groundCol = 0xFFFFA000;
-            subCol = 0xFFE65100;
-            hillY = std::sin(t * 8.0f + m_animTime * 0.8f) * 18.0f + h * 0.52f;
-        } else if (stageIdx == 2) { // Arctic
-            skyCol = 0xFF546E7A;
-            groundCol = 0xFF80DEEA;
-            subCol = 0xFF4DD0E1;
-            hillY = std::sin(t * 7.0f + m_animTime * 0.6f) * 16.0f + h * 0.56f;
-        } else if (stageIdx == 3) { // Mountain
-            skyCol = 0xFF263238;
-            groundCol = 0xFF546E7A;
-            subCol = 0xFF37474F;
-            hillY = std::sin(t * 12.0f) * 22.0f + h * 0.50f;
-        } else if (stageIdx == 4) { // Moon
-            skyCol = 0xFF070B14;
-            groundCol = 0xFF90A4AE;
-            subCol = 0xFF607D8B;
-            hillY = std::sin(t * 4.0f) * 12.0f + h * 0.60f;
-        } else if (stageIdx == 5) { // Volcano
-            skyCol = 0xFF2B0A0A;
-            groundCol = 0xFFD32F2F;
-            subCol = 0xFFB71C1C;
-            hillY = std::sin(t * 10.0f + m_animTime * 1.1f) * 20.0f + h * 0.53f;
-        } else if (stageIdx == 6) { // Neon Highway
-            skyCol = 0xFF120024;
-            groundCol = 0xFF00E5FF;
-            subCol = 0xFFFF007F;
-            hillY = std::sin(t * 9.0f + m_animTime * 1.8f) * 16.0f + h * 0.54f;
-        } else if (stageIdx == 7) { // Super Countryside
-            skyCol = 0xFF0288D1;
-            groundCol = 0xFF00E676;
-            subCol = 0xFF00C853;
-            hillY = std::sin(t * 5.0f + m_animTime * 1.2f) * 26.0f + h * 0.48f;
-        } else { // Changing Seasons
-            skyCol = 0xFF37474F;
-            groundCol = (t < 0.25f) ? 0xFF81C784 : (t < 0.5f) ? 0xFFFFD54F : (t < 0.75f) ? 0xFFFF7043 : 0xFFFFFFFF;
-            subCol = 0xFF5D4037;
-            hillY = std::sin(t * 7.0f + m_animTime * 0.9f) * 15.0f + h * 0.55f;
-        }
-
-        int hy = static_cast<int>(hillY);
-        for (int py = 0; py < h; ++py) {
-            uint32_t col;
-            if (py < hy) {
-                col = skyCol;
-            } else if (py - hy < 6) {
-                col = groundCol;
-            } else {
-                col = subCol;
-            }
-            fb.setPixelFast(x + px, y + py, col);
-        }
-    }
-
-    // Special thumbnail decorative elements
     if (stageIdx == 0) {
-        // Countryside Clouds
-        fb.fillCircle(x + 30, y + 20, 10, 0xFFFFFFFF);
-        fb.fillCircle(x + 42, y + 22, 8, 0xFFFFFFFF);
+        // COUNTRYSIDE: Vivid sky, soft clouds, sunlit rolling emerald hills, stylized oak tree
+        QLinearGradient sky(x, y, x, y + h);
+        sky.setColorAt(0.0, QColor(28, 142, 232));
+        sky.setColorAt(0.58, QColor(118, 204, 250));
+        sky.setColorAt(1.0, QColor(196, 238, 255));
+        p.fillRect(r, sky);
+
+        // Soft clouds
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 210));
+        p.drawEllipse(QPointF(x + w * 0.20, y + h * 0.22), w * 0.11, h * 0.10);
+        p.drawEllipse(QPointF(x + w * 0.28, y + h * 0.24), w * 0.08, h * 0.08);
+        p.drawEllipse(QPointF(x + w * 0.72, y + h * 0.28), w * 0.10, h * 0.09);
+
+        // Distant blue-green hill
+        QPainterPath farHill;
+        farHill.moveTo(x, y + h);
+        farHill.lineTo(x, y + h * 0.62);
+        farHill.cubicTo(x + w * 0.30, y + h * 0.44, x + w * 0.62, y + h * 0.72, x + w, y + h * 0.46);
+        farHill.lineTo(x + w, y + h);
+        farHill.closeSubpath();
+        p.setBrush(QColor(72, 168, 92));
+        p.drawPath(farHill);
+
+        // Mid sunlit emerald hill
+        QPainterPath midHill;
+        midHill.moveTo(x, y + h);
+        midHill.lineTo(x, y + h * 0.68);
+        midHill.cubicTo(x + w * 0.28, y + h * 0.56, x + w * 0.64, y + h * 0.80, x + w, y + h * 0.52);
+        midHill.lineTo(x + w, y + h);
+        midHill.closeSubpath();
+        QLinearGradient mg(x, y + h * 0.5, x, y + h);
+        mg.setColorAt(0.0, QColor(138, 214, 58));
+        mg.setColorAt(1.0, QColor(42, 134, 42));
+        p.setBrush(mg);
+        p.drawPath(midHill);
+
+        // Foreground lush curve
+        QPainterPath fgHill;
+        fgHill.moveTo(x, y + h);
+        fgHill.lineTo(x, y + h * 0.76);
+        fgHill.cubicTo(x + w * 0.36, y + h * 0.68, x + w * 0.70, y + h * 0.88, x + w, y + h * 0.74);
+        fgHill.lineTo(x + w, y + h);
+        fgHill.closeSubpath();
+        p.setBrush(QColor(34, 114, 38));
+        p.drawPath(fgHill);
+
+        // Iconic leafy oak tree on left hill
+        qreal tx = x + w * 0.20;
+        qreal ty = y + h * 0.68;
+        p.setBrush(QColor(102, 64, 38));
+        p.drawRect(QRectF(tx - 3.5, ty - h * 0.22, 7.0, h * 0.26));
+        p.setBrush(QColor(46, 148, 44));
+        p.drawEllipse(QPointF(tx, ty - h * 0.28), h * 0.19, h * 0.16);
+        p.setBrush(QColor(126, 208, 56));
+        p.drawEllipse(QPointF(tx - 4.0, ty - h * 0.33), h * 0.13, h * 0.11);
     } else if (stageIdx == 1) {
-        // Scorching Sun
-        fb.fillCircle(x + 28, y + 24, 10, 0xFFFFD54F);
-        fb.fillCircle(x + 28, y + 24, 6, 0xFFFFF9C4);
+        // DESERT: Warm sunset sky, glowing sun, layered golden dunes, distant red-rock mesa
+        QLinearGradient sky(x, y, x, y + h);
+        sky.setColorAt(0.0, QColor(214, 92, 24));
+        sky.setColorAt(0.55, QColor(250, 166, 62));
+        sky.setColorAt(1.0, QColor(255, 214, 118));
+        p.fillRect(r, sky);
+
+        // Glowing desert sun
+        qreal sunX = x + w * 0.30;
+        qreal sunY = y + h * 0.34;
+        QRadialGradient sg(sunX, sunY, h * 0.28);
+        sg.setColorAt(0.0, QColor(255, 252, 205, 255));
+        sg.setColorAt(0.45, QColor(255, 224, 118, 175));
+        sg.setColorAt(1.0, QColor(255, 180, 60, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(sg);
+        p.drawEllipse(QPointF(sunX, sunY), h * 0.28, h * 0.28);
+        p.setBrush(QColor(255, 244, 176));
+        p.drawEllipse(QPointF(sunX, sunY), h * 0.11, h * 0.11);
+
+        // Distant red-rock mesa / butte on right
+        QPolygonF mesa;
+        mesa << QPointF(x + w * 0.64, y + h * 0.72)
+             << QPointF(x + w * 0.70, y + h * 0.36)
+             << QPointF(x + w * 0.84, y + h * 0.36)
+             << QPointF(x + w * 0.89, y + h * 0.52)
+             << QPointF(x + w * 0.96, y + h * 0.72);
+        p.setBrush(QColor(178, 76, 30));
+        p.drawPolygon(mesa);
+
+        // Layered dunes
+        QPainterPath dune1;
+        dune1.moveTo(x, y + h);
+        dune1.lineTo(x, y + h * 0.64);
+        dune1.cubicTo(x + w * 0.25, y + h * 0.48, x + w * 0.56, y + h * 0.68, x + w, y + h * 0.58);
+        dune1.lineTo(x + w, y + h);
+        dune1.closeSubpath();
+        p.setBrush(QColor(236, 134, 34));
+        p.drawPath(dune1);
+
+        QPainterPath dune2;
+        dune2.moveTo(x, y + h);
+        dune2.lineTo(x, y + h * 0.82);
+        dune2.cubicTo(x + w * 0.32, y + h * 0.62, x + w * 0.65, y + h * 0.86, x + w, y + h * 0.70);
+        dune2.lineTo(x + w, y + h);
+        dune2.closeSubpath();
+        QLinearGradient dg(x, y + h * 0.65, x, y + h);
+        dg.setColorAt(0.0, QColor(198, 86, 18));
+        dg.setColorAt(1.0, QColor(128, 44, 12));
+        p.setBrush(dg);
+        p.drawPath(dune2);
     } else if (stageIdx == 2) {
-        // Falling Arctic Snowflakes
-        for (int s = 0; s < 8; ++s) {
-            int sx = (s * 31 + static_cast<int>(m_animTime * 20.0f)) % (w - 10);
-            int sy = (s * 13 + static_cast<int>(m_animTime * 35.0f)) % (h / 2);
-            fb.fillRect(x + sx, y + sy, 2, 2, 0xFFFFFFFF);
+        // ARCTIC: Deep polar night sky, glowing aurora borealis ribbons, crisp faceted snow peaks
+        QLinearGradient sky(x, y, x, y + h);
+        sky.setColorAt(0.0, QColor(10, 24, 54));
+        sky.setColorAt(0.55, QColor(20, 62, 108));
+        sky.setColorAt(1.0, QColor(62, 148, 198));
+        p.fillRect(r, sky);
+
+        // Aurora borealis ribbons
+        QPainterPath aurora;
+        aurora.moveTo(x + w * 0.36, y + h * 0.45);
+        aurora.cubicTo(x + w * 0.54, y + h * 0.08, x + w * 0.72, y + h * 0.32, x + w * 0.98, y + h * 0.08);
+        aurora.lineTo(x + w, y + h * 0.38);
+        aurora.cubicTo(x + w * 0.74, y + h * 0.52, x + w * 0.55, y + h * 0.26, x + w * 0.36, y + h * 0.60);
+        aurora.closeSubpath();
+        QLinearGradient ag(x + w * 0.4, y, x + w * 0.9, y + h * 0.5);
+        ag.setColorAt(0.0, QColor(42, 245, 178, 165));
+        ag.setColorAt(0.55, QColor(56, 216, 255, 145));
+        ag.setColorAt(1.0, QColor(124, 92, 255, 90));
+        p.setPen(Qt::NoPen);
+        p.setBrush(ag);
+        p.drawPath(aurora);
+
+        // Snow-covered faceted mountain peak
+        QPolygonF mtnLight;
+        mtnLight << QPointF(x + w * 0.04, y + h * 0.82)
+                 << QPointF(x + w * 0.36, y + h * 0.22)
+                 << QPointF(x + w * 0.50, y + h * 0.82);
+        p.setBrush(QColor(232, 246, 255));
+        p.drawPolygon(mtnLight);
+
+        QPolygonF mtnShadow;
+        mtnShadow << QPointF(x + w * 0.36, y + h * 0.22)
+                  << QPointF(x + w * 0.74, y + h * 0.82)
+                  << QPointF(x + w * 0.46, y + h * 0.82);
+        p.setBrush(QColor(92, 152, 198));
+        p.drawPolygon(mtnShadow);
+
+        // Icy glacial foreground
+        QPainterPath ice;
+        ice.moveTo(x, y + h);
+        ice.lineTo(x, y + h * 0.76);
+        ice.cubicTo(x + w * 0.32, y + h * 0.68, x + w * 0.68, y + h * 0.82, x + w, y + h * 0.72);
+        ice.lineTo(x + w, y + h);
+        ice.closeSubpath();
+        QLinearGradient ig(x, y + h * 0.70, x, y + h);
+        ig.setColorAt(0.0, QColor(168, 226, 248));
+        ig.setColorAt(1.0, QColor(68, 148, 192));
+        p.setBrush(ig);
+        p.drawPath(ice);
+    } else {
+        // Other biomes (Mountain, Moon, Volcano, Neon, Super Countryside, Seasons)
+        uint32_t skyTop = 0xFF1A232E, skyBot = 0xFF546E7A, groundCol = 0xFF90A4AE, subCol = 0xFF37474F;
+        float freq = 10.0f, spd = 0.4f, amp = 16.0f, baseFrac = 0.58f;
+        if (stageIdx == 4) { skyTop = 0xFF04070E; skyBot = 0xFF1B263B; groundCol = 0xFFB0BEC5; subCol = 0xFF546E7A; freq = 4.5f; spd = 0.0f; amp = 11.0f; baseFrac = 0.62f; }
+        else if (stageIdx == 5) { skyTop = 0xFF1F0606; skyBot = 0xFF7F1D1D; groundCol = 0xFFFF3D00; subCol = 0xFF4E1111; freq = 9.5f; spd = 1.0f; amp = 18.0f; }
+        else if (stageIdx == 6) { skyTop = 0xFF0D001A; skyBot = 0xFF4A148C; groundCol = 0xFF00E5FF; subCol = 0xFF880E4F; freq = 8.5f; spd = 1.4f; amp = 15.0f; }
+        else if (stageIdx == 7) { skyTop = 0xFF01579B; skyBot = 0xFF4FC3F7; groundCol = 0xFF00E676; subCol = 0xFF00897B; freq = 5.5f; spd = 1.0f; amp = 22.0f; }
+        else if (stageIdx >= 8) { skyTop = 0xFF263238; skyBot = 0xFF78909C; groundCol = 0xFFFFD54F; subCol = 0xFF5D4037; freq = 7.0f; spd = 0.8f; amp = 15.0f; }
+
+        QLinearGradient skyGrad(x, y, x, y + h);
+        skyGrad.setColorAt(0.0, toQColor(skyTop));
+        skyGrad.setColorAt(1.0, toQColor(skyBot));
+        p.fillRect(r, skyGrad);
+
+        if (stageIdx == 4) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(30, 136, 229));
+            p.drawEllipse(QPointF(x + w - 34, y + 26), 13.0, 13.0);
+            p.setBrush(QColor(67, 160, 71));
+            p.drawEllipse(QPointF(x + w - 31, y + 23), 6.0, 5.0);
         }
-    } else if (stageIdx == 3) {
-        // Mountain Snowcap ridge line
-        for (int sx = 0; sx < w; ++sx) {
-            float t = static_cast<float>(sx) / w;
-            float hy = std::sin(t * 12.0f) * 22.0f + h * 0.50f;
-            if (hy < h * 0.44f) {
-                fb.fillRect(x + sx, y + static_cast<int>(hy), 1, 4, 0xFFECEFF1);
-            }
+
+        QPainterPath hillPath;
+        QPainterPath ridgePath;
+        hillPath.moveTo(x, y + h);
+        for (int px = 0; px <= w; px += 4) {
+            float t = static_cast<float>(px) / static_cast<float>(w);
+            qreal hy = y + std::sin(t * freq + m_animTime * spd) * amp + h * baseFrac;
+            hillPath.lineTo(x + px, hy);
+            if (px == 0) ridgePath.moveTo(x + px, hy);
+            else ridgePath.lineTo(x + px, hy);
         }
-    } else if (stageIdx == 4) {
-        // Distant Earth in moon sky
-        fb.fillCircle(x + w - 28, y + 24, 11, 0xFF1E88E5);
-        fb.fillCircle(x + w - 26, y + 22, 5, 0xFF43A047);
-        // Twinkling stars
-        int starPos[5][2] = {{12, 14}, {34, 25}, {60, 10}, {85, 28}, {110, 15}};
-        for (int s = 0; s < 5; ++s) {
-            if (static_cast<int>(m_animTime * 4.0f + s) % 3 != 0) {
-                fb.setPixelFast(x + starPos[s][0], y + starPos[s][1], 0xFFFFFFFF);
-            }
-        }
-    } else if (stageIdx == 5) {
-        // Volcanic ash embers
-        for (int s = 0; s < 7; ++s) {
-            int ex = (s * 33 + static_cast<int>(m_animTime * 15.0f)) % (w - 10);
-            int ey = (h / 2) - ((s * 11 + static_cast<int>(m_animTime * 25.0f)) % (h / 2));
-            fb.setPixelFast(x + ex, y + ey, (s % 2 == 0) ? 0xFFFF5722 : 0xFFFFD54F);
-        }
+        hillPath.lineTo(x + w, y + h);
+        hillPath.closeSubpath();
+
+        QLinearGradient groundGrad(x, y + h * 0.45, x, y + h);
+        groundGrad.setColorAt(0.0, toQColor(subCol));
+        groundGrad.setColorAt(1.0, toQColor(subCol).darker(150));
+        p.setPen(Qt::NoPen);
+        p.setBrush(groundGrad);
+        p.drawPath(hillPath);
+
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(toQColor(groundCol), 5.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(ridgePath);
     }
 
-    // Outer border with subtle glass shine
-    fb.drawRect(x, y, w, h, Theme::CARD_BORDER);
-    fb.fillRect(x + 2, y + 2, w - 4, 1, 0x33FFFFFF);
+    // Crisp inner border around thumbnail
+    p.setClipping(false);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(255, 255, 255, 38), 1.2));
+    p.drawRoundedRect(r.adjusted(0.6, 0.6, -0.6, -0.6), 8.0, 8.0);
 }
 
 void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManager& profile) {
-    // 1. Dark Gradient Background
-    fb.fillVerticalGradient(0, 0, m_width, m_height, 0xFF080E18, 0xFF121B2A);
+    const bool hiRes = (m_width >= 1200 && m_height >= 700);
 
-    // 2. Header
-    m_btnBack.render(fb, 2);
+    // 1. Scenic Twilight Mountain & Forest Backdrop
+    drawBackdrop(fb);
 
-    int cx = m_width / 2;
-    int headW = 300;
-    UIComponents::drawArcadePanel(fb, cx - headW / 2, 12, headW, 36, 0xEE0B121C, 0xFF37474F, Theme::GOLD, 2, true, true);
-    Graphics::RasterFont::drawStringCentered(fb, cx, 22, m_multiplayerFlow ? "SELECT 2P STAGE" : "SELECT STAGE TRACK", Theme::GOLD, 2);
+    // 2. Top Header Bar (Menu Pill + Centered Motorsport Title + Coin Pill)
+    const int cx = m_width / 2;
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
 
-    // Master Currency Pill
-    int coinBoxW = 155;
-    int coinBoxH = 34;
-    int coinBoxX = m_width - coinBoxW - 24;
-    int coinBoxY = 14;
-    UIComponents::drawCoinBadge(fb, coinBoxX, coinBoxY, coinBoxW, coinBoxH, profile.coins(), m_animTime);
+        drawHeaderPillButton(p, m_btnBack, hiRes);
 
-    // Paging Controls
-    m_btnPrevPage.setEnabled(m_page > 0);
-    m_btnPrevPage.setBaseColor((m_page > 0) ? 0xFF2A394A : 0xFF1E2834);
-    m_btnPrevPage.render(fb, 1);
+        // Center Title: "HILL CLIMB RACING" with checkered flags
+        QFont titleFont = makeUiFont(hiRes ? 27 : 21, true, true);
+        p.setFont(titleFont);
+        QFontMetrics tfm(titleFont);
+        const QString part1 = "HILL CLIMB ";
+        const QString part2 = "RACING";
+        const qreal w1 = tfm.horizontalAdvance(part1);
+        const qreal w2 = tfm.horizontalAdvance(part2);
+        const qreal totalTitleW = w1 + w2;
+        const qreal tx = cx - totalTitleW * 0.5;
+        const qreal ty = hiRes ? 8.0 : 5.0;
+        const qreal th = hiRes ? 32.0 : 25.0;
 
-    m_btnNextPage.setEnabled(m_page < 2);
-    m_btnNextPage.setBaseColor((m_page < 2) ? 0xFF2A394A : 0xFF1E2834);
-    m_btnNextPage.render(fb, 1);
+        // Flanking checkered flags
+        const qreal flagW = hiRes ? 24.0 : 18.0;
+        const qreal flagH = hiRes ? 16.0 : 12.0;
+        drawCheckeredFlagVector(p, tx - flagW - (hiRes ? 14.0 : 10.0), ty + (hiRes ? 8.0 : 6.0), flagW, flagH, true);
+        drawCheckeredFlagVector(p, tx + totalTitleW + (hiRes ? 14.0 : 10.0), ty + (hiRes ? 8.0 : 6.0), flagW, flagH, false);
 
-    m_btnPrevLevel.setEnabled(m_selectedLevel > 1);
-    m_btnPrevLevel.setBaseColor((m_selectedLevel > 1) ? 0xFF2A394A : 0xFF1E2834);
-    m_btnPrevLevel.render(fb, 1);
+        p.setPen(QColor(4, 8, 16, 220));
+        p.drawText(QRectF(tx + 2.0, ty + 2.0, w1 + 8.0, th), Qt::AlignLeft | Qt::AlignVCenter, part1);
+        p.drawText(QRectF(tx + w1 + 2.0, ty + 2.0, w2 + 8.0, th), Qt::AlignLeft | Qt::AlignVCenter, part2);
+        p.setPen(QColor(246, 250, 255));
+        p.drawText(QRectF(tx, ty, w1 + 8.0, th), Qt::AlignLeft | Qt::AlignVCenter, part1);
+        p.setPen(QColor(255, 184, 24));
+        p.drawText(QRectF(tx + w1, ty, w2 + 8.0, th), Qt::AlignLeft | Qt::AlignVCenter, part2);
 
-    m_btnNextLevel.setEnabled(m_selectedLevel < 5);
-    m_btnNextLevel.setBaseColor((m_selectedLevel < 5) ? 0xFF2A394A : 0xFF1E2834);
-    m_btnNextLevel.render(fb, 1);
+        // Subtitle with flanking horizontal lines
+        QFont subFont = makeUiFont(hiRes ? 14 : 11, true, false);
+        p.setFont(subFont);
+        QFontMetrics sfm(subFont);
+        const QString subStr = m_multiplayerFlow ? "SELECT 2P STAGE" : "SELECT STAGE TRACK";
+        const qreal sw = sfm.horizontalAdvance(subStr);
+        const qreal subY = ty + (hiRes ? 34.0 : 26.0);
+        p.setPen(QColor(214, 226, 240));
+        p.drawText(QRectF(cx - sw * 0.5 - 6.0, subY, sw + 12.0, 18.0), Qt::AlignCenter, subStr);
 
-    std::string pageStr = "PAGE " + std::to_string(m_page + 1) + " OF 3   LEVEL " +
-                          std::to_string(m_selectedLevel) + " / 5";
-    Graphics::RasterFont::drawStringCentered(fb, cx, 58, pageStr, Theme::CYAN_UPGRADE, 1);
+        const qreal ruleLen = hiRes ? 88.0 : 60.0;
+        p.setPen(QPen(QColor(125, 152, 182, 165), 1.4));
+        p.drawLine(QPointF(cx - sw * 0.5 - 12.0 - ruleLen, subY + 9.0), QPointF(cx - sw * 0.5 - 12.0, subY + 9.0));
+        p.drawLine(QPointF(cx + sw * 0.5 + 12.0, subY + 9.0), QPointF(cx + sw * 0.5 + 12.0 + ruleLen, subY + 9.0));
 
-    // Illuminated Page Navigation Dots
-    for (int p = 0; p < 3; ++p) {
-        int dotX = cx - 20 + p * 20;
-        int dotY = 72;
-        uint32_t dotCol = (m_page == p) ? Theme::CYAN_UPGRADE : 0xFF2A3A4E;
-        fb.fillCircle(dotX, dotY, (m_page == p) ? 4 : 3, dotCol);
-        if (m_page == p) fb.setPixelFast(dotX, dotY, 0xFFFFFFFF);
+        // Right Coin Pill with '+' cap
+        const qreal coinW = hiRes ? 196.0 : 158.0;
+        const qreal coinH = hiRes ? 38.0 : 30.0;
+        const qreal coinX = m_width - coinW - (hiRes ? 28.0 : 16.0);
+        const qreal coinY = hiRes ? 16.0 : 10.0;
+        drawCoinPillWithPlus(p, coinX, coinY, coinW, coinH, profile.coins(), m_animTime, hiRes);
+
+        // 3. Pagination & Level Controls
+        m_btnPrevPage.setEnabled(m_page > 0);
+        m_btnNextPage.setEnabled(m_page < 2);
+        m_btnPrevLevel.setEnabled(m_selectedLevel > 1);
+        m_btnNextLevel.setEnabled(m_selectedLevel < 5);
+
+        drawNavPillButton(p, m_btnPrevLevel, hiRes);
+        drawNavPillButton(p, m_btnPrevPage, hiRes);
+        drawNavPillButton(p, m_btnNextPage, hiRes);
+        drawNavPillButton(p, m_btnNextLevel, hiRes);
+
+        // Center Page & Level Readout ("PAGE 1 OF 3 • LEVEL 1 / 5")
+        QFont navFont = makeUiFont(hiRes ? 13 : 10, true, false);
+        p.setFont(navFont);
+        QFontMetrics nfm(navFont);
+        const QString pPre = "PAGE ";
+        const QString pNum = QString::number(m_page + 1);
+        const QString pMid = " OF 3  •  LEVEL ";
+        const QString pLvl = QString("%1 / 5").arg(m_selectedLevel);
+        const qreal totalNavW = nfm.horizontalAdvance(pPre + pNum + pMid + pLvl);
+        qreal nx = cx - totalNavW * 0.5;
+        const qreal ny = m_btnPrevPage.y() + (hiRes ? 1.0 : 0.0);
+        const qreal nh = hiRes ? 18.0 : 14.0;
+
+        auto drawSeg = [&](const QString& s, const QColor& col) {
+            qreal segW = nfm.horizontalAdvance(s);
+            p.setPen(col);
+            p.drawText(QRectF(nx, ny, segW + 4.0, nh), Qt::AlignLeft | Qt::AlignVCenter, s);
+            nx += segW;
+        };
+        drawSeg(pPre, QColor(225, 236, 248));
+        drawSeg(pNum, QColor(56, 214, 255));
+        drawSeg(pMid, QColor(190, 208, 228));
+        drawSeg(pLvl, QColor(240, 246, 252));
+
+        // Page indicator dots (active dot glowing orange)
+        const qreal dotY = m_btnPrevPage.y() + (hiRes ? 25.0 : 20.0);
+        for (int pg = 0; pg < 3; ++pg) {
+            qreal dotX = cx - 18.0 + pg * 18.0;
+            bool active = (m_page == pg);
+            if (active) {
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(255, 152, 0, 95));
+                p.drawEllipse(QPointF(dotX, dotY), 6.5, 6.5);
+                p.setBrush(QColor(255, 168, 24));
+                p.drawEllipse(QPointF(dotX, dotY), 4.0, 4.0);
+            } else {
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(84, 106, 134, 210));
+                p.drawEllipse(QPointF(dotX, dotY), 3.2, 3.2);
+            }
+        }
     }
 
-    int cardW = (m_width >= 1200) ? 320 : 270;
-    int cardGap = (m_width >= 1200) ? 30 : 20;
-    int totalCardsW = 3 * cardW + 2 * cardGap;
-    int startX = (m_width - totalCardsW) / 2;
-    int cardY = (m_height >= 700) ? 108 : 88;
-    int cardH = (m_height >= 700) ? 460 : 405;
-    int thumbH = (m_height >= 700) ? 125 : 105;
-    int btnH = (m_height >= 700) ? 42 : 40;
+    // 4. Three Stage Cards
+    const int padX = hiRes ? 16 : 12;
+    const int thumbH = hiRes ? 140 : 100;
+    const int startIdx = m_page * 3;
 
-    int startIdx = m_page * 3;
     for (int i = 0; i < 3; ++i) {
-        int idx = startIdx + i;
+        const int idx = startIdx + i;
         const auto& stage = s_stages[idx];
-        int x = startX + i * (cardW + cardGap);
-        int y = cardY;
+        const int x = cardX(i);
+        const int y = m_cardY;
+        const bool isSelected = (m_selectedStageIdx == idx);
+        const bool isHovered = (m_hoveredCardCol == i);
 
-        // Card Frame
-        UIComponents::drawArcadePanel(fb, x, y, cardW, cardH, Theme::CARD_BG, Theme::CARD_BORDER, stage.stripeColor, 4, true, true);
+        // Card container frame
+        {
+            QPainter p(&fb.getImage());
+            p.setRenderHint(QPainter::Antialiasing, true);
+            const QRectF cardRect(x, y, m_cardW, m_cardH);
+            const qreal rad = hiRes ? 15.0 : 12.0;
 
-        // Biome Mini-Icon in top-left of card
-        UIComponents::drawBiomeIcon(fb, x + 12, y + 10, idx);
-
-        // Title
-        std::string locName = Core::LocalizationManager::instance().getStageName(stage.id);
-        std::string locDesc = Core::LocalizationManager::instance().getStageTagline(stage.id);
-        Graphics::RasterFont::drawString(fb, x + 34, y + 11, locName, Theme::TEXT_WHITE, 2);
-
-        // Thumbnail
-        drawStageThumbnail(fb, x + 14, y + 36, cardW - 28, thumbH, idx);
-
-        // Info Chips
-        int infoY = y + 36 + thumbH + 10;
-        Graphics::RasterFont::drawStringCentered(fb, x + cardW / 2, infoY, locDesc, Theme::TEXT_MUTED, 1);
-        Graphics::RasterFont::drawStringCentered(fb, x + cardW / 2, infoY + 18, "GRAVITY: " + stage.gravity, Theme::CYAN_UPGRADE, 1);
-
-        // Difficulty Rating with Pixel Stars
-        int starStartX = x + cardW / 2 - (5 * 10) / 2;
-        int starY = infoY + 36;
-        Graphics::RasterFont::drawString(fb, x + 20, starY - 1, "DIFFICULTY:", Theme::TEXT_MUTED, 1);
-        for (int s = 0; s < 5; ++s) {
-            UIComponents::drawStar(fb, starStartX + 35 + s * 12, starY + 2, 4, (s < stage.difficultyStars), Theme::GOLD, 0xFF37474F);
-        }
-
-        // Checkpoint Progression Display Box
-        int cpCleared = profile.getStageCheckpointProgress(stage.id);
-        bool completed = profile.isStageCompleted(stage.id);
-
-        int progBoxW = cardW - 28;
-        int progBoxH = 46;
-        int progBoxX = x + 14;
-        int progBoxY = starY + 18;
-
-        UIComponents::drawArcadePanel(fb, progBoxX, progBoxY, progBoxW, progBoxH, 0xFF121B27, 0xFF2A3A4E, 0, 0, false, false);
-
-        if (completed) {
-            Graphics::RasterFont::drawStringCentered(fb, x + cardW / 2, progBoxY + 8, "STAGE CLEARED (5/5)", Theme::GREEN_GAS, 1);
-            // 5 Glowing Gold Pixel Stars
-            int starsStartX = x + cardW / 2 - (5 * 18) / 2 + 8;
-            for (int s = 0; s < 5; ++s) {
-                UIComponents::drawStar(fb, starsStartX + s * 18, progBoxY + 28, 5, true, Theme::GOLD, 0xFFFFA000);
+            // Drop shadow or warm orange selection aura
+            if (isSelected) {
+                for (int g = 3; g >= 1; --g) {
+                    p.setPen(QPen(QColor(255, 145, 0, 32 * (4 - g)), g * 3.0));
+                    p.setBrush(Qt::NoBrush);
+                    p.drawRoundedRect(cardRect.adjusted(-g, -g, g, g), rad + g, rad + g);
+                }
+            } else {
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(3, 7, 14, 150));
+                p.drawRoundedRect(cardRect.translated(0.0, 4.0), rad, rad);
             }
-        } else {
-            std::string cpStr = "CHECKPOINTS: " + std::to_string(cpCleared) + " / 5";
-            Graphics::RasterFont::drawStringCentered(fb, x + cardW / 2, progBoxY + 8, cpStr, Theme::GOLD, 1);
 
-            // 5 Segmented Illuminated Progress Bars
-            UIComponents::drawSegmentedBar(fb, progBoxX + 16, progBoxY + 24, progBoxW - 32, 12, cpCleared, 5,
-                                          Theme::GREEN_GAS, 0xFF192534, 0x88FFFFFF);
+            // Glassmorphic dark slate card body
+            QLinearGradient cardBg(cardRect.topLeft(), cardRect.bottomLeft());
+            cardBg.setColorAt(0.0, QColor(28, 39, 54, 236));
+            cardBg.setColorAt(0.55, QColor(18, 26, 38, 240));
+            cardBg.setColorAt(1.0, QColor(12, 18, 28, 246));
+            p.setBrush(cardBg);
+
+            QColor borderCol = isSelected ? QColor(255, 166, 24, 250)
+                             : (isHovered ? QColor(115, 150, 186, 230) : QColor(68, 88, 112, 200));
+            p.setPen(QPen(borderCol, isSelected ? 2.4 : 1.5));
+            p.drawRoundedRect(cardRect, rad, rad);
+
+            // Subtle inner glass rim
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(255, 255, 255, isSelected ? 42 : 24), 1.0));
+            p.drawRoundedRect(cardRect.adjusted(1.8, 1.8, -1.8, -1.8), rad - 1.5, rad - 1.5);
+
+            // Card Header: Biome Icon + Stage Title + Optional SELECTED Pill
+            const qreal iconSz = hiRes ? 24.0 : 19.0;
+            const qreal headY = y + (hiRes ? 12.0 : 8.0);
+            const qreal headH = hiRes ? 32.0 : 25.0;
+            drawVectorBiomeIcon(p, x + padX + iconSz * 0.5, headY + headH * 0.5, iconSz, idx);
+
+            std::string locName = Core::LocalizationManager::instance().getStageName(stage.id);
+            QString qTitle = QString::fromStdString(locName).toUpper();
+            QFont titleF = makeUiFont(hiRes ? 18 : 14, true, false);
+            qreal availTitleW = m_cardW - padX * 2 - iconSz - 10.0 - (isSelected ? (hiRes ? 88.0 : 72.0) : 0.0);
+            while (titleF.pixelSize() > 10 && QFontMetrics(titleF).horizontalAdvance(qTitle) > availTitleW) {
+                titleF.setPixelSize(titleF.pixelSize() - 1);
+            }
+            p.setFont(titleF);
+            p.setPen(QColor(246, 250, 255));
+            p.drawText(QRectF(x + padX + iconSz + 9.0, headY, availTitleW + 4.0, headH), Qt::AlignLeft | Qt::AlignVCenter, qTitle);
+
+            if (isSelected) {
+                const qreal pillW = hiRes ? 80.0 : 66.0;
+                const qreal pillH = hiRes ? 22.0 : 18.0;
+                QRectF pillR(x + m_cardW - padX - pillW, headY + (headH - pillH) * 0.5, pillW, pillH);
+                QLinearGradient selGrad(pillR.topLeft(), pillR.bottomLeft());
+                selGrad.setColorAt(0.0, QColor(255, 196, 48));
+                selGrad.setColorAt(1.0, QColor(242, 132, 10));
+                p.setBrush(selGrad);
+                p.setPen(QPen(QColor(255, 232, 152, 210), 1.0));
+                p.drawRoundedRect(pillR, 6.0, 6.0);
+                p.setFont(makeUiFont(hiRes ? 10 : 8, true, false));
+                p.setPen(QColor(22, 14, 4));
+                p.drawText(pillR, Qt::AlignCenter, "SELECTED");
+            }
         }
 
-        // High Score Record Box
-        float rec = profile.getRecordDistance(stage.id);
-        std::string recStr = "RECORD: " + UIComponents::formatNumber(static_cast<int64_t>(rec)) + "m";
-        int recY = progBoxY + 54;
-        Graphics::RasterFont::drawStringCentered(fb, x + cardW / 2, recY, recStr, Theme::GOLD, 2);
+        // Rich Scenic Thumbnail
+        const int thumbY = y + (hiRes ? 50 : 38);
+        drawStageThumbnail(fb, x + padX, thumbY, m_cardW - padX * 2, thumbH, idx);
 
-        // Unlock status & Action Button
-        bool unlocked = m_multiplayerFlow || profile.isStageUnlocked(stage.id);
-        auto& btn = m_btnStageAction[idx];
-        int btnY = y + cardH - btnH - 10;
+        // Card Details & Progress Box & Action Button
+        {
+            QPainter p(&fb.getImage());
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setRenderHint(QPainter::TextAntialiasing, true);
 
-        if (unlocked) {
-            btn.setText(m_multiplayerFlow ? "2P RACE" : "PLAY");
-            btn.setBaseColor(Theme::GREEN_GAS);
-            btn.setEnabled(true);
-        } else {
-            int cost = profile.getStageUnlockCost(stage.id);
-            bool canAfford = (profile.coins() >= cost);
-            btn.setText("UNLOCK $" + UIComponents::formatNumber(cost));
-            btn.setBaseColor(canAfford ? Theme::GOLD : 0xFF37474F);
-            btn.setEnabled(canAfford);
+            const qreal cardCx = x + m_cardW * 0.5;
+            const qreal innerW = m_cardW - padX * 2;
 
-            // Requirement hint under button
-            std::string reqHint = "(" + stage.unlockRequirement + ")";
-            Graphics::RasterFont::drawStringCentered(fb, x + cardW / 2, btnY - 14, reqHint, Theme::TEXT_MUTED, 1);
+            // Tagline
+            std::string locDesc = Core::LocalizationManager::instance().getStageTagline(stage.id);
+            QString qDesc = QString::fromStdString(locDesc);
+            QFont descF = makeUiFont(hiRes ? 12 : 10, false, false);
+            while (descF.pixelSize() > 8 && QFontMetrics(descF).horizontalAdvance(qDesc) > innerW) {
+                descF.setPixelSize(descF.pixelSize() - 1);
+            }
+            p.setFont(descF);
+            p.setPen(QColor(196, 210, 226));
+            const qreal descY = thumbY + thumbH + (hiRes ? 10.0 : 7.0);
+            p.drawText(QRectF(x + padX, descY, innerW, hiRes ? 20.0 : 16.0), Qt::AlignCenter, qDesc);
+
+            // Gravity line: Down arrow + "GRAVITY: 1.0G (Normal)"
+            const qreal gravY = descY + (hiRes ? 24.0 : 19.0);
+            QFont gLabelF = makeUiFont(hiRes ? 12 : 10, true, false);
+            QFontMetrics gfm(gLabelF);
+            const QString gPre = "GRAVITY: ";
+            const QString gVal = QString::fromStdString(stage.gravityValue) + " ";
+            const QString gTag = QString::fromStdString(stage.gravityTag);
+            const qreal arrowW = hiRes ? 14.0 : 11.0;
+            const qreal totalGW = arrowW + gfm.horizontalAdvance(gPre + gVal + gTag);
+            qreal gx = cardCx - totalGW * 0.5;
+            const qreal gMidY = gravY + (hiRes ? 10.0 : 8.0);
+
+            // Downward arrow icon
+            p.setPen(QPen(QColor(216, 228, 240), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.drawLine(QPointF(gx + 4.0, gMidY - 5.0), QPointF(gx + 4.0, gMidY + 5.0));
+            p.drawLine(QPointF(gx + 1.0, gMidY + 2.0), QPointF(gx + 4.0, gMidY + 5.0));
+            p.drawLine(QPointF(gx + 7.0, gMidY + 2.0), QPointF(gx + 4.0, gMidY + 5.0));
+            gx += arrowW;
+
+            p.setFont(gLabelF);
+            auto drawGSeg = [&](const QString& s, const QColor& c) {
+                qreal sw = gfm.horizontalAdvance(s);
+                p.setPen(c);
+                p.drawText(QRectF(gx, gravY, sw + 4.0, hiRes ? 20.0 : 16.0), Qt::AlignLeft | Qt::AlignVCenter, s);
+                gx += sw;
+            };
+            drawGSeg(gPre, QColor(178, 196, 216));
+            drawGSeg(gVal, QColor(244, 248, 255));
+            drawGSeg(gTag, toQColor(stage.gravityTagColor));
+
+            // Thin horizontal divider
+            const qreal divY = gravY + (hiRes ? 28.0 : 22.0);
+            p.setPen(QPen(QColor(54, 72, 96, 170), 1.0));
+            p.drawLine(QPointF(x + padX, divY), QPointF(x + m_cardW - padX, divY));
+
+            // Difficulty row with 5 crisp stars
+            const qreal diffY = divY + (hiRes ? 10.0 : 7.0);
+            const qreal diffH = hiRes ? 22.0 : 18.0;
+            p.setFont(makeUiFont(hiRes ? 12 : 10, true, false));
+            p.setPen(QColor(178, 196, 216));
+            p.drawText(QRectF(x + padX + 4.0, diffY, 110.0, diffH), Qt::AlignLeft | Qt::AlignVCenter, "DIFFICULTY:");
+
+            const qreal starR = hiRes ? 6.2 : 5.0;
+            const qreal starStep = hiRes ? 18.0 : 14.5;
+            const qreal starsStartX = cardCx + (hiRes ? 14.0 : 10.0);
+            const qreal starCy = diffY + diffH * 0.5;
+            for (int s = 0; s < 5; ++s) {
+                QPolygonF starPoly;
+                qreal scx = starsStartX + s * starStep;
+                for (int k = 0; k < 10; ++k) {
+                    qreal sr = (k % 2 == 0) ? starR : starR * 0.44;
+                    qreal ang = -1.57079632679 + k * 0.62831853071;
+                    starPoly << QPointF(scx + std::cos(ang) * sr, starCy + std::sin(ang) * sr);
+                }
+                bool filled = (s < stage.difficultyStars);
+                p.setPen(QPen(filled ? QColor(255, 160, 0) : QColor(78, 96, 118), 1.0));
+                p.setBrush(filled ? QBrush(QColor(255, 198, 24)) : QBrush(QColor(34, 46, 62)));
+                p.drawPolygon(starPoly);
+            }
+
+            // Checkpoint / Stage Cleared Inset Box
+            const int cpCleared = profile.getStageCheckpointProgress(stage.id);
+            const bool completed = profile.isStageCompleted(stage.id);
+            const qreal boxY = diffY + diffH + (hiRes ? 10.0 : 7.0);
+            const qreal boxH = hiRes ? 80.0 : 62.0;
+            const QRectF progR(x + padX, boxY, innerW, boxH);
+
+            p.setBrush(QColor(11, 18, 28, 225));
+            p.setPen(QPen(QColor(56, 76, 102, 200), 1.2));
+            p.drawRoundedRect(progR, 8.0, 8.0);
+
+            if (completed) {
+                // Green checkmark + "STAGE CLEARED (5/5)"
+                QFont cf = makeUiFont(hiRes ? 13 : 10, true, false);
+                p.setFont(cf);
+                QFontMetrics cfm(cf);
+                const QString clrTxt = "STAGE CLEARED ";
+                const QString cntTxt = "(5/5)";
+                const qreal chkSz = hiRes ? 14.0 : 11.0;
+                const qreal totalCW = chkSz + 6.0 + cfm.horizontalAdvance(clrTxt + cntTxt);
+                qreal cx0 = cardCx - totalCW * 0.5;
+                qreal cy0 = boxY + (hiRes ? 18.0 : 14.0);
+
+                // Green circle checkmark
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(34, 197, 94));
+                p.drawEllipse(QPointF(cx0 + chkSz * 0.5, cy0), chkSz * 0.5, chkSz * 0.5);
+                p.setPen(QPen(QColor(10, 22, 14), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                p.drawLine(QPointF(cx0 + chkSz * 0.24, cy0), QPointF(cx0 + chkSz * 0.44, cy0 + chkSz * 0.22));
+                p.drawLine(QPointF(cx0 + chkSz * 0.44, cy0 + chkSz * 0.22), QPointF(cx0 + chkSz * 0.78, cy0 - chkSz * 0.22));
+
+                qreal tx0 = cx0 + chkSz + 6.0;
+                qreal wClr = cfm.horizontalAdvance(clrTxt);
+                p.setPen(QColor(52, 224, 114));
+                p.drawText(QRectF(tx0, boxY + (hiRes ? 8.0 : 5.0), wClr + 4.0, hiRes ? 20.0 : 16.0), Qt::AlignLeft | Qt::AlignVCenter, clrTxt);
+                p.setPen(QColor(240, 246, 252));
+                p.drawText(QRectF(tx0 + wClr, boxY + (hiRes ? 8.0 : 5.0), 50.0, hiRes ? 20.0 : 16.0), Qt::AlignLeft | Qt::AlignVCenter, cntTxt);
+
+                // 5 Gold Stars centered below
+                const qreal bigStarR = hiRes ? 8.0 : 6.4;
+                const qreal bigStep = hiRes ? 24.0 : 19.0;
+                const qreal bsStartX = cardCx - 2.0 * bigStep;
+                const qreal bsY = boxY + (hiRes ? 54.0 : 42.0);
+                for (int s = 0; s < 5; ++s) {
+                    QPolygonF starPoly;
+                    qreal scx = bsStartX + s * bigStep;
+                    for (int k = 0; k < 10; ++k) {
+                        qreal sr = (k % 2 == 0) ? bigStarR : bigStarR * 0.44;
+                        qreal ang = -1.57079632679 + k * 0.62831853071;
+                        starPoly << QPointF(scx + std::cos(ang) * sr, bsY + std::sin(ang) * sr);
+                    }
+                    p.setPen(QPen(QColor(240, 148, 0), 1.1));
+                    p.setBrush(QColor(255, 204, 24));
+                    p.drawPolygon(starPoly);
+                }
+            } else {
+                // Flag icon + "CHECKPOINTS: X / 5"
+                QFont cf = makeUiFont(hiRes ? 13 : 10, true, false);
+                p.setFont(cf);
+                QFontMetrics cfm(cf);
+                const QString cpPre = "CHECKPOINTS: ";
+                const QString cpVal = QString("%1 / 5").arg(cpCleared);
+                const qreal flgW = hiRes ? 14.0 : 11.0;
+                const qreal totalCW = flgW + 6.0 + cfm.horizontalAdvance(cpPre + cpVal);
+                qreal cx0 = cardCx - totalCW * 0.5;
+                qreal flgY = boxY + (hiRes ? 12.0 : 8.0);
+                drawCheckeredFlagVector(p, cx0, flgY, flgW, hiRes ? 9.0 : 7.0, true);
+
+                qreal tx0 = cx0 + flgW + 6.0;
+                qreal wPre = cfm.horizontalAdvance(cpPre);
+                p.setPen(QColor(216, 228, 240));
+                p.drawText(QRectF(tx0, boxY + (hiRes ? 8.0 : 5.0), wPre + 4.0, hiRes ? 20.0 : 16.0), Qt::AlignLeft | Qt::AlignVCenter, cpPre);
+                p.setPen(QColor(255, 196, 36));
+                p.drawText(QRectF(tx0 + wPre, boxY + (hiRes ? 8.0 : 5.0), 60.0, hiRes ? 20.0 : 16.0), Qt::AlignLeft | Qt::AlignVCenter, cpVal);
+
+                // 5 Chunky Rounded Pill Segments
+                const qreal barPad = hiRes ? 22.0 : 16.0;
+                const qreal barW = innerW - barPad * 2.0;
+                const qreal barH = hiRes ? 15.0 : 12.0;
+                const qreal barY = boxY + (hiRes ? 44.0 : 34.0);
+                const qreal segGap = hiRes ? 6.0 : 5.0;
+                const qreal segW = (barW - 4.0 * segGap) / 5.0;
+                for (int s = 0; s < 5; ++s) {
+                    QRectF sr(x + padX + barPad + s * (segW + segGap), barY, segW, barH);
+                    if (s < cpCleared) {
+                        QLinearGradient sg(sr.topLeft(), sr.bottomLeft());
+                        sg.setColorAt(0.0, QColor(92, 242, 118));
+                        sg.setColorAt(1.0, QColor(28, 178, 64));
+                        p.setBrush(sg);
+                        p.setPen(QPen(QColor(148, 255, 166, 200), 1.0));
+                    } else {
+                        p.setBrush(QColor(24, 36, 52));
+                        p.setPen(QPen(QColor(52, 70, 92), 1.0));
+                    }
+                    p.drawRoundedRect(sr, 4.0, 4.0);
+                }
+            }
+
+            // Record Row: Trophy Icon + "RECORD: 575 m"
+            const float rec = profile.getRecordDistance(stage.id);
+            const QString recPre = "RECORD: ";
+            const QString recVal = QString::fromStdString(UIComponents::formatNumber(static_cast<int64_t>(rec))) + " m";
+            QFont recPreF = makeUiFont(hiRes ? 14 : 11, true, false);
+            QFont recValF = makeUiFont(hiRes ? 17 : 13, true, false);
+            QFontMetrics rpfm(recPreF);
+            QFontMetrics rvfm(recValF);
+            const qreal trophySz = hiRes ? 18.0 : 14.0;
+            const qreal totalRW = trophySz + 8.0 + rpfm.horizontalAdvance(recPre) + rvfm.horizontalAdvance(recVal);
+            const qreal recY = boxY + boxH + (hiRes ? 14.0 : 10.0);
+            const qreal recH = hiRes ? 28.0 : 22.0;
+            qreal rx = cardCx - totalRW * 0.5;
+
+            drawTrophyIcon(p, rx + trophySz * 0.5, recY + recH * 0.5, trophySz);
+            rx += trophySz + 8.0;
+
+            p.setFont(recPreF);
+            p.setPen(QColor(200, 214, 230));
+            qreal wRPre = rpfm.horizontalAdvance(recPre);
+            p.drawText(QRectF(rx, recY, wRPre + 4.0, recH), Qt::AlignLeft | Qt::AlignVCenter, recPre);
+            rx += wRPre;
+
+            p.setFont(recValF);
+            p.setPen(QColor(255, 198, 36));
+            p.drawText(QRectF(rx, recY, rvfm.horizontalAdvance(recVal) + 8.0, recH), Qt::AlignLeft | Qt::AlignVCenter, recVal);
+
+            // Unlock status & Action Button
+            const bool unlocked = m_multiplayerFlow || profile.isStageUnlocked(stage.id);
+            auto& btn = m_btnStageAction[idx];
+            if (unlocked) {
+                btn.setText(m_multiplayerFlow ? "2P RACE" : "PLAY");
+                btn.setBaseColor(Theme::GREEN_GAS);
+                btn.setEnabled(true);
+            } else {
+                int cost = profile.getStageUnlockCost(stage.id);
+                bool canAfford = (profile.coins() >= cost);
+                btn.setText("UNLOCK $" + UIComponents::formatNumber(cost));
+                btn.setBaseColor(canAfford ? Theme::GOLD : 0xFF37474F);
+                btn.setEnabled(canAfford);
+
+                p.setFont(makeUiFont(hiRes ? 10 : 9, false, false));
+                p.setPen(QColor(152, 172, 194));
+                QString reqHint = "(" + QString::fromStdString(stage.unlockRequirement) + ")";
+                p.drawText(QRectF(x + padX, btn.y() - (hiRes ? 18.0 : 14.0), innerW, 14.0), Qt::AlignCenter, reqHint);
+            }
+
+            drawPlayActionButton(p, btn, unlocked, hiRes);
         }
-
-        btn.setPosition(x + 14, btnY);
-        btn.setSize(cardW - 28, btnH);
-        btn.render(fb, 2);
     }
 }
 

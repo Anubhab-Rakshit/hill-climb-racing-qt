@@ -46,6 +46,8 @@ struct ResolutionLayout {
     int height;
     HUD hudWidget;
     MinimapRadar minimapWidget;
+    StageSelectScreen stageSelectWidget;
+    GarageScreen garageWidget;
 
     ResolutionLayout(int w, int h)
         : width(w), height(h)
@@ -54,6 +56,8 @@ struct ResolutionLayout {
         int miniW = 440;
         int miniH = 26;
         minimapWidget.setDimensions((w - miniW) / 2, 10, miniW, miniH);
+        stageSelectWidget.setDimensions(w, h);
+        garageWidget.setDimensions(w, h);
     }
 
     Rect screenRect() const {
@@ -144,21 +148,12 @@ struct ResolutionLayout {
     };
 
     std::vector<StageCardAndButton> getStageCardsAndButtons() const {
-        int cardW = (width >= 1200) ? 320 : 270;
-        int cardGap = (width >= 1200) ? 30 : 20;
-        int totalCardsW = 3 * cardW + 2 * cardGap;
-        int startX = (width - totalCardsW) / 2;
-        int cardY = (height >= 700) ? 108 : 88;
-        int cardH = (height >= 700) ? 460 : 405;
-        int btnW = cardW - 28;
-        int btnH = (height >= 700) ? 42 : 40;
-        int btnY = cardY + cardH - btnH - 10;
-
         std::vector<StageCardAndButton> result;
         for (int i = 0; i < 3; ++i) {
-            int x = startX + i * (cardW + cardGap);
-            Rect card = {x, cardY, cardW, cardH};
-            Rect button = {x + 14, btnY, btnW, btnH};
+            Rect card = {stageSelectWidget.cardX(i), stageSelectWidget.cardY(),
+                         stageSelectWidget.cardWidth(), stageSelectWidget.cardHeight()};
+            const auto& btn = stageSelectWidget.stageButton(i);
+            Rect button = {btn.x(), btn.y(), btn.width(), btn.height()};
             result.push_back({card, button});
         }
         return result;
@@ -166,45 +161,35 @@ struct ResolutionLayout {
 
     // Garage Header Panel and Coin Badge
     Rect getGarageHeaderPanel() const {
-        int cx = width / 2;
-        int headW = (width >= 1200) ? 350 : 280;
-        int headX = cx - headW / 2;
-        return {headX, 12, headW, 34};
+        return {garageWidget.headerX(), garageWidget.headerY(),
+                garageWidget.headerWidth(), garageWidget.headerHeight()};
     }
 
     Rect getGarageCoinBadge() const {
-        int coinBoxW = 155;
-        int coinBoxH = 34;
-        int coinBoxX = width - 335;
-        return {coinBoxX, 12, coinBoxW, coinBoxH};
+        return {garageWidget.coinBadgeX(), garageWidget.coinBadgeY(),
+                garageWidget.coinBadgeWidth(), garageWidget.coinBadgeHeight()};
     }
 
     // Garage Key Buttons
     std::vector<Rect> getGarageButtons() const {
+        auto toRect = [](const RetroButton& b) {
+            return Rect{b.x(), b.y(), b.width(), b.height()};
+        };
         std::vector<Rect> btns;
-        btns.push_back({20, 14, 110, 36});           // Back
-        btns.push_back({width - 170, 14, 160, 36});   // Drive
-
-        int cx = width / 2;
-        btns.push_back({cx - 240, 52, 36, 32});      // Prev Vehicle
-        btns.push_back({cx + 80, 52, 36, 32});       // Next Vehicle
-        btns.push_back({cx + 124, 52, 136, 32});     // Unlock Vehicle
-        btns.push_back({cx - 160, 88, 30, 26});      // Prev Driver
-        btns.push_back({cx + 130, 88, 30, 26});      // Next Driver
-        btns.push_back({cx - 225, 284, 220, 28});    // Tab Powertrain
-        btns.push_back({cx + 5, 284, 220, 28});      // Tab Chassis
-
-        int cardW = 210;
-        int cardGap = 16;
-        int totalCardsW = 4 * cardW + 3 * cardGap;
-        int startX = (width - totalCardsW) / 2;
-        int cardY = 322;
-        int btnY = cardY + 128;
-        int btnW = cardW - 24;
-        int btnH = 38;
+        btns.push_back(toRect(garageWidget.backButton()));
+        btns.push_back(toRect(garageWidget.driveButton()));
+        btns.push_back(toRect(garageWidget.navVehicleButton()));
+        btns.push_back(toRect(garageWidget.navTuningButton()));
+        btns.push_back(toRect(garageWidget.navUpgradesButton()));
+        btns.push_back(toRect(garageWidget.prevVehicleButton()));
+        btns.push_back(toRect(garageWidget.nextVehicleButton()));
+        btns.push_back(toRect(garageWidget.unlockVehicleButton()));
+        btns.push_back(toRect(garageWidget.prevDriverButton()));
+        btns.push_back(toRect(garageWidget.nextDriverButton()));
+        btns.push_back(toRect(garageWidget.tabPowertrainButton()));
+        btns.push_back(toRect(garageWidget.tabChassisButton()));
         for (int i = 0; i < 4; ++i) {
-            int x = startX + i * (cardW + cardGap) + 12;
-            btns.push_back({x, btnY, btnW, btnH});
+            btns.push_back(toRect(garageWidget.upgradeButton(i)));
         }
         return btns;
     }
@@ -220,6 +205,10 @@ struct ResolutionLayout {
              hudWidget.gasPedal().width(), hudWidget.gasPedal().height()},
             {hudWidget.boostPedal().x(), hudWidget.boostPedal().y(),
              hudWidget.boostPedal().width(), hudWidget.boostPedal().height()},
+            {hudWidget.tiltLeftButton().x(), hudWidget.tiltLeftButton().y(),
+             hudWidget.tiltLeftButton().width(), hudWidget.tiltLeftButton().height()},
+            {hudWidget.tiltRightButton().x(), hudWidget.tiltRightButton().y(),
+             hudWidget.tiltRightButton().width(), hudWidget.tiltRightButton().height()},
             {hudWidget.pauseButton().x(), hudWidget.pauseButton().y(),
              hudWidget.pauseButton().width(), hudWidget.pauseButton().height()}
         };

@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QGuiApplication>
 #include <QTimer>
 #include <QDir>
 #include <iostream>
@@ -11,6 +12,7 @@
 #include "GameEngine.h"
 #include "core/AccountManager.h"
 #include "core/AchievementManager.h"
+#include "core/ProfileManager.h"
 #include "physics/TerrainConfig.h"
 #include "physics/Box2DPhysics.h"
 #include "Sprite.h"
@@ -39,7 +41,23 @@ int main(int argc, char *argv[]) {
     app.setApplicationName("HillClimbRacingQt");
     app.setOrganizationName("HillClimbQtTeam");
 
-    Core::GameEngine engine;
+    bool preferGpu = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg(argv[i]);
+        if (arg == "--gpu" || arg == "--enable-gpu") {
+            preferGpu = true;
+        }
+    }
+
+    Core::GameEngine engine(nullptr, preferGpu);
+
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, &app,
+                     [&engine](Qt::ApplicationState state) {
+                         if (state != Qt::ApplicationActive) {
+                             Core::AccountManager::instance().flushSaveNow();
+                             engine.stateManager().profile().flushSaveNow();
+                         }
+                     });
 
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "--test-ui-layout" || std::string(argv[i]) == "--ui-layout-test") {
@@ -3132,7 +3150,11 @@ int main(int argc, char *argv[]) {
         return app.exec();
     }
 
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    engine.showFullScreen();
+#else
     engine.show();
+#endif
     engine.start();
 
     return app.exec();

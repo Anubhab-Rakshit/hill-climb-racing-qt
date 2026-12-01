@@ -2,6 +2,8 @@
 
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QTouchEvent>
+#include <map>
 
 namespace Core {
 
@@ -54,6 +56,7 @@ public:
     void onMouseMove(QMouseEvent* event, int virtualW, int virtualH, int widgetW, int widgetH);
     void onMousePress(QMouseEvent* event, int virtualW, int virtualH, int widgetW, int widgetH);
     void onMouseRelease(QMouseEvent* event, int virtualW, int virtualH, int widgetW, int widgetH);
+    void onTouchEvent(QTouchEvent* event, int virtualW, int virtualH, int widgetW, int widgetH);
 
     const State& state() const { return m_state; }
     State& state() { return m_state; }
@@ -65,8 +68,14 @@ public:
 private:
     State m_state;
     std::function<void(int, const std::string&)> m_keyTypedCallback;
+    PlayerControls m_keyP1;
+    PlayerControls m_keyP2;
+    PlayerControls m_touchControls;
+    std::map<int, QPointF> m_touchPoints;
+    std::map<int, QPointF> m_touchStartPoints;
 
     void updateCombinedInputs();
+    void updateTouchControls();
 };
 
 } // namespace Core

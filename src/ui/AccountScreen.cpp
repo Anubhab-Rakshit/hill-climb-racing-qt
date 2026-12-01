@@ -5,6 +5,7 @@
 #include <QKeyEvent>
 #include <cmath>
 #include <algorithm>
+#include <cctype>
 
 namespace UI {
 
@@ -198,7 +199,7 @@ void AccountScreen::onKeyPress(int key, const std::string& text) {
     }
 
     // Text characters
-    if (!text.empty() && (std::isalnum(text[0]) || text[0] == '_' || text[0] == '-')) {
+    if (!text.empty() && (std::isalnum(static_cast<unsigned char>(text[0])) || text[0] == '_' || text[0] == '-')) {
         if (m_activeInputIndex == 0 && m_usernameInput.length() < 16) {
             m_usernameInput += text[0];
         } else if (m_activeInputIndex == 1 && m_passwordInput.length() < 20) {

@@ -27,7 +27,7 @@ void Camera::reset(const Physics::Vec2& pos) {
     m_zoom = m_compactMode ? 33.0f : 44.0f;
     m_prevZoom = m_zoom;
     m_trauma = 0.0f;
-    m_renderAlpha = 1.0f;
+    m_renderAlpha.store(1.0f, std::memory_order_release);
 }
 
 void Camera::addTrauma(float amount) {
@@ -69,19 +69,19 @@ void Camera::update(float dt, const Physics::Vec2& targetPos, float targetSpeedX
 }
 
 float Camera::x() const {
-    float a = m_renderAlpha;
+    float a = m_renderAlpha.load(std::memory_order_acquire);
     return (m_prevPos.x + (m_pos.x - m_prevPos.x) * a) +
            (m_prevShakeOffset.x + (m_shakeOffset.x - m_prevShakeOffset.x) * a);
 }
 
 float Camera::y() const {
-    float a = m_renderAlpha;
+    float a = m_renderAlpha.load(std::memory_order_acquire);
     return (m_prevPos.y + (m_pos.y - m_prevPos.y) * a) +
            (m_prevShakeOffset.y + (m_shakeOffset.y - m_prevShakeOffset.y) * a);
 }
 
 float Camera::zoom() const {
-    return m_prevZoom + (m_zoom - m_prevZoom) * m_renderAlpha;
+    return m_prevZoom + (m_zoom - m_prevZoom) * m_renderAlpha.load(std::memory_order_acquire);
 }
 
 Physics::Vec2 Camera::worldToScreen(const Physics::Vec2& world) const {
