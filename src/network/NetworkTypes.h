@@ -24,7 +24,8 @@ enum class PacketType : uint8_t {
     GRAND_PRIX_NEXT_ROUND,
     DISCONNECT,
     REMATCH,
-    RETURN_TO_LOBBY
+    RETURN_TO_LOBBY,
+    PAUSE_STATE
 };
 
 struct PlayerLobbyInfo {

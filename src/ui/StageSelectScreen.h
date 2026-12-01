@@ -12,9 +12,9 @@
 namespace UI {
 
 /**
- * @brief Stage & Biome Selection Screen with Checkpoint Progression.
- * Supports browsing 9 unique biomes with rich scenic previews, checkpoint completion badges,
- * active card selection highlight, and dual unlock paths (via stage completion or coin economy).
+ * @brief Stage & Biome Selection Screen for Unlimited Mode.
+ * Supports browsing the 6 core biomes with rich scenic previews, checkpoint completion badges,
+ * active card selection highlight, and dual unlock paths (via progression or coin economy).
  */
 class StageSelectScreen {
 public:
@@ -35,25 +35,25 @@ public:
     void render(Graphics::Framebuffer& fb, const Core::ProfileManager& profile);
 
     int currentPage() const { return m_page; }
-    void setPage(int p) { m_page = (p < 0) ? 0 : (p > 2) ? 2 : p; }
+    void setPage(int p) { m_page = std::clamp(p, 0, 1); }
     int selectedLevel() const { return m_selectedLevel; }
     void setSelectedLevel(int level) { m_selectedLevel = std::clamp(level, 1, 5); }
     int selectedStageIndex() const { return m_selectedStageIdx; }
-    void setSelectedStageIndex(int idx) { m_selectedStageIdx = std::clamp(idx, 0, 8); }
+    void setSelectedStageIndex(int idx) { m_selectedStageIdx = std::clamp(idx, 0, 5); }
 
     // Layout geometry accessors (used by UILayoutRegression)
     int cardX(int col) const;
     int cardY() const { return m_cardY; }
     int cardWidth() const { return m_cardW; }
     int cardHeight() const { return m_cardH; }
-    const RetroButton& stageButton(int idx) const { return m_btnStageAction[std::clamp(idx, 0, 8)]; }
+    const RetroButton& stageButton(int idx) const { return m_btnStageAction[std::clamp(idx, 0, 5)]; }
 
 private:
     int m_width;
     int m_height;
     float m_animTime;
-    int m_page; // 0 = stages 0..2, 1 = stages 3..5, 2 = stages 6..8
-    int m_selectedStageIdx = 1; // Default highlighted card (Desert on page 0)
+    int m_page; // 0 = stages 0..2, 1 = stages 3..5
+    int m_selectedStageIdx = 0; // Default highlighted card (Countryside)
     int m_hoveredCardCol = -1;
     bool m_multiplayerFlow = false;
 
@@ -67,12 +67,10 @@ private:
     RetroButton m_btnBack;
     RetroButton m_btnPrevPage;
     RetroButton m_btnNextPage;
-    RetroButton m_btnPrevLevel;
-    RetroButton m_btnNextLevel;
-    int m_selectedLevel = 1;
+    int m_selectedLevel = 0;
 
-    // 9 Stage Select Buttons
-    RetroButton m_btnStageAction[9];
+    // 6 Stage Select Buttons
+    RetroButton m_btnStageAction[6];
 
     std::function<void(const std::string& stageId, int level)> m_onSelectStage;
 

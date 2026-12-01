@@ -57,6 +57,7 @@ void Terrain::setTestIncline(float angleDeg) {
     }
     resetDeformation();
     m_items.clear();
+    m_hazards.clear();
     m_milestones.clear();
 }
 
@@ -281,6 +282,7 @@ void Terrain::collectItem(size_t index) {
 
 void Terrain::spawnItems() {
     m_items.clear();
+    m_hazards.clear();
     m_milestones.clear();
 
     // 1. Spawn Checkpoint Gates & Milestones
@@ -412,6 +414,84 @@ void Terrain::spawnItems() {
         coin.value = (coin.type == ItemType::COIN_GOLD) ? 100 : (coin.type == ItemType::COIN_SILVER) ? 25 : 5;
         coin.collected = false;
         m_items.push_back(coin);
+    }
+
+    // 4. Biome-Specific Dynamic Hazards (starting cleanly past spawn / smoke-test zones >= 160m)
+    auto nearFuelOrCp = [&](float hx) {
+        for (const auto& it : m_items) {
+            if (it.type == ItemType::FUEL_CANISTER && std::abs(it.position.x - hx) < 10.0f) return true;
+        }
+        for (const auto& cp : m_spec.checkpoints) {
+            if (std::abs(cp.distance - hx) < 14.0f) return true;
+        }
+        return false;
+    };
+
+    if (m_biomeId == "volcano") {
+        // Periodic vertical magma eruptions that char vehicles
+        float vx = 175.0f;
+        int idx = 0;
+        while (vx < 4920.0f) {
+            if (!nearFuelOrCp(vx)) {
+                TerrainHazard h;
+                h.type = HazardType::VOLCANO_ERUPTION;
+                h.x = vx;
+                h.width = 2.6f;
+                h.height = 5.5f;
+                h.cyclePeriod = 4.6f + static_cast<float>(idx % 3) * 0.65f;
+                h.phaseOffset = static_cast<float>((idx * 17) % 10) * 0.45f;
+                m_hazards.push_back(h);
+            }
+            vx += 145.0f + static_cast<float>((idx * 37) % 55);
+            ++idx;
+        }
+    } else if (m_biomeId == "neon") {
+        // Hardest track: probabilistic spikes & thunder strikes along synth highway
+        float hx = 165.0f;
+        int idx = 0;
+        while (hx < 4920.0f) {
+            uint32_t hash = static_cast<uint32_t>(idx * 2654435761u) ^ 0x4E30FFu;
+            if (!nearFuelOrCp(hx)) {
+                TerrainHazard h;
+                bool isThunder = ((hash & 1u) != 0u);
+                h.type = isThunder ? HazardType::NEON_THUNDER : HazardType::NEON_SPIKES;
+                h.x = hx;
+                h.width = isThunder ? 2.8f : 2.1f;
+                h.height = isThunder ? 10.0f : 0.95f;
+                h.cyclePeriod = isThunder ? (3.8f + static_cast<float>((hash >> 3) % 4) * 0.55f) : 1.0f;
+                h.phaseOffset = static_cast<float>((hash >> 7) % 12) * 0.35f;
+                m_hazards.push_back(h);
+            }
+            hx += 95.0f + static_cast<float>((hash >> 11) % 65);
+            ++idx;
+        }
+    } else if (m_biomeId == "lanka") {
+        // Concatenated Lanka zones: Volcano eruptions (1200..1600m) + Cyber Citadel hazards (1600..1980m)
+        for (float x = 1240.0f; x < 1580.0f; x += 135.0f) {
+            if (!nearFuelOrCp(x)) {
+                TerrainHazard h;
+                h.type = HazardType::VOLCANO_ERUPTION;
+                h.x = x;
+                h.width = 2.6f;
+                h.height = 5.5f;
+                h.cyclePeriod = 4.8f;
+                h.phaseOffset = std::fmod(x * 0.01f, 3.0f);
+                m_hazards.push_back(h);
+            }
+        }
+        for (float x = 1640.0f; x < 1970.0f; x += 110.0f) {
+            if (!nearFuelOrCp(x)) {
+                TerrainHazard h;
+                bool isThunder = (static_cast<int>(x) % 220 < 110);
+                h.type = isThunder ? HazardType::NEON_THUNDER : HazardType::NEON_SPIKES;
+                h.x = x;
+                h.width = isThunder ? 2.8f : 2.1f;
+                h.height = isThunder ? 10.0f : 0.95f;
+                h.cyclePeriod = isThunder ? 4.2f : 1.0f;
+                h.phaseOffset = std::fmod(x * 0.02f, 2.5f);
+                m_hazards.push_back(h);
+            }
+        }
     }
 }
 

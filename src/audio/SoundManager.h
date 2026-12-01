@@ -37,7 +37,12 @@ enum class MusicTrack {
     RACE_DESERT,
     RACE_MOUNTAIN,
     RACE_MOON,
-    GAME_OVER
+    GAME_OVER,
+    CLASSIC_HCR,
+    NEON_THEME,
+    DOOM_CLASSIC,
+    MARIO_BROS,
+    SILENT_HILL
 };
 
 /**
@@ -72,6 +77,7 @@ public:
     void playLandingSoft(float intensity = 1.0f);
     void playLandingHard(float intensity = 1.0f);
     void playJumpTakeoff();
+    void playAreYouReady();
 
     // Volume Controls (Master, Music, SFX)
     float masterVolume() const { return m_masterVolume; }
@@ -241,8 +247,12 @@ private:
 
     std::unique_ptr<QMediaPlayer> m_menuMusicPlayer;
     std::unique_ptr<QMediaPlayer> m_raceMusicPlayer;
+    std::unique_ptr<QMediaPlayer> m_introPlayer;
     std::unique_ptr<QAudioOutput> m_menuAudioOut;
     std::unique_ptr<QAudioOutput> m_raceAudioOut;
+    std::unique_ptr<QAudioOutput> m_introAudioOut;
+    bool m_menuMusicIsMp3 = false;
+    bool m_raceMusicIsMp3 = false;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     std::unique_ptr<QAudioSink> m_audioSink;
 #endif

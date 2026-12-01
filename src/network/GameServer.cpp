@@ -320,6 +320,14 @@ void GameServer::processPacket(QTcpSocket* socket, const QByteArray& packetData)
         }
         broadcastPacket(packetData, socket);
     }
+    else if (type == PacketType::PAUSE_STATE) {
+        bool paused = obj["paused"].toBool(false);
+        std::string byName = obj["by"].toString().toStdString();
+        if (m_onPauseStateChanged) {
+            m_onPauseStateChanged(paused, byName);
+        }
+        broadcastPacket(packetData, socket);
+    }
 }
 
 void GameServer::updateHostTelemetry(const RemotePlayerState& hostState) {
@@ -405,6 +413,14 @@ void GameServer::broadcastNextRound(const std::string& nextBiome, int roundNumbe
     obj["type"] = static_cast<int>(PacketType::GRAND_PRIX_NEXT_ROUND);
     obj["biomeId"] = QString::fromStdString(nextBiome);
     obj["round"] = roundNumber;
+    broadcastPacket(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void GameServer::broadcastPauseState(bool paused, const std::string& byName) {
+    QJsonObject obj;
+    obj["type"] = static_cast<int>(PacketType::PAUSE_STATE);
+    obj["paused"] = paused;
+    obj["by"] = QString::fromStdString(byName);
     broadcastPacket(QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 

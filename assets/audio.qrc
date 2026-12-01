@@ -28,5 +28,11 @@
         <file alias="music/race_desert.wav">audio/music/race_desert.wav</file>
         <file alias="music/menu_music.wav">audio/music/menu_music.wav</file>
         <file alias="music/race_mountain.wav">audio/music/race_mountain.wav</file>
+        <file alias="new_music/are_you_ready.mp3">audio/new music/are-you-ready-kamenriderbuild.mp3</file>
+        <file alias="new_music/hill_climb_racing.mp3">audio/new music/hill_climb_racing.mp3</file>
+        <file alias="new_music/neon.mp3">audio/new music/neon.mp3</file>
+        <file alias="new_music/mario_bros.mp3">audio/new music/mario_bros.mp3</file>
+        <file alias="new_music/doom_classic.mp3">audio/new music/doom_classic.mp3</file>
+        <file alias="new_music/silent_hill.mp3">audio/new music/silent_hill.mp3</file>
     </qresource>
 </RCC>

@@ -696,6 +696,13 @@ struct Vehicle::Box2DVehicleSim {
         syncFromBox2D(terrain, dt);
         updateDriverRagdoll();
     }
+
+    void applyImpulse(float jx, float jy, float angImpulse) {
+        if (chassis == nullptr) return;
+        chassis->SetAwake(true);
+        chassis->ApplyLinearImpulse(b2Vec2(jx, jy), chassis->GetWorldCenter());
+        chassis->ApplyAngularImpulse(angImpulse);
+    }
 };
 
 Vehicle::Vehicle(VehicleType type, DriverType driver)
@@ -803,6 +810,8 @@ void Vehicle::reset(float startX, float startY, float startAngle) {
     m_driverDown = false;
     m_crashContactTimer = 0.0f;
     m_verticalStallTimer = 0.0f;
+    m_charTimer = 0.0f;
+    m_hazardCooldown = 0.0f;
     m_spawnGraceTimer = 3.0f;
 
     m_rearSlipSpeed = 0.0f;
@@ -836,6 +845,22 @@ void Vehicle::applyInput(float gas, float brake, float reverse, float tiltLeft, 
 
 void Vehicle::addFuel(float amount) {
     m_fuel = std::clamp(m_fuel + amount, 0.0f, 100.0f);
+}
+
+void Vehicle::applyHazardStrike(float charDuration, float fuelLoss, float verticalJolt, float spinJolt) {
+    m_charTimer = std::max(m_charTimer, charDuration);
+    m_hazardCooldown = 1.65f;
+    if (!m_infiniteFuel) {
+        m_fuel = std::max(0.0f, m_fuel - fuelLoss);
+    }
+    if (m_useBox2D && m_box2d && m_box2d->chassis != nullptr) {
+        float m = m_box2d->chassis->GetMass();
+        float I = m_box2d->chassis->GetInertia();
+        m_box2d->applyImpulse(0.0f, verticalJolt * m, spinJolt * I);
+    } else {
+        m_chassisVel.y += verticalJolt;
+        m_chassisAngularVel += spinJolt;
+    }
 }
 
 Vec2 Vehicle::driverHeadPos() const {
@@ -944,6 +969,9 @@ void Vehicle::stepBox2D(float dt, const Terrain& terrain, const Core::ProfileMan
 }
 
 void Vehicle::step(float dt, const Terrain& terrain, const Core::ProfileManager& profile) {
+    if (m_charTimer > 0.0f) m_charTimer = std::max(0.0f, m_charTimer - dt);
+    if (m_hazardCooldown > 0.0f) m_hazardCooldown = std::max(0.0f, m_hazardCooldown - dt);
+
     if (m_useBox2D) {
         stepBox2D(dt, terrain, profile);
         return;

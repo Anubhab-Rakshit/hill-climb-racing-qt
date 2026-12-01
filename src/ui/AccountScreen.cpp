@@ -10,10 +10,12 @@
 namespace UI {
 
 AccountScreen::AccountScreen()
-    : m_btnToggleMode(0, 0, 180, 36, "SWITCH TO LOGIN", 0xFF2A3A4E)
-    , m_btnSubmit(0, 0, 180, 42, "CREATE ACCOUNT", Theme::GREEN_GAS)
+    : m_btnToggleMode(0, 0, 180, 36, "CREATE ACCOUNT", 0xFF2A3A4E)
+    , m_btnSubmit(0, 0, 180, 42, "SIGN IN", Theme::GREEN_GAS)
     , m_btnGuest(0, 0, 180, 36, "PLAY AS GUEST", 0xFF37474F)
     , m_btnClose(0, 0, 100, 36, "BACK", 0xFF263238)
+    , m_btnKeepYes(0, 0, 220, 44, "YES, KEEP SIGNED IN", Theme::GREEN_GAS)
+    , m_btnKeepNo(0, 0, 220, 44, "JUST THIS SESSION", 0xFF37474F)
 {
     m_usernameInput = "SpeedRacer";
     m_passwordInput = "1234";
@@ -27,8 +29,8 @@ AccountScreen::AccountScreen()
 
     m_btnToggleMode.setOnClick([this]() {
         m_isRegisterMode = !m_isRegisterMode;
-        m_btnToggleMode.setText(m_isRegisterMode ? "SWITCH TO LOGIN" : "SWITCH TO REGISTER");
-        m_btnSubmit.setText(m_isRegisterMode ? "CREATE ACCOUNT" : "LOGIN");
+        m_btnToggleMode.setText(m_isRegisterMode ? "SIGN IN INSTEAD" : "CREATE ACCOUNT");
+        m_btnSubmit.setText(m_isRegisterMode ? "CREATE ACCOUNT" : "SIGN IN");
         m_statusMessage = "";
         m_suggestions.clear();
     });
@@ -41,7 +43,8 @@ AccountScreen::AccountScreen()
                 m_statusMessage = "ACCOUNT CREATED SUCCESSFULLY!";
                 m_statusColor = Theme::GREEN_GAS;
                 m_suggestions.clear();
-                if (m_onLoggedIn) m_onLoggedIn(m_usernameInput);
+                m_pendingUser = Core::AccountManager::instance().activeAccount()->username;
+                m_awaitingKeepPrompt = true;
             } else {
                 m_statusMessage = err;
                 m_statusColor = Theme::RED_BRAKE;
@@ -59,7 +62,8 @@ AccountScreen::AccountScreen()
                 m_statusMessage = "WELCOME BACK, " + m_usernameInput + "!";
                 m_statusColor = Theme::GREEN_GAS;
                 m_suggestions.clear();
-                if (m_onLoggedIn) m_onLoggedIn(m_usernameInput);
+                m_pendingUser = Core::AccountManager::instance().activeAccount()->username;
+                m_awaitingKeepPrompt = true;
             } else {
                 m_statusMessage = err;
                 m_statusColor = Theme::RED_BRAKE;
@@ -67,13 +71,28 @@ AccountScreen::AccountScreen()
         }
     });
 
+    m_btnKeepYes.setOnClick([this]() {
+        m_awaitingKeepPrompt = false;
+        std::string u = m_pendingUser;
+        m_pendingUser.clear();
+        if (m_onLoggedIn) m_onLoggedIn(u, true);
+    });
+
+    m_btnKeepNo.setOnClick([this]() {
+        m_awaitingKeepPrompt = false;
+        std::string u = m_pendingUser;
+        m_pendingUser.clear();
+        if (m_onLoggedIn) m_onLoggedIn(u, false);
+    });
+
     m_btnGuest.setOnClick([this]() {
         Core::AccountManager::instance().logout();
-        if (m_onLoggedIn) m_onLoggedIn("GuestRacer");
+        m_awaitingKeepPrompt = false;
+        if (m_onLoggedIn) m_onLoggedIn("GuestRacer", false);
     });
 
     m_btnClose.setOnClick([this]() {
-        if (m_onClose) m_onClose();
+        if (!m_mandatoryPreMenu && m_onClose) m_onClose();
     });
 
     setDimensions(m_width, m_height);
@@ -83,21 +102,27 @@ void AccountScreen::setDimensions(int width, int height) {
     m_width = width;
     m_height = height;
 
-    int panelW = 480;
-    int panelH = 430;
+    int panelW = 540;
+    int panelH = 440;
     int px = (m_width - panelW) / 2;
     int py = (m_height - panelH) / 2;
 
-    m_btnClose.setPosition(px + 20, py + panelH - 52);
-    m_btnToggleMode.setPosition(px + panelW / 2 - 90, py + panelH - 52);
-    m_btnSubmit.setPosition(px + panelW - 200, py + panelH - 56);
-    m_btnGuest.setPosition(px + panelW / 2 - 90, py + 230);
+    m_btnClose.setPosition(px + 24, py + panelH - 54);
+    m_btnClose.setSize(96, 38);
+    m_btnToggleMode.setPosition(px + 136, py + panelH - 54);
+    m_btnToggleMode.setSize(176, 38);
+    m_btnSubmit.setPosition(px + panelW - 212, py + panelH - 56);
+    m_btnSubmit.setSize(188, 42);
+    m_btnGuest.setPosition(px + panelW / 2 - 95, py + 234);
+    m_btnGuest.setSize(190, 38);
+    m_btnKeepYes.setPosition(px + panelW / 2 - 110, py + 178);
+    m_btnKeepNo.setPosition(px + panelW / 2 - 110, py + 236);
 
     for (int i = 0; i < 4; ++i) {
-        int sx = (i % 2 == 0) ? px + 40 : px + 250;
-        int sy = py + 320 + (i / 2) * 36;
+        int sx = (i % 2 == 0) ? px + 44 : px + 284;
+        int sy = py + 318 + (i / 2) * 36;
         m_btnSuggestions[i].setPosition(sx, sy);
-        m_btnSuggestions[i].setSize(190, 30);
+        m_btnSuggestions[i].setSize(210, 30);
     }
 }
 
@@ -106,6 +131,8 @@ void AccountScreen::setButtonSound(std::function<void()> cb) {
     m_btnSubmit.setOnSound(cb);
     m_btnGuest.setOnSound(cb);
     m_btnClose.setOnSound(cb);
+    m_btnKeepYes.setOnSound(cb);
+    m_btnKeepNo.setOnSound(cb);
     for (int i = 0; i < 4; ++i) {
         m_btnSuggestions[i].setOnSound(cb);
     }
@@ -124,10 +151,15 @@ void AccountScreen::update(float dt) {
 }
 
 void AccountScreen::onMouseMove(int px, int py) {
+    if (m_awaitingKeepPrompt) {
+        m_btnKeepYes.onMouseMove(px, py);
+        m_btnKeepNo.onMouseMove(px, py);
+        return;
+    }
     m_btnToggleMode.onMouseMove(px, py);
     m_btnSubmit.onMouseMove(px, py);
     m_btnGuest.onMouseMove(px, py);
-    m_btnClose.onMouseMove(px, py);
+    if (!m_mandatoryPreMenu) m_btnClose.onMouseMove(px, py);
     for (int i = 0; i < 4; ++i) {
         if (i < static_cast<int>(m_suggestions.size())) {
             m_btnSuggestions[i].onMouseMove(px, py);
@@ -136,10 +168,15 @@ void AccountScreen::onMouseMove(int px, int py) {
 }
 
 bool AccountScreen::onMouseDown(int px, int py) {
+    if (m_awaitingKeepPrompt) {
+        if (m_btnKeepYes.onMouseDown(px, py)) return true;
+        if (m_btnKeepNo.onMouseDown(px, py)) return true;
+        return false;
+    }
     if (m_btnToggleMode.onMouseDown(px, py)) return true;
     if (m_btnSubmit.onMouseDown(px, py)) return true;
     if (m_btnGuest.onMouseDown(px, py)) return true;
-    if (m_btnClose.onMouseDown(px, py)) return true;
+    if (!m_mandatoryPreMenu && m_btnClose.onMouseDown(px, py)) return true;
 
     for (int i = 0; i < 4; ++i) {
         if (i < static_cast<int>(m_suggestions.size())) {
@@ -148,13 +185,13 @@ bool AccountScreen::onMouseDown(int px, int py) {
     }
 
     // Input box clicking
-    int panelW = 480;
-    int panelH = 430;
+    int panelW = 540;
+    int panelH = 440;
     int panX = (m_width - panelW) / 2;
     int panY = (m_height - panelH) / 2;
 
-    int boxX = panX + 40;
-    int boxW = panelW - 80;
+    int boxX = panX + 44;
+    int boxW = panelW - 88;
 
     // Username box
     if (px >= boxX && px <= boxX + boxW && py >= panY + 90 && py <= panY + 128) {
@@ -171,10 +208,15 @@ bool AccountScreen::onMouseDown(int px, int py) {
 }
 
 void AccountScreen::onMouseUp(int px, int py) {
+    if (m_awaitingKeepPrompt) {
+        m_btnKeepYes.onMouseUp(px, py);
+        m_btnKeepNo.onMouseUp(px, py);
+        return;
+    }
     m_btnToggleMode.onMouseUp(px, py);
     m_btnSubmit.onMouseUp(px, py);
     m_btnGuest.onMouseUp(px, py);
-    m_btnClose.onMouseUp(px, py);
+    if (!m_mandatoryPreMenu) m_btnClose.onMouseUp(px, py);
     for (int i = 0; i < 4; ++i) {
         m_btnSuggestions[i].onMouseUp(px, py);
     }
@@ -212,24 +254,34 @@ void AccountScreen::render(Graphics::Framebuffer& fb) {
     // Dim background curtain
     fb.fillRect(0, 0, m_width, m_height, 0xCC060A12);
 
-    int panelW = 480;
-    int panelH = 430;
+    int panelW = 540;
+    int panelH = 440;
     int px = (m_width - panelW) / 2;
     int py = (m_height - panelH) / 2;
 
     // Center Arcade Panel
     UIComponents::drawArcadePanel(fb, px, py, panelW, panelH, 0xF40B1320, Theme::CARD_BORDER, Theme::CYAN_UPGRADE, 4, true, true);
 
+    if (m_awaitingKeepPrompt) {
+        Graphics::RasterFont::drawStringCentered(fb, px + panelW / 2, py + 42, "SIGNED IN SUCCESSFULLY!", Theme::GREEN_GAS, 2);
+        Graphics::RasterFont::drawStringCentered(fb, px + panelW / 2, py + 84, m_pendingUser, Theme::GOLD, 3);
+        Graphics::RasterFont::drawStringCentered(fb, px + panelW / 2, py + 132,
+                                                 "KEEP YOU SIGNED IN ON THIS DEVICE?", Theme::TEXT_WHITE, 1);
+        m_btnKeepYes.render(fb, 1);
+        m_btnKeepNo.render(fb, 1);
+        return;
+    }
+
     // Title
-    std::string title = m_isRegisterMode ? "CREATE RACER PROFILE" : "LOGIN TO PROFILE";
+    std::string title = m_isRegisterMode ? "CREATE RACER PROFILE" : "SIGN IN TO HILL CLIMB QT";
     Graphics::RasterFont::drawStringCentered(fb, px + panelW / 2, py + 22, title, Theme::GOLD, 2);
 
     // Subtitle
     std::string sub = m_isRegisterMode ? "Choose a unique racer callsign" : "Enter your credentials";
     Graphics::RasterFont::drawStringCentered(fb, px + panelW / 2, py + 48, sub, Theme::TEXT_MUTED, 1);
 
-    int boxX = px + 40;
-    int boxW = panelW - 80;
+    int boxX = px + 44;
+    int boxW = panelW - 88;
 
     // --- 1. USERNAME FIELD ---
     Graphics::RasterFont::drawString(fb, boxX, py + 72, "CALLSIGN / USERNAME:", Theme::TEXT_WHITE, 1);
@@ -272,7 +324,9 @@ void AccountScreen::render(Graphics::Framebuffer& fb) {
     m_btnSubmit.render(fb, 2);
     m_btnToggleMode.render(fb, 1);
     m_btnGuest.render(fb, 1);
-    m_btnClose.render(fb, 1);
+    if (!m_mandatoryPreMenu) {
+        m_btnClose.render(fb, 1);
+    }
 }
 
 } // namespace UI

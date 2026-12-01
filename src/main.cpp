@@ -1219,11 +1219,11 @@ int main(int argc, char *argv[]) {
         bool allTestsPassed = true;
 
         const auto& recipes = Physics::TrackRecipeRegistry::all();
-        if (recipes.size() != 9) {
-            std::cout << "  Recipe Count: FAIL (" << recipes.size() << ", expected 9)" << std::endl;
+        if (recipes.size() != 6) {
+            std::cout << "  Recipe Count: FAIL (" << recipes.size() << ", expected 6)" << std::endl;
             allTestsPassed = false;
         } else {
-            std::cout << "  Recipe Count: PASS (9 biomes)" << std::endl;
+            std::cout << "  Recipe Count: PASS (6 biomes)" << std::endl;
         }
 
         auto hasFeature = [](const Physics::TrackRecipe& recipe, Physics::TerrainFeature feature) {
@@ -1247,13 +1247,10 @@ int main(int argc, char *argv[]) {
         const BiomeExpectation expectations[] = {
             {"countryside", Physics::TerrainFeature::TABLETOP, Physics::SurfaceType::GRASS},
             {"desert", Physics::TerrainFeature::DUNE_CREST, Physics::SurfaceType::SAND},
-            {"arctic", Physics::TerrainFeature::ICE_SHELF, Physics::SurfaceType::ICE},
             {"mountain", Physics::TerrainFeature::ROCK_STEPS, Physics::SurfaceType::ROCK},
             {"moon", Physics::TerrainFeature::RAVINE, Physics::SurfaceType::REGOLITH},
             {"volcano", Physics::TerrainFeature::ASH_SLOPE, Physics::SurfaceType::ASH},
-            {"neon", Physics::TerrainFeature::RIDGE, Physics::SurfaceType::NEON},
-            {"super_countryside", Physics::TerrainFeature::RAVINE, Physics::SurfaceType::GRAVEL},
-            {"seasons", Physics::TerrainFeature::RIDGE, Physics::SurfaceType::MUD}
+            {"neon", Physics::TerrainFeature::RIDGE, Physics::SurfaceType::NEON}
         };
 
         for (const auto& expectation : expectations) {
@@ -2022,9 +2019,9 @@ int main(int argc, char *argv[]) {
             Core::ProfileManager upgradedProfile;
             upgradedProfile.unlockVehicle(Physics::VehicleType::OFFROADER);
             for (int u = 0; u < 8; ++u) {
-                upgradedProfile.purchaseUpgrade(Physics::VehicleType::OFFROADER, Core::ProfileManager::UPGRADE_BRAKES);
+                upgradedProfile.purchaseUpgrade(Physics::VehicleType::OFFROADER, Core::ProfileManager::UPGRADE_TIRES);
             }
-            int brakeLvl = upgradedProfile.getUpgradeLevel(Physics::VehicleType::OFFROADER, Core::ProfileManager::UPGRADE_BRAKES);
+            int brakeLvl = upgradedProfile.getUpgradeLevel(Physics::VehicleType::OFFROADER, Core::ProfileManager::UPGRADE_TIRES);
             float brakeMult = 1.0f + static_cast<float>(brakeLvl) * 0.08f;
             float holdAngleDeg = std::asin(std::min(1.0f, 0.573576f * brakeMult)) * (180.0f / 3.14159265f);
 
@@ -2179,7 +2176,7 @@ int main(int argc, char *argv[]) {
             upgradedBrakes.addCoins(250000);
             upgradedBrakes.unlockVehicle(Physics::VehicleType::OFFROADER);
             for (int u = 0; u < 12; ++u) {
-                upgradedBrakes.purchaseUpgrade(Physics::VehicleType::OFFROADER, Core::ProfileManager::UPGRADE_BRAKES);
+                upgradedBrakes.purchaseUpgrade(Physics::VehicleType::OFFROADER, Core::ProfileManager::UPGRADE_TIRES);
             }
             Physics::Terrain flat;
             flat.setTestIncline(0.0f);
@@ -2664,7 +2661,7 @@ int main(int argc, char *argv[]) {
             {"countryside", 0.50f, "Countryside at Noon (Sun, Oak/Pine Trees, Barn, Windmill)", "scratch/env_countryside_noon.png", Physics::VehicleType::OFFROADER, 40.0f, 12.0f},
             {"countryside", 0.75f, "Countryside at Sunset (Golden Sky, Warm Cast, Distant Mountains)", "scratch/env_countryside_sunset.png", Physics::VehicleType::OFFROADER, 65.0f, 25.0f},
             {"countryside", 0.05f, "Countryside at Night (Moon, Twinkling Stars, Glowing Barn, Fireflies)", "scratch/env_countryside_night.png", Physics::VehicleType::OFFROADER, 40.0f, 40.0f},
-            {"arctic", 0.05f, "Arctic at Night (Aurora Borealis, Glacial Peaks, Snow Spreading, Research Dome)", "scratch/env_arctic_night.png", Physics::VehicleType::PICKUP_TRUCK, 45.0f, 15.0f},
+            {"neon", 0.90f, "Neon Highway (Synthwave Cyber Grid & Low-G High-Grip)", "scratch/env_neon_night.png", Physics::VehicleType::SUPERCAR, 45.0f, 15.0f},
             {"desert", 0.75f, "Desert at Sunset (Saguaro Cacti, Sandstone Arches, Mesas, Drifting Dust)", "scratch/env_desert_sunset.png", Physics::VehicleType::DESERT_RAID, 50.0f, 18.0f},
             {"moon", 0.00f, "Moon Lunar Vacuum (Blue Earth, Apollo Lunar Lander, Twinkling Stars)", "scratch/env_moon_midnight.png", Physics::VehicleType::ELECTRIC_OFFROADER, 35.0f, 10.0f},
             {"mountain", 0.35f, "Mountain Morning (Alpine Foothills, Watchtower Beacon, Pine Groves, Cairns)", "scratch/env_mountain_morning.png", Physics::VehicleType::MONSTER_TRUCK, 60.0f, 14.0f},
@@ -2674,8 +2671,7 @@ int main(int argc, char *argv[]) {
             {"countryside", 0.50f, "Countryside Windmill Landmark (Rotating Sails at Noon)", "scratch/landmark_windmill_day.png", Physics::VehicleType::OFFROADER, 583.0f, 15.0f},
             {"desert", 0.75f, "Desert Natural Sandstone Arch Landmark", "scratch/landmark_desert_arch.png", Physics::VehicleType::DESERT_RAID, 8.0f, 18.0f},
             {"moon", 0.00f, "Moon Apollo Lunar Lander Landmark with Flag", "scratch/landmark_lunar_lander.png", Physics::VehicleType::ELECTRIC_OFFROADER, 8.0f, 10.0f},
-            {"mountain", 0.35f, "Mountain Alpine Watchtower Landmark", "scratch/landmark_watchtower.png", Physics::VehicleType::MONSTER_TRUCK, 8.0f, 14.0f},
-            {"arctic", 0.05f, "Arctic Geodesic Research Dome Landmark", "scratch/landmark_research_dome.png", Physics::VehicleType::PICKUP_TRUCK, 8.0f, 15.0f}
+            {"mountain", 0.35f, "Mountain Alpine Watchtower Landmark", "scratch/landmark_watchtower.png", Physics::VehicleType::MONSTER_TRUCK, 8.0f, 14.0f}
         };
 
         for (const auto& sc : scenes) {
@@ -2757,10 +2753,6 @@ int main(int argc, char *argv[]) {
 
         profile.recordStageCheckpoint("desert", 5);
         assert(profile.isStageCompleted("desert"));
-        assert(profile.isStageUnlocked("arctic"));
-
-        profile.recordStageCheckpoint("arctic", 5);
-        assert(profile.isStageCompleted("arctic"));
         assert(profile.isStageUnlocked("mountain"));
 
         profile.recordStageCheckpoint("mountain", 5);
@@ -2770,7 +2762,11 @@ int main(int argc, char *argv[]) {
         profile.recordStageCheckpoint("moon", 5);
         assert(profile.isStageCompleted("moon"));
         assert(profile.isStageUnlocked("volcano"));
-        std::cout << "[SMOKE TEST] STAGE UNLOCK CHAINING: PASSED (Countryside -> Desert -> Arctic -> Mountain -> Moon -> Volcano)!" << std::endl;
+
+        profile.recordStageCheckpoint("volcano", 5);
+        assert(profile.isStageCompleted("volcano"));
+        assert(profile.isStageUnlocked("neon"));
+        std::cout << "[SMOKE TEST] STAGE UNLOCK CHAINING: PASSED (Countryside -> Desert -> Mountain -> Moon -> Volcano -> Neon)!" << std::endl;
 
         // Reset stage unlocks back to baseline for UI inspection
         profile.recordStageCheckpoint("countryside", 2);
@@ -2798,19 +2794,19 @@ int main(int argc, char *argv[]) {
              "scratch/garage_01_offroader.png", "scratch/garage_offroader_bill.png"},
 
             {Physics::VehicleType::RALLY_CAR, Physics::DriverType::NEIL, 0,
-             {Core::ProfileManager::UPGRADE_ENGINE, Core::ProfileManager::UPGRADE_4WD},
+             {Core::ProfileManager::UPGRADE_ENGINE, Core::ProfileManager::UPGRADE_TIRES},
              "scratch/garage_02_rallycar.png", "scratch/garage_rally_neil.png"},
 
             {Physics::VehicleType::SPORTS_COUPE, Physics::DriverType::SARAH, 1,
-             {Core::ProfileManager::UPGRADE_TRANSMISSION, Core::ProfileManager::UPGRADE_DOWNFORCE},
+             {Core::ProfileManager::UPGRADE_ENGINE, Core::ProfileManager::UPGRADE_SUSPENSION},
              "scratch/garage_03_sportscoupe.png", "scratch/garage_sportscar_sarah.png"},
 
             {Physics::VehicleType::SUPERCAR, Physics::DriverType::SARAH, 1,
-             {Core::ProfileManager::UPGRADE_DOWNFORCE, Core::ProfileManager::UPGRADE_BRAKES},
+             {Core::ProfileManager::UPGRADE_ENGINE, Core::ProfileManager::UPGRADE_TIRES},
              "scratch/garage_04_supercar.png", nullptr},
 
             {Physics::VehicleType::PICKUP_TRUCK, Physics::DriverType::BOB, 0,
-             {Core::ProfileManager::UPGRADE_SUSPENSION, Core::ProfileManager::UPGRADE_CHASSIS},
+             {Core::ProfileManager::UPGRADE_SUSPENSION, Core::ProfileManager::UPGRADE_TIRES},
              "scratch/garage_05_pickuptruck.png", "scratch/garage_pickup_bob.png"},
 
             {Physics::VehicleType::MONSTER_TRUCK, Physics::DriverType::BOB, 0,
@@ -2818,19 +2814,19 @@ int main(int argc, char *argv[]) {
              "scratch/garage_06_monstertruck.png", nullptr},
 
             {Physics::VehicleType::DESERT_RAID, Physics::DriverType::BILL, 0,
-             {Core::ProfileManager::UPGRADE_SUSPENSION, Core::ProfileManager::UPGRADE_4WD},
+             {Core::ProfileManager::UPGRADE_SUSPENSION, Core::ProfileManager::UPGRADE_TIRES},
              "scratch/garage_07_desertraid.png", nullptr},
 
             {Physics::VehicleType::FORMULA_RACER, Physics::DriverType::NEIL, 1,
-             {Core::ProfileManager::UPGRADE_DOWNFORCE, Core::ProfileManager::UPGRADE_TRANSMISSION},
+             {Core::ProfileManager::UPGRADE_ENGINE, Core::ProfileManager::UPGRADE_SUSPENSION},
              "scratch/garage_08_formularacer.png", nullptr},
 
             {Physics::VehicleType::MUSCLE_CAR, Physics::DriverType::BOB, 0,
-             {Core::ProfileManager::UPGRADE_ENGINE, Core::ProfileManager::UPGRADE_TRANSMISSION},
+             {Core::ProfileManager::UPGRADE_ENGINE, Core::ProfileManager::UPGRADE_TIRES},
              "scratch/garage_09_musclecar.png", nullptr},
 
             {Physics::VehicleType::ELECTRIC_OFFROADER, Physics::DriverType::SARAH, 1,
-             {Core::ProfileManager::UPGRADE_CHASSIS, Core::ProfileManager::UPGRADE_4WD},
+             {Core::ProfileManager::UPGRADE_SUSPENSION, Core::ProfileManager::UPGRADE_ENGINE},
              "scratch/garage_10_electricoffroader.png", nullptr}
         };
 
@@ -3076,11 +3072,11 @@ int main(int argc, char *argv[]) {
             std::cout << "[SMOKE TEST] Saved scratch/gameplay_electric_moon.png" << std::endl;
         });
 
-        // 9. In-Game Drive 5: Arctic Tundra with Heavy-Duty Pickup Truck
+        // 9. In-Game Drive 5: Neon Highway with Heavy-Duty Pickup Truck
         QTimer::singleShot(5300, [&]() {
             engine.stateManager().profile().setSelectedVehicle(Physics::VehicleType::PICKUP_TRUCK);
             engine.stateManager().profile().setSelectedDriver(Physics::DriverType::BOB);
-            engine.stateManager().startRace("arctic");
+            engine.stateManager().startRace("neon");
 
             auto& p = engine.stateManager().physics();
             float startX = 70.0f;
@@ -3089,12 +3085,12 @@ int main(int argc, char *argv[]) {
             engine.stateManager().camera().reset({startX, startY});
 
             engine.input().state().gas = true;
-            std::cout << "[SMOKE TEST] Started Arctic Tundra run with Pickup Truck & Rusty Bob!" << std::endl;
+            std::cout << "[SMOKE TEST] Started Neon Highway run with Pickup Truck & Rusty Bob!" << std::endl;
         });
 
         QTimer::singleShot(5900, [&]() {
-            engine.framebuffer().getImage().save("scratch/gameplay_arctic_captured.png");
-            std::cout << "[SMOKE TEST] Saved scratch/gameplay_arctic_captured.png" << std::endl;
+            engine.framebuffer().getImage().save("scratch/gameplay_neon_captured.png");
+            std::cout << "[SMOKE TEST] Saved scratch/gameplay_neon_captured.png" << std::endl;
         });
 
         // 10. In-Game Drive 6: Inferno Peaks (Volcano) with Supercar
@@ -3149,6 +3145,8 @@ int main(int argc, char *argv[]) {
 
         return app.exec();
     }
+
+    engine.stateManager().startInteractiveEntryFlow();
 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     engine.showFullScreen();

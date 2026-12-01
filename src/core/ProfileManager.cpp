@@ -10,23 +10,13 @@ namespace Core {
 static const int BASE_UPGRADE_COST[ProfileManager::UPGRADE_COUNT] = {
     800,  // Engine
     600,  // Suspension
-    700,  // Tires
-    1200, // 4WD
-    500,  // Brakes
-    1000, // Transmission
-    900,  // Chassis
-    850   // Downforce
+    700   // Tires
 };
 
 static const char* UPGRADE_KEYS[ProfileManager::UPGRADE_COUNT] = {
     "engine",
     "suspension",
-    "tires",
-    "4wd",
-    "brakes",
-    "transmission",
-    "chassis",
-    "downforce"
+    "tires"
 };
 
 ProfileManager::ProfileManager()
@@ -42,7 +32,7 @@ ProfileManager::ProfileManager()
         }
     }
 
-    const std::vector<std::string> allStageIds = {"countryside", "desert", "arctic", "mountain", "moon", "volcano"};
+    const std::vector<std::string> allStageIds = {"countryside", "desert", "mountain", "moon", "volcano", "neon"};
     for (const auto& sId : allStageIds) {
         m_stageUnlocked[sId] = (sId == "countryside");
         m_stageRecords[sId] = (sId == "countryside") ? 450.0f : 0.0f;
@@ -67,6 +57,9 @@ void ProfileManager::addCoins(int amount) {
 }
 
 bool ProfileManager::spendCoins(int amount) {
+    if (m_isEvaluatorMode && amount > 0) {
+        return true;
+    }
     if (amount > 0 && m_coins >= amount) {
         m_coins -= amount;
         save();
@@ -128,6 +121,7 @@ int ProfileManager::getUpgradeLevel(UpgradeType type) const {
 }
 
 int ProfileManager::getUpgradeLevel(Physics::VehicleType vehicle, UpgradeType type) const {
+    if (m_isEvaluatorMode) return MAX_UPGRADE_LEVEL;
     int v = static_cast<int>(vehicle);
     int u = static_cast<int>(type);
     if (v >= 0 && v < static_cast<int>(Physics::VehicleType::COUNT) && u >= 0 && u < UPGRADE_COUNT) {
@@ -156,7 +150,7 @@ bool ProfileManager::canAffordUpgrade(UpgradeType type) const {
 bool ProfileManager::canAffordUpgrade(Physics::VehicleType vehicle, UpgradeType type) const {
     int lvl = getUpgradeLevel(vehicle, type);
     if (lvl >= MAX_UPGRADE_LEVEL) return false;
-    return m_coins >= getUpgradeCost(vehicle, type);
+    return coins() >= getUpgradeCost(vehicle, type);
 }
 
 bool ProfileManager::purchaseUpgrade(UpgradeType type) {
@@ -188,12 +182,12 @@ void ProfileManager::resetUpgradesForTesting() {
 
 float ProfileManager::getEngineTorqueMultiplier(Physics::VehicleType vehicle) const {
     int lvl = getUpgradeLevel(vehicle, UPGRADE_ENGINE);
-    return 1.0f + 0.12f * (lvl - 1);
+    return 1.0f + 0.10f * (lvl - 1);
 }
 
 float ProfileManager::getSuspensionStiffnessMultiplier(Physics::VehicleType vehicle) const {
     int lvl = getUpgradeLevel(vehicle, UPGRADE_SUSPENSION);
-    return 1.0f + 0.10f * (lvl - 1);
+    return 1.0f + 0.08f * (lvl - 1);
 }
 
 float ProfileManager::getTireGripMultiplier(Physics::VehicleType vehicle) const {
@@ -202,30 +196,28 @@ float ProfileManager::getTireGripMultiplier(Physics::VehicleType vehicle) const 
 }
 
 float ProfileManager::get4wdTorqueSplit(Physics::VehicleType vehicle) const {
-    int lvl = getUpgradeLevel(vehicle, UPGRADE_4WD);
-    float frac = static_cast<float>(lvl - 1) / static_cast<float>(MAX_UPGRADE_LEVEL - 1);
-    return 0.30f * frac;
+    (void)vehicle;
+    return 0.0f;
 }
 
 float ProfileManager::getBrakingMultiplier(Physics::VehicleType vehicle) const {
-    int lvl = getUpgradeLevel(vehicle, UPGRADE_BRAKES);
-    return 1.0f + 0.14f * (lvl - 1);
+    int lvl = getUpgradeLevel(vehicle, UPGRADE_TIRES);
+    return 1.0f + 0.10f * (lvl - 1);
 }
 
 float ProfileManager::getTransmissionMultiplier(Physics::VehicleType vehicle) const {
-    int lvl = getUpgradeLevel(vehicle, UPGRADE_TRANSMISSION);
-    return 1.0f + 0.05f * (lvl - 1);
+    int lvl = getUpgradeLevel(vehicle, UPGRADE_ENGINE);
+    return 1.0f + 0.04f * (lvl - 1);
 }
 
 float ProfileManager::getChassisMassMultiplier(Physics::VehicleType vehicle) const {
-    int lvl = getUpgradeLevel(vehicle, UPGRADE_CHASSIS);
-    // Upgraded chassis reduces dead weight up to 25%
-    return std::max(0.75f, 1.0f - 0.018f * (lvl - 1));
+    (void)vehicle;
+    return 1.0f;
 }
 
 float ProfileManager::getDownforceMultiplier(Physics::VehicleType vehicle) const {
-    int lvl = getUpgradeLevel(vehicle, UPGRADE_DOWNFORCE);
-    return 1.0f + 0.12f * (lvl - 1);
+    (void)vehicle;
+    return 1.0f;
 }
 
 float ProfileManager::getRecordDistance(const std::string& stageId) const {
@@ -242,8 +234,10 @@ void ProfileManager::recordDistance(const std::string& stageId, float distance) 
 }
 
 bool ProfileManager::isStageUnlocked(const std::string& stageId) const {
-    (void)stageId;
-    return true; // Unlocked all stages for testing
+    if (m_isEvaluatorMode) return true;
+    auto it = m_stageUnlocked.find(stageId);
+    if (it != m_stageUnlocked.end()) return it->second;
+    return false;
 }
 
 void ProfileManager::unlockStage(const std::string& stageId) {
@@ -266,18 +260,6 @@ bool ProfileManager::unlockStageWithCoins(const std::string& stageId) {
 
 void ProfileManager::setEvaluatorMode(bool b) {
     m_isEvaluatorMode = b;
-    if (m_isEvaluatorMode) {
-        m_coins = 999999;
-        for (int v = 0; v < static_cast<int>(Physics::VehicleType::COUNT); ++v) {
-            m_vehicleUnlocked[v] = true;
-            for (int u = 0; u < UPGRADE_COUNT; ++u) {
-                m_upgradeLevels[v][u] = MAX_UPGRADE_LEVEL;
-            }
-        }
-        for (const auto& bSpec : Physics::BiomeRegistry::getAllBiomes()) {
-            m_stageUnlocked[bSpec.id] = true;
-        }
-    }
 }
 
 int ProfileManager::getStageCheckpointProgress(const std::string& stageId) const {
@@ -379,7 +361,7 @@ void ProfileManager::load() {
             }
         }
 
-        const std::vector<std::string> allStageIds = {"countryside", "desert", "arctic", "mountain", "moon", "volcano"};
+        const std::vector<std::string> allStageIds = {"countryside", "desert", "mountain", "moon", "volcano", "neon"};
         for (const auto& sId : allStageIds) {
             QString recKey = QString::fromStdString("rec_" + sId);
             if (settings.contains(recKey)) {
@@ -407,9 +389,25 @@ void ProfileManager::load() {
     m_masterVolume = settings.value("vol_master", 1.0f).toFloat();
     m_musicVolume = settings.value("vol_music", 0.75f).toFloat();
     m_sfxVolume = settings.value("vol_sfx", 0.85f).toFloat();
+    m_selectedMusicTrack = std::clamp(settings.value("selected_music_track", 0).toInt(), 0, 5);
+    QString dName = settings.value("custom_driver_name", "DRIVER 01").toString().trimmed();
+    if (!dName.isEmpty()) {
+        m_customDriverName = dName.toStdString();
+    }
+    m_keepSignedIn = settings.value("auth_keep_signed_in", false).toBool();
+    m_savedAccountUser = settings.value("auth_saved_user", "").toString().trimmed().toStdString();
+    m_soloLevel = std::clamp(settings.value("solo_level", 1).toInt(), 1, 60);
+}
+
+void ProfileManager::setCustomDriverName(const std::string& name) {
+    if (!name.empty()) {
+        m_customDriverName = name.substr(0, 18);
+        save();
+    }
 }
 
 void ProfileManager::save() const {
+    if (m_isEvaluatorMode) return;
     m_saveDirty = true;
     const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -421,6 +419,7 @@ void ProfileManager::save() const {
 }
 
 void ProfileManager::flushSaveNow() const {
+    if (m_isEvaluatorMode) return;
     m_saveDirty = false;
     m_lastSaveMs = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -428,9 +427,14 @@ void ProfileManager::flushSaveNow() const {
     settings.setValue("coins", m_coins);
     settings.setValue("selected_vehicle", static_cast<int>(m_selectedVehicle));
     settings.setValue("selected_driver", static_cast<int>(m_selectedDriver));
+    settings.setValue("solo_level", m_soloLevel);
     settings.setValue("vol_master", m_masterVolume);
     settings.setValue("vol_music", m_musicVolume);
     settings.setValue("vol_sfx", m_sfxVolume);
+    settings.setValue("selected_music_track", m_selectedMusicTrack);
+    settings.setValue("custom_driver_name", QString::fromStdString(m_customDriverName));
+    settings.setValue("auth_keep_signed_in", m_keepSignedIn);
+    settings.setValue("auth_saved_user", QString::fromStdString(m_savedAccountUser));
 
     int numVehicles = static_cast<int>(Physics::VehicleType::COUNT);
     for (int v = 0; v < numVehicles; ++v) {
@@ -447,7 +451,6 @@ void ProfileManager::flushSaveNow() const {
     settings.setValue("up_engine", m_upgradeLevels[0][UPGRADE_ENGINE]);
     settings.setValue("up_suspension", m_upgradeLevels[0][UPGRADE_SUSPENSION]);
     settings.setValue("up_tires", m_upgradeLevels[0][UPGRADE_TIRES]);
-    settings.setValue("up_4wd", m_upgradeLevels[0][UPGRADE_4WD]);
 
     for (const auto& pair : m_stageRecords) {
         settings.setValue(QString::fromStdString("rec_" + pair.first), pair.second);

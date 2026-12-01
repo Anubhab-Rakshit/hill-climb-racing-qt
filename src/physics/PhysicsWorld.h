@@ -84,6 +84,7 @@ public:
     float fuelBurnMultiplier() const { return m_fuelBurnMult; }
     void setInfiniteFuel(bool inf);
     bool isInfiniteFuel() const { return m_infiniteFuel; }
+    float hazardTime() const { return m_hazardTime; }
 
     // Multiplayer Trophy Competition Configuration
     void setFinishDistance(float d) { m_finishDistance = d; }
@@ -167,6 +168,9 @@ private:
     bool m_wasAirborne1 = false;
     float m_lastAirAngle2 = 0.0f;
     bool m_wasAirborne2 = false;
+    float m_hazardTime = 0.0f;
+
+    void checkHazardCollisionsForVehicle(Vehicle& veh, bool isP1);
 };
 
 } // namespace Physics

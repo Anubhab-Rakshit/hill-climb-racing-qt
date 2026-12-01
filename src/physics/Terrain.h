@@ -4,10 +4,58 @@
 #include "SurfaceMaterial.h"
 #include "TerrainConfig.h"
 #include "TrackRecipe.h"
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
 namespace Physics {
+
+enum class HazardType {
+    VOLCANO_ERUPTION,
+    NEON_SPIKES,
+    NEON_THUNDER
+};
+
+struct TerrainHazard {
+    HazardType type = HazardType::NEON_SPIKES;
+    float x = 0.0f;
+    float width = 2.0f;
+    float height = 5.5f;
+    float cyclePeriod = 5.2f;
+    float phaseOffset = 0.0f;
+
+    void evalState(float simTime, bool& warning, bool& active, float& intensity) const {
+        warning = false;
+        active = false;
+        intensity = 0.0f;
+        if (type == HazardType::NEON_SPIKES) {
+            active = true;
+            intensity = 1.0f;
+            return;
+        }
+        float period = (cyclePeriod > 0.2f) ? cyclePeriod : 5.0f;
+        float t = std::fmod(std::max(0.0f, simTime + phaseOffset), period);
+        if (type == HazardType::VOLCANO_ERUPTION) {
+            if (t >= 1.8f && t < 3.2f) {
+                active = true;
+                float u = (t - 1.8f) / 1.4f;
+                intensity = std::sin(std::clamp(u, 0.0f, 1.0f) * 3.14159265f);
+            } else if (t >= 0.7f && t < 1.8f) {
+                warning = true;
+                intensity = (t - 0.7f) / 1.1f;
+            }
+        } else if (type == HazardType::NEON_THUNDER) {
+            if (t >= 2.5f && t < 2.9f) {
+                active = true;
+                intensity = 1.0f;
+            } else if (t >= 1.5f && t < 2.5f) {
+                warning = true;
+                intensity = (t - 1.5f) / 1.0f;
+            }
+        }
+    }
+};
 
 enum class ItemType {
     COIN_BRONZE,
@@ -80,6 +128,8 @@ public:
     const std::vector<WorldItem>& getItems() const { return m_items; }
     std::vector<WorldItem>& getItems() { return m_items; }
 
+    const std::vector<TerrainHazard>& hazards() const { return m_hazards; }
+
     const std::vector<MilestoneSign>& getMilestones() const { return m_milestones; }
     const std::vector<CheckpointInfo>& getCheckpoints() const { return m_spec.checkpoints; }
     const CheckpointInfo* getNextCheckpoint(float currentDist) const;
@@ -100,6 +150,7 @@ private:
     bool m_hasSurfaceOverride = false;
     SurfaceType m_surfaceOverride = SurfaceType::GRASS;
     std::vector<WorldItem> m_items;
+    std::vector<TerrainHazard> m_hazards;
     std::vector<MilestoneSign> m_milestones;
 
     static constexpr float DEFORM_MIN_X = -50.0f;

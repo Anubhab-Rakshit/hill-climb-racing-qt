@@ -117,28 +117,42 @@ MainMenuScreen::MainMenuScreen()
     : m_width(Theme::VIRTUAL_WIDTH)
     , m_height(Theme::VIRTUAL_HEIGHT)
     , m_animTime(0.0f)
-    , m_btnStart(540, 95, 340, 40, "RACE", Theme::GREEN_GAS)
-    , m_btnMultiplayer(540, 140, 340, 40, "LOCAL 2P RACE", 0xFFFF5722)
-    , m_btnOnline(540, 185, 340, 40, "ONLINE MULTIPLAYER", 0xFF00BCD4)
-    , m_btnGrandPrix(540, 230, 340, 40, "GRAND PRIX CHALLENGE", Theme::GOLD)
-    , m_btnGarage(540, 230, 340, 38, "GARAGE & TUNING", 0xFFFFB300)
-    , m_btnStages(540, 273, 340, 38, "STAGE SELECT", Theme::CYAN_UPGRADE)
-    , m_btnAccount(540, 316, 340, 38, "RACER PROFILE & LEVEL", 0xFF7C4DFF)
-    , m_btnAchievements(540, 359, 340, 38, "ACHIEVEMENTS", 0xFF00E5FF)
-    , m_btnEvaluator(540, 402, 340, 38, "VIP EVALUATOR MODE", 0xFF00B0FF)
-    , m_btnQuit(540, 445, 340, 34, "QUIT GAME", 0xFF2A3A4E)
+    , m_btnSolo(540, 138, 330, 38, "SOLO", Theme::GREEN_GAS)
+    , m_btnMultiplayer(540, 182, 330, 38, "MULTIPLAYER", 0xFFFF5722)
+    , m_btnUnlimited(540, 226, 330, 38, "UNLIMITED", Theme::CYAN_UPGRADE)
+    , m_btnRamayana(540, 270, 330, 38, "RAMAYANA EVENT", 0xFFE65100)
+    , m_btnAccount(14, 54, 88, 26, "PROFILE", 0xFF7C4DFF)
+    , m_btnAchievements(108, 54, 88, 26, "AWARDS", 0xFF00E5FF)
+    , m_btnSettings(202, 54, 92, 26, "SETTINGS", Theme::GOLD)
+    , m_btnQuit(868, 52, 78, 26, "QUIT", 0xFF2A3A4E)
+    , m_btnPrevVeh(110, 280, 36, 36, "<", 0xFF263238)
+    , m_btnNextVeh(390, 280, 36, 36, ">", 0xFF263238)
 {
-    m_btnStart.setKeyHint("ENTER");
+    m_btnSolo.setKeyHint("ENTER");
     m_btnMultiplayer.setKeyHint("M");
-    m_btnOnline.setKeyHint("N");
-    m_btnGrandPrix.setKeyHint("C");
-    m_btnGarage.setKeyHint("G");
-    m_btnStages.setKeyHint("S");
+    m_btnUnlimited.setKeyHint("U");
+    m_btnRamayana.setKeyHint("L");
     m_btnAccount.setKeyHint("P");
     m_btnAchievements.setKeyHint("A");
-    m_btnEvaluator.setKeyHint("E");
+    m_btnSettings.setKeyHint("O");
     m_btnQuit.setKeyHint("ESC");
+
+    auto cycleVeh = [this](int delta) {
+        int count = static_cast<int>(Physics::VehicleType::COUNT);
+        m_previewVehicleIdx = (m_previewVehicleIdx + delta + count) % count;
+        if (m_onPreviewChanged) m_onPreviewChanged(m_previewVehicleIdx);
+    };
+    m_btnPrevVeh.setOnClick([cycleVeh]() { cycleVeh(-1); });
+    m_btnNextVeh.setOnClick([cycleVeh]() { cycleVeh(1); });
+
     setDimensions(m_width, m_height);
+}
+
+void MainMenuScreen::setPreviewVehicleIndex(int idx) {
+    int count = static_cast<int>(Physics::VehicleType::COUNT);
+    if (count > 0) {
+        m_previewVehicleIdx = ((idx % count) + count) % count;
+    }
 }
 
 void MainMenuScreen::setDimensions(int width, int height) {
@@ -146,81 +160,137 @@ void MainMenuScreen::setDimensions(int width, int height) {
     m_height = height;
 
     const bool hiRes = (width >= 1200 && height >= 700);
-    int btnW = hiRes ? 430 : 330;
+    int btnW = hiRes ? 420 : 320;
     int btnX = width - btnW - (hiRes ? 30 : 24);
-    int startY = hiRes ? 112 : 84;
-    int btnH = hiRes ? 39 : 31;
-    int gap = hiRes ? 41 : 33;
+    int startY = hiRes ? 184 : 138;
+    int btnH = hiRes ? 48 : 38;
+    int gap = hiRes ? 56 : 44;
 
-    m_btnStart.setPosition(btnX, startY);
-    m_btnStart.setSize(btnW, btnH);
+    m_btnSolo.setPosition(btnX, startY);
+    m_btnSolo.setSize(btnW, btnH);
 
     m_btnMultiplayer.setPosition(btnX, startY + gap);
     m_btnMultiplayer.setSize(btnW, btnH);
 
-    m_btnOnline.setPosition(btnX, startY + gap * 2);
-    m_btnOnline.setSize(btnW, btnH);
+    m_btnUnlimited.setPosition(btnX, startY + gap * 2);
+    m_btnUnlimited.setSize(btnW, btnH);
 
-    m_btnGrandPrix.setPosition(btnX, startY + gap * 3);
-    m_btnGrandPrix.setSize(btnW, btnH);
+    m_btnRamayana.setPosition(btnX, startY + gap * 3);
+    m_btnRamayana.setSize(btnW, btnH);
 
-    m_btnGarage.setPosition(btnX, startY + gap * 4);
-    m_btnGarage.setSize(btnW, btnH);
+    // Top-left utility pills below Pilot plaque
+    int pillX = hiRes ? 20 : 14;
+    int utilY = hiRes ? 66 : 54;
+    int utilH = hiRes ? 30 : 25;
+    int utilGap = hiRes ? 8 : 6;
+    int w1 = hiRes ? 114 : 88;
+    int w2 = hiRes ? 114 : 88;
+    int w3 = hiRes ? 118 : 92;
 
-    m_btnStages.setPosition(btnX, startY + gap * 5);
-    m_btnStages.setSize(btnW, btnH);
+    m_btnAccount.setPosition(pillX, utilY);
+    m_btnAccount.setSize(w1, utilH);
+    m_btnAchievements.setPosition(pillX + w1 + utilGap, utilY);
+    m_btnAchievements.setSize(w2, utilH);
+    m_btnSettings.setPosition(pillX + w1 + w2 + utilGap * 2, utilY);
+    m_btnSettings.setSize(w3, utilH);
 
-    m_btnAccount.setPosition(btnX, startY + gap * 6);
-    m_btnAccount.setSize(btnW, btnH);
+    // Compact Top-Right Quit pill below Coin plaque
+    int quitW = hiRes ? 104 : 80;
+    m_btnQuit.setPosition(width - quitW - (hiRes ? 20 : 14), utilY);
+    m_btnQuit.setSize(quitW, utilH);
 
-    m_btnAchievements.setPosition(btnX, startY + gap * 7);
-    m_btnAchievements.setSize(btnW, btnH);
+    // Showcase Carousel Arrows flanking the hero car on the left hill
+    float hillBaseY = hiRes ? (m_height * 0.62f) : 332.0f;
+    int vehX = hiRes ? static_cast<int>(m_width * 0.285f) : 268;
+    float hillY = std::sin(vehX * 0.009f + 0.9f) * 18.0f + hillBaseY;
+    int arrowSz = hiRes ? 44 : 34;
+    int arrowY = static_cast<int>(hillY) - arrowSz - (hiRes ? 18 : 14);
+    int spread = hiRes ? 168 : 130;
 
-    m_btnEvaluator.setPosition(btnX, startY + gap * 8);
-    m_btnEvaluator.setSize(btnW, btnH);
+    m_btnPrevVeh.setPosition(vehX - spread - arrowSz, arrowY);
+    m_btnPrevVeh.setSize(arrowSz, arrowSz);
+    m_btnNextVeh.setPosition(vehX + spread, arrowY);
+    m_btnNextVeh.setSize(arrowSz, arrowSz);
 
-    m_btnQuit.setPosition(btnX, startY + gap * 9);
-    m_btnQuit.setSize(btnW, btnH);
+    m_vehHitW = spread * 2 - 12;
+    m_vehHitH = hiRes ? 120 : 94;
+    m_vehHitX = vehX - m_vehHitW / 2;
+    m_vehHitY = static_cast<int>(hillY) - m_vehHitH + 14;
+
+    const int footH = hiRes ? 38 : 30;
+    const int footY = m_height - footH;
+    const int statusCardH = hiRes ? 86 : 64;
+    const int statusCardY = footY - statusCardH - (hiRes ? 14 : 10);
+    m_cardHitX = hiRes ? 34 : 22;
+    m_cardHitW = std::min(hiRes ? 660 : 500, btnX - m_cardHitX - (hiRes ? 44 : 28));
+    m_cardHitY = statusCardY;
+    m_cardHitH = statusCardH;
 }
 
 void MainMenuScreen::onMouseMove(int px, int py) {
-    m_btnStart.onMouseMove(px, py);
+    m_btnSolo.onMouseMove(px, py);
     m_btnMultiplayer.onMouseMove(px, py);
-    m_btnOnline.onMouseMove(px, py);
-    m_btnGrandPrix.onMouseMove(px, py);
-    m_btnGarage.onMouseMove(px, py);
-    m_btnStages.onMouseMove(px, py);
+    m_btnUnlimited.onMouseMove(px, py);
+    m_btnRamayana.onMouseMove(px, py);
     m_btnAccount.onMouseMove(px, py);
     m_btnAchievements.onMouseMove(px, py);
-    m_btnEvaluator.onMouseMove(px, py);
+    m_btnSettings.onMouseMove(px, py);
     m_btnQuit.onMouseMove(px, py);
+    m_btnPrevVeh.onMouseMove(px, py);
+    m_btnNextVeh.onMouseMove(px, py);
+
+    bool inVeh = (px >= m_vehHitX && px <= m_vehHitX + m_vehHitW &&
+                  py >= m_vehHitY && py <= m_vehHitY + m_vehHitH);
+    bool inCard = (px >= m_cardHitX && px <= m_cardHitX + m_cardHitW &&
+                   py >= m_cardHitY && py <= m_cardHitY + m_cardHitH);
+    m_showcaseHovered = (inVeh || inCard);
 }
 
 bool MainMenuScreen::onMouseDown(int px, int py) {
-    if (m_btnStart.onMouseDown(px, py)) return true;
+    if (m_btnSolo.onMouseDown(px, py)) return true;
     if (m_btnMultiplayer.onMouseDown(px, py)) return true;
-    if (m_btnOnline.onMouseDown(px, py)) return true;
-    if (m_btnGrandPrix.onMouseDown(px, py)) return true;
-    if (m_btnGarage.onMouseDown(px, py)) return true;
-    if (m_btnStages.onMouseDown(px, py)) return true;
+    if (m_btnUnlimited.onMouseDown(px, py)) return true;
+    if (m_btnRamayana.onMouseDown(px, py)) return true;
     if (m_btnAccount.onMouseDown(px, py)) return true;
     if (m_btnAchievements.onMouseDown(px, py)) return true;
-    if (m_btnEvaluator.onMouseDown(px, py)) return true;
+    if (m_btnSettings.onMouseDown(px, py)) return true;
     if (m_btnQuit.onMouseDown(px, py)) return true;
+    if (m_btnPrevVeh.onMouseDown(px, py)) return true;
+    if (m_btnNextVeh.onMouseDown(px, py)) return true;
+
+    bool inVeh = (px >= m_vehHitX && px <= m_vehHitX + m_vehHitW &&
+                  py >= m_vehHitY && py <= m_vehHitY + m_vehHitH);
+    bool inCard = (px >= m_cardHitX && px <= m_cardHitX + m_cardHitW &&
+                   py >= m_cardHitY && py <= m_cardHitY + m_cardHitH);
+    if (inVeh || inCard) {
+        m_showcasePressed = true;
+        return true;
+    }
     return false;
 }
 
 void MainMenuScreen::onMouseUp(int px, int py) {
-    m_btnStart.onMouseUp(px, py);
+    m_btnSolo.onMouseUp(px, py);
     m_btnMultiplayer.onMouseUp(px, py);
-    m_btnOnline.onMouseUp(px, py);
-    m_btnGrandPrix.onMouseUp(px, py);
-    m_btnGarage.onMouseUp(px, py);
-    m_btnStages.onMouseUp(px, py);
+    m_btnUnlimited.onMouseUp(px, py);
+    m_btnRamayana.onMouseUp(px, py);
     m_btnAccount.onMouseUp(px, py);
     m_btnAchievements.onMouseUp(px, py);
-    m_btnEvaluator.onMouseUp(px, py);
+    m_btnSettings.onMouseUp(px, py);
     m_btnQuit.onMouseUp(px, py);
+    m_btnPrevVeh.onMouseUp(px, py);
+    m_btnNextVeh.onMouseUp(px, py);
+
+    if (m_showcasePressed) {
+        m_showcasePressed = false;
+        bool inVeh = (px >= m_vehHitX && px <= m_vehHitX + m_vehHitW &&
+                      py >= m_vehHitY && py <= m_vehHitY + m_vehHitH);
+        bool inCard = (px >= m_cardHitX && px <= m_cardHitX + m_cardHitW &&
+                       py >= m_cardHitY && py <= m_cardHitY + m_cardHitH);
+        if ((inVeh || inCard) && m_onOpenGarage) {
+            m_onOpenGarage(m_previewVehicleIdx);
+        }
+    }
 }
 
 void MainMenuScreen::update(float dt) {
@@ -284,9 +354,9 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
     drawPixelCloud(static_cast<int>(cloud3X), hiRes ? 255 : 192, hiRes ? 22 : 16);
 
     // 4. Parallax Mountain Layers & Scenic Rolling Hills
-    float peakBaseY = hiRes ? (m_height * 0.52f) : 282.0f;
-    float foothillBaseY = hiRes ? (m_height * 0.61f) : 330.0f;
-    float hillBaseY = hiRes ? (m_height * 0.70f) : 376.0f;
+    float peakBaseY = hiRes ? (m_height * 0.46f) : 250.0f;
+    float foothillBaseY = hiRes ? (m_height * 0.54f) : 292.0f;
+    float hillBaseY = hiRes ? (m_height * 0.62f) : 332.0f;
 
     {
         QPainter p(&fb.getImage());
@@ -365,12 +435,17 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         p.drawEllipse(QPointF(vehX, hillY + 4), 72.0, 9.0);
     }
 
+    const auto previewVehicle = static_cast<Physics::VehicleType>(
+        std::clamp(m_previewVehicleIdx, 0, static_cast<int>(Physics::VehicleType::COUNT) - 1));
+    const bool previewUnlocked = profile.isVehicleUnlocked(previewVehicle);
+    const bool previewActive = (previewVehicle == profile.selectedVehicle());
+
     Graphics::SpriteRenderer::renderGarageVehicle(fb, vehX, vy, idleBob, profile,
-                                                  profile.selectedVehicle(), profile.selectedDriver(),
+                                                  previewVehicle, profile.selectedDriver(),
                                                   /*drawLift=*/false);
 
     // Subtle idle exhaust puffs (combustion engines only)
-    if (profile.selectedVehicle() != Physics::VehicleType::ELECTRIC_OFFROADER) {
+    if (previewVehicle != Physics::VehicleType::ELECTRIC_OFFROADER) {
         float puffTimer = std::fmod(m_animTime * 2.2f, 1.0f);
         int pfx = vehX - 52 - static_cast<int>(puffTimer * 18.0f);
         int pfy = vy + 10 - static_cast<int>(puffTimer * 8.0f);
@@ -379,46 +454,120 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         fb.blendPixelFast(pfx + 1, pfy, ((pA / 2) << 24) | 0x00CFD8DC);
     }
 
-    // 6. ZONE B (RIGHT): Tactical Navigation Console & LVL Tab
+    // 6. ZONE B (RIGHT): 3-Option Navigation Console & LVL Tab
     bool isBn = Core::LocalizationManager::instance().isBengali();
-    m_btnStart.setText(isBn ? "KHELA SHURU" : "RACE");
-    m_btnMultiplayer.setText(isBn ? "STHANIYA 2P LORAI" : "LOCAL 2P RACE");
-    m_btnOnline.setText(isBn ? "ANLINE LORAI" : "ONLINE MULTIPLAYER");
-    m_btnGrandPrix.setText(isBn ? "SERADER CHALLENGE" : "GRAND PRIX CHALLENGE");
-    m_btnGarage.setText(isBn ? "GARIR KARKHANA" : "GARAGE & TUNING");
-    m_btnStages.setText(isBn ? "POHTH BACHHO" : "STAGE SELECT");
-    m_btnAccount.setText(isBn ? "PILOT PROFILE" : "RACER PROFILE & LEVEL");
-    m_btnAchievements.setText(isBn ? "SOPHOLTA" : "ACHIEVEMENTS");
-    m_btnEvaluator.setText(isBn ? "PROFESSOR BABUR PASS" : "VIP EVALUATOR MODE");
-    m_btnQuit.setText(isBn ? "BERIYE JAWA" : "QUIT GAME");
+    m_btnSolo.setText(isBn ? "EKLA KHELO" : "SOLO");
+    m_btnMultiplayer.setText(isBn ? "BANDHU DER SHATHE" : "MULTIPLAYER");
+    m_btnUnlimited.setText(isBn ? "ASHIM POTH" : "UNLIMITED");
+    m_btnAccount.setText(isBn ? "PROFILE" : "PROFILE");
+    m_btnAchievements.setText(isBn ? "SOPHOLTA" : "AWARDS");
+    m_btnSettings.setText(isBn ? "SETTINGS" : "SETTINGS");
+    m_btnQuit.setText(isBn ? "BERIYE JAWA" : "QUIT");
 
-    const int conX = m_btnStart.x();
-    const int conY = m_btnStart.y() - 4;
-    const int conW = m_btnStart.width();
-    const int conH = (m_btnQuit.y() + m_btnQuit.height()) - conY + 4;
+    const int conX = m_btnSolo.x();
+    const int conY = m_btnSolo.y() - 6;
+    const int conW = m_btnSolo.width();
+    const int conH = (m_btnRamayana.y() + m_btnRamayana.height()) - conY + 6;
 
     auto* activeAcc = Core::AccountManager::instance().activeAccount();
     int userLvl = activeAcc ? activeAcc->level : 1;
 
-    RetroButton* navBtns[10] = {
-        &m_btnStart, &m_btnMultiplayer, &m_btnOnline, &m_btnGrandPrix, &m_btnGarage,
-        &m_btnStages, &m_btnAccount, &m_btnAchievements, &m_btnEvaluator, &m_btnQuit
+    RetroButton* navBtns[4] = {
+        &m_btnSolo, &m_btnMultiplayer, &m_btnUnlimited, &m_btnRamayana
     };
 
     // Determine bottom card vertical alignment (shared between left showcase card and right fleet card)
     const int footH = hiRes ? 38 : 30;
     const int footY = m_height - footH;
     const int statusCardH = hiRes ? 86 : 64;
-    const int statusCardY = std::min(conY + conH + (hiRes ? 16 : 10), footY - statusCardH - (hiRes ? 18 : 12));
+    const int statusCardY = m_cardHitY;
 
     {
         QPainter p(&fb.getImage());
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setRenderHint(QPainter::TextAntialiasing, true);
 
-        // --- Bottom-Left Vehicle Showcase Card ---
-        const int cardX = hiRes ? 34 : 22;
-        const int cardW = std::min(hiRes ? 660 : 500, conX - cardX - (hiRes ? 44 : 28));
+        // --- Vehicle Carousel Arrows (< / >) ---
+        auto drawCarouselArrow = [&](const RetroButton& btn, bool rightArrow) {
+            const qreal pressDy = btn.isPressed() ? 1.5 : 0.0;
+            const QRectF ar(btn.x(), btn.y() + pressDy, btn.width(), btn.height());
+            QLinearGradient bg(ar.topLeft(), ar.bottomLeft());
+            bg.setColorAt(0.0, btn.isHovered() ? QColor(54, 78, 108, 240) : QColor(28, 42, 60, 225));
+            bg.setColorAt(1.0, btn.isHovered() ? QColor(32, 48, 70, 245) : QColor(14, 22, 34, 235));
+            p.setBrush(bg);
+            p.setPen(QPen(btn.isHovered() ? QColor(255, 184, 32, 240) : QColor(124, 152, 184, 210), 1.6));
+            p.drawRoundedRect(ar, 8.0, 8.0);
+
+            const qreal acx = ar.center().x();
+            const qreal acy = ar.center().y();
+            const qreal s = hiRes ? 8.0 : 6.0;
+            QPolygonF tri;
+            if (rightArrow) {
+                tri << QPointF(acx - s * 0.45, acy - s * 0.85)
+                    << QPointF(acx + s * 0.65, acy)
+                    << QPointF(acx - s * 0.45, acy + s * 0.85);
+            } else {
+                tri << QPointF(acx + s * 0.45, acy - s * 0.85)
+                    << QPointF(acx - s * 0.65, acy)
+                    << QPointF(acx + s * 0.45, acy + s * 0.85);
+            }
+            p.setPen(Qt::NoPen);
+            p.setBrush(btn.isHovered() ? QColor(255, 206, 64) : QColor(232, 242, 252));
+            p.drawPolygon(tri);
+        };
+        drawCarouselArrow(m_btnPrevVeh, false);
+        drawCarouselArrow(m_btnNextVeh, true);
+
+        // --- Top-Left Utility Pills (PROFILE, AWARDS, SETTINGS) & Top-Right QUIT Pill ---
+        auto drawUtilPill = [&](const RetroButton& btn, const QColor& accentCol, int iconKind) {
+            const qreal pressDy = btn.isPressed() ? 1.0 : 0.0;
+            const QRectF r(btn.x(), btn.y() + pressDy, btn.width(), btn.height());
+            QLinearGradient bg(r.topLeft(), r.bottomLeft());
+            bg.setColorAt(0.0, btn.isHovered() ? QColor(44, 62, 86, 242) : QColor(24, 36, 52, 228));
+            bg.setColorAt(1.0, btn.isHovered() ? QColor(22, 34, 48, 248) : QColor(12, 19, 30, 238));
+            p.setBrush(bg);
+            p.setPen(QPen(btn.isHovered() ? accentCol : QColor(96, 122, 152, 200), 1.4));
+            p.drawRoundedRect(r, 6.0, 6.0);
+
+            const qreal icx = r.left() + (hiRes ? 15.0 : 12.0);
+            const qreal icy = r.center().y();
+            p.save();
+            p.setPen(QPen(accentCol, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            if (iconKind == 0) {
+                p.setBrush(accentCol);
+                p.setPen(Qt::NoPen);
+                p.drawEllipse(QPointF(icx, icy - 2.2), 2.5, 2.5);
+                p.drawChord(QRectF(icx - 4.8, icy + 0.4, 9.6, 7.6), 0, 180 * 16);
+            } else if (iconKind == 1) {
+                p.drawEllipse(QPointF(icx, icy - 1.2), 3.6, 3.6);
+                p.drawLine(QPointF(icx - 1.8, icy + 2.2), QPointF(icx - 2.8, icy + 5.2));
+                p.drawLine(QPointF(icx + 1.8, icy + 2.2), QPointF(icx + 2.8, icy + 5.2));
+            } else if (iconKind == 2) {
+                p.drawEllipse(QPointF(icx, icy), 3.4, 3.4);
+                p.drawLine(QPointF(icx - 5.2, icy), QPointF(icx - 3.6, icy));
+                p.drawLine(QPointF(icx + 3.6, icy), QPointF(icx + 5.2, icy));
+                p.drawLine(QPointF(icx, icy - 5.2), QPointF(icx, icy - 3.6));
+                p.drawLine(QPointF(icx, icy + 3.6), QPointF(icx, icy + 5.2));
+            } else {
+                p.drawArc(QRectF(icx - 4.0, icy - 4.0, 8.0, 8.0), 125 * 16, 290 * 16);
+                p.drawLine(QPointF(icx, icy - 5.0), QPointF(icx, icy - 0.5));
+            }
+            p.restore();
+
+            p.setFont(makeArcadeFont(hiRes ? 11 : 9, true, false));
+            p.setPen(QColor(238, 245, 252));
+            QRectF tr(r.left() + (hiRes ? 26.0 : 21.0), r.top(), r.width() - (hiRes ? 30.0 : 24.0), r.height());
+            p.drawText(tr, Qt::AlignLeft | Qt::AlignVCenter, QString::fromStdString(btn.text()));
+        };
+        drawUtilPill(m_btnAccount, QColor(148, 128, 255), 0);
+        drawUtilPill(m_btnAchievements, QColor(0, 229, 255), 1);
+        drawUtilPill(m_btnSettings, QColor(255, 198, 36), 2);
+        drawUtilPill(m_btnQuit, QColor(255, 112, 102), 3);
+
+        // --- Bottom-Left Vehicle Showcase Card (click opens Garage) ---
+        const int cardX = m_cardHitX;
+        const int cardW = m_cardHitW;
         const int cardH = statusCardH;
         const int cardY = statusCardY;
         const QRectF cardRect(cardX, cardY, cardW, cardH);
@@ -431,14 +580,14 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         p.drawPath(makeChamferedRect(cardRect, 9.0));
         p.restore();
 
-        // Dark titanium gradient body + amber-orange metallic border
+        // Dark titanium gradient body + amber-orange metallic border (brightens on showcase hover)
         QPainterPath cardFrame = makeChamferedRect(cardRect, 9.0);
         QLinearGradient cardBg(cardRect.topLeft(), cardRect.bottomLeft());
-        cardBg.setColorAt(0.0, QColor(24, 37, 54, 242));
+        cardBg.setColorAt(0.0, m_showcaseHovered ? QColor(34, 52, 74, 248) : QColor(24, 37, 54, 242));
         cardBg.setColorAt(0.55, QColor(15, 24, 36, 246));
         cardBg.setColorAt(1.0, QColor(10, 16, 26, 250));
         p.setBrush(cardBg);
-        p.setPen(QPen(QColor(242, 152, 24, 235), 1.8));
+        p.setPen(QPen(m_showcaseHovered ? QColor(255, 206, 64, 255) : QColor(242, 152, 24, 235), m_showcaseHovered ? 2.2 : 1.8));
         p.drawPath(cardFrame);
 
         // Subtle inner rim highlight
@@ -453,39 +602,57 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         p.drawLine(QPointF(divTopX, cardY + 7), QPointF(divBotX, cardY + cardH - 7));
 
         // Vehicle Name (bold italic amber-gold) & Tagline
-        const std::string vName = Core::LocalizationManager::instance().getVehicleName(static_cast<int>(profile.selectedVehicle()));
-        const std::string vTag = Core::LocalizationManager::instance().getVehicleTagline(static_cast<int>(profile.selectedVehicle()));
+        const std::string vName = Core::LocalizationManager::instance().getVehicleName(static_cast<int>(previewVehicle));
+        const std::string vTag = Core::LocalizationManager::instance().getVehicleTagline(static_cast<int>(previewVehicle));
         const qreal textLeft = cardX + (hiRes ? 22.0 : 16.0);
         const qreal textW = (divBotX - textLeft) - 10.0;
 
-        QFont nameFont = makeArcadeFont(hiRes ? 22 : 16, true, true);
+        QFont nameFont = makeArcadeFont(hiRes ? 20 : 15, true, true);
+        while (nameFont.pixelSize() > 11 && QFontMetrics(nameFont).horizontalAdvance(QString::fromStdString(vName)) > textW) {
+            nameFont.setPixelSize(nameFont.pixelSize() - 1);
+        }
         p.setFont(nameFont);
-        QRectF nameRect(textLeft, cardY + (hiRes ? 10.0 : 6.0), textW, hiRes ? 28.0 : 21.0);
+        QRectF nameRect(textLeft, cardY + (hiRes ? 9.0 : 6.0), textW, hiRes ? 26.0 : 20.0);
         p.setPen(QColor(5, 8, 14, 210));
         p.drawText(nameRect.translated(1.5, 1.5), Qt::AlignLeft | Qt::AlignVCenter, QString::fromStdString(vName));
         p.setPen(QColor(255, 178, 28));
         p.drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter, QString::fromStdString(vName));
 
-        QFont tagFont = makeArcadeFont(hiRes ? 12 : 10, false, false);
+        QFont tagFont = makeArcadeFont(hiRes ? 11 : 9, false, false);
         p.setFont(tagFont);
-        QRectF tagRect(textLeft, cardY + (hiRes ? 40.0 : 28.0), textW, cardH - (hiRes ? 46.0 : 32.0));
+        QRectF tagRect(textLeft, cardY + (hiRes ? 36.0 : 26.0), textW, cardH - (hiRes ? 42.0 : 30.0));
         p.setPen(QColor(198, 212, 228));
         p.drawText(tagRect, Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, QString::fromStdString(vTag));
+
+        // Status pill in upper-right corner of card (`ACTIVE RIG` / `GARAGE` / `LOCKED $COST`)
+        const qreal badgeW = hiRes ? 116.0 : 94.0;
+        const qreal badgeH = hiRes ? 20.0 : 16.0;
+        const QRectF badgeRect(cardX + cardW - badgeW - (hiRes ? 16.0 : 12.0), cardY + (hiRes ? 8.0 : 5.0), badgeW, badgeH);
+        QColor badgeBorder = previewUnlocked ? (previewActive ? QColor(74, 222, 128) : QColor(56, 214, 255)) : QColor(255, 179, 28);
+        QColor badgeFill = previewUnlocked ? QColor(12, 48, 32, 225) : QColor(54, 28, 12, 225);
+        p.setBrush(badgeFill);
+        p.setPen(QPen(badgeBorder, 1.3));
+        p.drawRoundedRect(badgeRect, 4.0, 4.0);
+        p.setFont(makeArcadeFont(hiRes ? 10 : 8, true, false));
+        p.setPen(badgeBorder);
+        QString badgeText = previewUnlocked ? (previewActive ? "ACTIVE RIG" : "GARAGE")
+                                            : QString("LOCKED $%1").arg(profile.getVehicleUnlockCost(previewVehicle));
+        p.drawText(badgeRect, Qt::AlignCenter, badgeText);
 
         // 3 Slanted Performance Spec Bars (ENGINE amber, TIRES cyan, SUSPENSION green)
         const qreal barsLeft = divTopX + (hiRes ? 18.0 : 12.0);
         const qreal barsRight = cardX + cardW - (hiRes ? 20.0 : 14.0);
         const qreal barGap = hiRes ? 14.0 : 10.0;
         const qreal barW = (barsRight - barsLeft - 2.0 * barGap) / 3.0;
-        const qreal labelY = cardY + (hiRes ? 18.0 : 12.0);
-        const qreal barY = cardY + (hiRes ? 42.0 : 32.0);
-        const qreal barH = hiRes ? 18.0 : 14.0;
+        const qreal labelY = cardY + (hiRes ? 30.0 : 22.0);
+        const qreal barY = cardY + (hiRes ? 50.0 : 38.0);
+        const qreal barH = hiRes ? 16.0 : 13.0;
 
-        const int engLvl = profile.getUpgradeLevel(profile.selectedVehicle(), Core::ProfileManager::UPGRADE_ENGINE);
-        const int tireLvl = profile.getUpgradeLevel(profile.selectedVehicle(), Core::ProfileManager::UPGRADE_TIRES);
-        const int suspLvl = profile.getUpgradeLevel(profile.selectedVehicle(), Core::ProfileManager::UPGRADE_SUSPENSION);
+        const int engLvl = profile.getUpgradeLevel(previewVehicle, Core::ProfileManager::UPGRADE_ENGINE);
+        const int tireLvl = profile.getUpgradeLevel(previewVehicle, Core::ProfileManager::UPGRADE_TIRES);
+        const int suspLvl = profile.getUpgradeLevel(previewVehicle, Core::ProfileManager::UPGRADE_SUSPENSION);
 
-        QFont statFont = makeArcadeFont(hiRes ? 12 : 10, true, true);
+        QFont statFont = makeArcadeFont(hiRes ? 11 : 9, true, true);
         p.setFont(statFont);
 
         auto drawStatColumn = [&](int idx, const QString& lbl, int lvl, const QColor& cTop, const QColor& cBot) {
@@ -544,8 +711,8 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         p.setPen(QPen(QColor(150, 185, 220, 60), 1.0));
         p.drawRoundedRect(cr.adjusted(1.5, 1.5, -1.5, -1.5), 7.5, 7.5);
 
-        // Render all 10 navigation rows
-        for (int i = 0; i < 10; ++i) {
+        // Render the 4 navigation mode rows (SOLO, MULTIPLAYER, UNLIMITED, RAMAYANA)
+        for (int i = 0; i < 4; ++i) {
             RetroButton* b = navBtns[i];
             const bool isHero = (i == 0);
             const bool hov = b->isHovered();
@@ -574,7 +741,7 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
                 p.setPen(QPen(QColor(178, 255, 178), 1.6));
                 p.drawRoundedRect(rr, 6.0, 6.0);
 
-                // Subtle diagonal glossy sheen bands across RACE button
+                // Subtle diagonal glossy sheen bands across SOLO button
                 p.save();
                 QPainterPath heroClip;
                 heroClip.addRoundedRect(rr, 6.0, 6.0);
@@ -596,101 +763,63 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
                 p.setBrush(QColor(255, 152, 16));
                 p.drawPolygon(ptr);
             } else {
-                if (hov || prs) {
-                    QLinearGradient hg(rr.topLeft(), rr.bottomLeft());
-                    hg.setColorAt(0.0, prs ? QColor(32, 52, 76, 240) : QColor(46, 70, 98, 232));
-                    hg.setColorAt(1.0, prs ? QColor(20, 34, 52, 245) : QColor(28, 44, 66, 238));
-                    p.setBrush(hg);
-                    p.setPen(QPen(QColor(255, 179, 28, 190), 1.2));
-                    p.drawRoundedRect(rr, 5.0, 5.0);
+                QLinearGradient hg(rr.topLeft(), rr.bottomLeft());
+                if (prs) {
+                    hg.setColorAt(0.0, QColor(32, 52, 76, 240));
+                    hg.setColorAt(1.0, QColor(20, 34, 52, 245));
+                } else if (hov) {
+                    hg.setColorAt(0.0, QColor(46, 70, 98, 238));
+                    hg.setColorAt(1.0, QColor(28, 44, 66, 242));
+                } else {
+                    hg.setColorAt(0.0, QColor(28, 42, 60, 210));
+                    hg.setColorAt(1.0, QColor(18, 28, 42, 220));
                 }
-                if (i < 9) {
-                    p.setPen(QPen(QColor(58, 82, 110, 155), 1.0));
-                    p.drawLine(QPointF(bx + 10.0, by + bh + 0.5), QPointF(bx + bw - 10.0, by + bh + 0.5));
-                }
+                p.setBrush(hg);
+                p.setPen(QPen(hov ? QColor(255, 179, 28, 220) : QColor(72, 98, 128, 170), 1.3));
+                p.drawRoundedRect(rr, 6.0, 6.0);
             }
 
             // Crisp vector icon on left
-            const qreal ix = bx + (hiRes ? 28.0 : 22.0);
+            const qreal ix = bx + (hiRes ? 30.0 : 24.0);
             const qreal iy = by + bh * 0.5;
             p.save();
-            p.setPen(QPen(QColor(238, 246, 255), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setPen(QPen(QColor(238, 246, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.setBrush(Qt::NoBrush);
             if (i == 0) {
-                drawVectorCheckeredFlag(p, ix - 6.0, iy - 6.0, 13.0, 9.0, true);
+                drawVectorCheckeredFlag(p, ix - 7.0, iy - 6.0, 14.0, 10.0, true);
             } else if (i == 1) {
-                // Local 2P dual silhouettes
+                // Multiplayer dual silhouettes
                 p.setBrush(QColor(232, 240, 250));
                 p.setPen(Qt::NoPen);
-                p.drawEllipse(QPointF(ix - 3.5, iy - 3.2), 2.8, 2.8);
+                p.drawEllipse(QPointF(ix - 3.5, iy - 3.2), 3.0, 3.0);
                 p.drawChord(QRectF(ix - 8.5, iy, 10.0, 9.0), 0, 180 * 16);
-                p.drawEllipse(QPointF(ix + 3.8, iy - 2.4), 2.4, 2.4);
+                p.drawEllipse(QPointF(ix + 4.0, iy - 2.4), 2.5, 2.5);
                 p.drawChord(QRectF(ix - 0.5, iy + 0.8, 8.6, 8.2), 0, 180 * 16);
             } else if (i == 2) {
-                // Globe with meridian & equator
-                p.drawEllipse(QPointF(ix, iy), 6.2, 6.2);
-                p.drawEllipse(QPointF(ix, iy), 2.8, 6.2);
-                p.drawLine(QPointF(ix - 6.2, iy), QPointF(ix + 6.2, iy));
-            } else if (i == 3) {
-                // Trophy cup
-                p.setBrush(QColor(232, 240, 250));
-                p.drawRoundedRect(QRectF(ix - 4.5, iy - 5.5, 9.0, 6.5), 2.0, 2.0);
-                p.drawLine(QPointF(ix, iy + 1.0), QPointF(ix, iy + 5.2));
-                p.drawLine(QPointF(ix - 4.0, iy + 5.5), QPointF(ix + 4.0, iy + 5.5));
-            } else if (i == 4) {
-                // Wrench
-                p.setPen(QPen(QColor(232, 240, 250), 2.2, Qt::SolidLine, Qt::RoundCap));
-                p.drawLine(QPointF(ix - 4.8, iy + 4.8), QPointF(ix + 3.2, iy - 3.2));
-                p.setBrush(QColor(232, 240, 250));
-                p.drawEllipse(QPointF(ix + 4.2, iy - 4.2), 3.0, 3.0);
-                p.setBrush(QColor(20, 31, 46));
+                // Infinity / Endless Twin Peaks
                 p.setPen(Qt::NoPen);
-                p.drawEllipse(QPointF(ix + 5.2, iy - 5.2), 1.6, 1.6);
-            } else if (i == 5) {
-                // Twin mountain peaks
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(232, 240, 250));
+                p.setBrush(QColor(56, 226, 255));
                 QPolygonF mt;
-                mt << QPointF(ix - 7.5, iy + 5.0) << QPointF(ix - 2.0, iy - 5.2)
-                   << QPointF(ix + 1.5, iy + 1.2) << QPointF(ix + 4.2, iy - 2.8)
-                   << QPointF(ix + 8.0, iy + 5.0);
+                mt << QPointF(ix - 8.0, iy + 5.5) << QPointF(ix - 2.0, iy - 5.5)
+                   << QPointF(ix + 1.5, iy + 1.2) << QPointF(ix + 4.5, iy - 3.2)
+                   << QPointF(ix + 8.5, iy + 5.5);
                 p.drawPolygon(mt);
-            } else if (i == 6) {
-                // Profile silhouette
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(232, 240, 250));
-                p.drawEllipse(QPointF(ix, iy - 3.2), 3.2, 3.2);
-                p.drawChord(QRectF(ix - 6.0, iy + 0.5, 12.0, 10.0), 0, 180 * 16);
-            } else if (i == 7) {
-                // Ribbon star medal
-                p.drawEllipse(QPointF(ix, iy - 1.8), 4.6, 4.6);
-                p.drawLine(QPointF(ix - 2.2, iy + 2.8), QPointF(ix - 3.5, iy + 6.5));
-                p.drawLine(QPointF(ix + 2.2, iy + 2.8), QPointF(ix + 3.5, iy + 6.5));
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(238, 246, 255));
-                p.drawEllipse(QPointF(ix, iy - 1.8), 1.6, 1.6);
-            } else if (i == 8) {
-                // VIP Crown
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(238, 246, 255));
-                QPolygonF cr;
-                cr << QPointF(ix - 6.0, iy + 4.2) << QPointF(ix - 6.5, iy - 3.0) << QPointF(ix - 2.4, iy + 0.5)
-                   << QPointF(ix, iy - 4.8) << QPointF(ix + 2.4, iy + 0.5) << QPointF(ix + 6.5, iy - 3.0)
-                   << QPointF(ix + 6.0, iy + 4.2);
-                p.drawPolygon(cr);
             } else {
-                // Power icon
-                p.setPen(QPen(QColor(238, 246, 255), 1.8, Qt::SolidLine, Qt::RoundCap));
-                p.drawArc(QRectF(ix - 5.2, iy - 5.2, 10.4, 10.4), 125 * 16, 290 * 16);
-                p.drawLine(QPointF(ix, iy - 6.5), QPointF(ix, iy - 0.5));
+                // Ramayana Golden Crown / Bow Emblem
+                p.setPen(QPen(QColor(255, 214, 0), 1.8));
+                p.setBrush(QColor(255, 160, 0));
+                p.drawArc(QRectF(ix - 7.0, iy - 6.0, 14.0, 12.0), -60 * 16, 120 * 16);
+                p.drawLine(QPointF(ix - 6.0, iy), QPointF(ix + 7.0, iy));
+                p.drawLine(QPointF(ix + 4.0, iy - 3.0), QPointF(ix + 7.5, iy));
+                p.drawLine(QPointF(ix + 4.0, iy + 3.0), QPointF(ix + 7.5, iy));
             }
             p.restore();
 
             // Row title text
-            QFont rowFont = makeArcadeFont(isHero ? (hiRes ? 16 : 13) : (hiRes ? 14 : 11), true, false);
+            QFont rowFont = makeArcadeFont(isHero ? (hiRes ? 19 : 15) : (hiRes ? 16 : 13), true, false);
             p.setFont(rowFont);
-            const qreal textX = bx + (hiRes ? 50.0 : 40.0);
-            const QRectF txtRect(textX, by, bw - (hiRes ? 125.0 : 102.0), bh);
+            const qreal textX = bx + (hiRes ? 54.0 : 44.0);
+            const QRectF txtRect(textX, by, bw - (hiRes ? 130.0 : 106.0), bh);
             p.setPen(QColor(5, 8, 14, 195));
             p.drawText(txtRect.translated(1.0, 1.0), Qt::AlignLeft | Qt::AlignVCenter, QString::fromStdString(b->text()));
             p.setPen(isHero ? QColor(255, 255, 255) : QColor(234, 242, 252));
@@ -788,7 +917,13 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         p.drawText(QRectF(xp, midStY, conW - 54.0, stRect.height() * 0.5), Qt::AlignLeft | Qt::AlignVCenter, progVal);
 
         // 7. TOP BAR: Slanted Pilot Plaque + Trapezoid Title Marquee + Slanted Coin Plaque
-        const auto& drvCfg = Physics::VehicleRegistry::getDriver(profile.selectedDriver());
+        std::string pilotNameStr = profile.customDriverName();
+        if (pilotNameStr.empty() && activeAcc && !activeAcc->username.empty()) {
+            pilotNameStr = activeAcc->username;
+        }
+        if (pilotNameStr.empty()) {
+            pilotNameStr = Physics::VehicleRegistry::getDriver(profile.selectedDriver()).name;
+        }
         const qreal topY = hiRes ? 14.0 : 10.0;
         const qreal pillH = hiRes ? 38.0 : 31.0;
         const qreal pillW = hiRes ? 275.0 : 215.0;
@@ -852,7 +987,7 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         p.drawPolygon(visor);
 
         p.setFont(makeArcadeFont(hiRes ? 14 : 11, true, false));
-        QString drvTitle = QString("PILOT: %1").arg(QString::fromStdString(drvCfg.name)).toUpper();
+        QString drvTitle = QString("PILOT: %1").arg(QString::fromStdString(pilotNameStr)).toUpper();
         QRectF pilotRect(pillX + (hiRes ? 50.0 : 40.0), topY, pillW - (hiRes ? 66.0 : 54.0), pillH);
         p.setPen(QColor(5, 8, 14, 180));
         p.drawText(pilotRect.translated(1.0, 1.0), Qt::AlignLeft | Qt::AlignVCenter, drvTitle);
@@ -973,10 +1108,10 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         struct FooterHint { QString key; QString label; };
         const FooterHint hints[6] = {
             {"ENTER", "SOLO"},
-            {"M", "2P"},
-            {"N", "ONLINE"},
-            {"G", "GARAGE"},
-            {"S", "STAGES"},
+            {"M", "MULTIPLAYER"},
+            {"U", "UNLIMITED"},
+            {"< / >", "VEHICLE"},
+            {"F1", "DEV"},
             {"ESC", "QUIT"}
         };
 

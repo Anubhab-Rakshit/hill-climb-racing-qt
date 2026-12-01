@@ -21,11 +21,6 @@ public:
         UPGRADE_ENGINE = 0,
         UPGRADE_SUSPENSION,
         UPGRADE_TIRES,
-        UPGRADE_4WD,
-        UPGRADE_BRAKES,
-        UPGRADE_TRANSMISSION,
-        UPGRADE_CHASSIS,
-        UPGRADE_DOWNFORCE,
         UPGRADE_COUNT
     };
 
@@ -33,7 +28,7 @@ public:
     ~ProfileManager();
 
     // Economy
-    int coins() const { return m_coins; }
+    int coins() const { return m_isEvaluatorMode ? 999999 : m_coins; }
     void addCoins(int amount);
     bool spendCoins(int amount);
 
@@ -107,13 +102,26 @@ public:
     void recordStageLevelCompleted(const std::string& stageId, int level);
     bool isStageLevelUnlocked(const std::string& stageId, int level) const;
 
-    // Audio Settings
+    // 60-Level Solo Progression (50 normal + 10 Neon Boss)
+    int soloLevel() const { return m_soloLevel; }
+    void setSoloLevel(int level) { m_soloLevel = std::clamp(level, 1, 60); save(); }
+
+    // Audio & Customization Settings
     float masterVolume() const { return m_masterVolume; }
     void setMasterVolume(float vol) { m_masterVolume = std::clamp(vol, 0.0f, 1.0f); save(); }
     float musicVolume() const { return m_musicVolume; }
     void setMusicVolume(float vol) { m_musicVolume = std::clamp(vol, 0.0f, 1.0f); save(); }
     float sfxVolume() const { return m_sfxVolume; }
     void setSfxVolume(float vol) { m_sfxVolume = std::clamp(vol, 0.0f, 1.0f); save(); }
+    int selectedMusicTrack() const { return m_selectedMusicTrack; }
+    void setSelectedMusicTrack(int idx) { m_selectedMusicTrack = std::clamp(idx, 0, 5); save(); }
+    const std::string& customDriverName() const { return m_customDriverName; }
+    void setCustomDriverName(const std::string& name);
+
+    bool keepSignedIn() const { return m_keepSignedIn; }
+    void setKeepSignedIn(bool keep) { m_keepSignedIn = keep; save(); }
+    const std::string& savedAccountUser() const { return m_savedAccountUser; }
+    void setSavedAccountUser(const std::string& user) { m_savedAccountUser = user; save(); }
 
     // Evaluator / Sandbox Showcase Mode
     bool isEvaluatorMode() const { return m_isEvaluatorMode; }
@@ -128,11 +136,16 @@ private:
     int m_coins;
     Physics::VehicleType m_selectedVehicle;
     Physics::DriverType m_selectedDriver;
+    int m_soloLevel = 1;
     bool m_isEvaluatorMode = false;
 
     float m_masterVolume = 1.0f;
     float m_musicVolume = 0.75f;
     float m_sfxVolume = 0.85f;
+    int m_selectedMusicTrack = 0; // 0=Auto (Classic HCR + Neon), 1=Classic, 2=Neon, 3=Mario, 4=Doom, 5=Silent Hill
+    std::string m_customDriverName = "DRIVER 01";
+    bool m_keepSignedIn = false;
+    std::string m_savedAccountUser;
 
     // Upgrade levels per vehicle: [VehicleType][UpgradeType]
     int m_upgradeLevels[static_cast<int>(Physics::VehicleType::COUNT)][UPGRADE_COUNT];

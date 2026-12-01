@@ -96,6 +96,10 @@ set(SOURCES
     src/ui/UIComponents.cpp
     src/ui/AccountScreen.cpp
     src/ui/LobbyScreen.cpp
+    src/ui/MultiplayerHubScreen.cpp
+    src/ui/SettingsScreen.cpp
+    src/ui/IntroSplashScreen.cpp
+    src/ui/RamayanaStoryScreen.cpp
     src/ui/ChallengeScreen.cpp
     src/ui/EvaluatorOverlay.cpp
     src/ui/MinimapRadar.cpp
@@ -158,6 +162,10 @@ set(HEADERS
     src/ui/GameOverScreen.h
     src/ui/AccountScreen.h
     src/ui/LobbyScreen.h
+    src/ui/MultiplayerHubScreen.h
+    src/ui/SettingsScreen.h
+    src/ui/IntroSplashScreen.h
+    src/ui/RamayanaStoryScreen.h
     src/ui/ChallengeScreen.h
     src/ui/EvaluatorOverlay.h
     src/ui/MinimapRadar.h

@@ -44,6 +44,7 @@ struct Rect {
 struct ResolutionLayout {
     int width;
     int height;
+    MainMenuScreen mainMenuWidget;
     HUD hudWidget;
     MinimapRadar minimapWidget;
     StageSelectScreen stageSelectWidget;
@@ -52,6 +53,7 @@ struct ResolutionLayout {
     ResolutionLayout(int w, int h)
         : width(w), height(h)
     {
+        mainMenuWidget.setDimensions(w, h);
         hudWidget.setDimensions(w, h);
         int miniW = 440;
         int miniH = 26;
@@ -64,25 +66,12 @@ struct ResolutionLayout {
         return {0, 0, width, height};
     }
 
-    // Main Menu Buttons (10 buttons)
+    // Main Menu Buttons (via real widget layout accessors)
     std::vector<Rect> getMainMenuButtons() const {
-        int btnW = (width >= 1200) ? 350 : 320;
-        int btnX = width - btnW - (width >= 1200 ? 75 : 60);
-        int startY = (height >= 700) ? 100 : 78;
-        int btnH = (height >= 700) ? 40 : 36;
-        int gap = (height >= 700) ? 42 : 40;
-
         std::vector<Rect> btns;
-        btns.push_back({btnX, startY, btnW, btnH});                                // Start
-        btns.push_back({btnX, startY + gap, btnW, btnH});                          // Local 2P
-        btns.push_back({btnX, startY + gap * 2, btnW, btnH});                      // Online
-        btns.push_back({btnX, startY + gap * 3, btnW, btnH});                      // Grand Prix
-        btns.push_back({btnX, startY + gap * 4, btnW, btnH});                      // Garage
-        btns.push_back({btnX, startY + gap * 5, btnW, btnH});                      // Stages
-        btns.push_back({btnX, startY + gap * 6, btnW, btnH});                      // Account
-        btns.push_back({btnX, startY + gap * 7, btnW, btnH});                      // Achievements
-        btns.push_back({btnX, startY + gap * 8, btnW, btnH});                      // Evaluator
-        btns.push_back({btnX, startY + gap * 9, btnW, (height >= 700) ? 38 : 34}); // Quit
+        for (const RetroButton* b : mainMenuWidget.layoutButtons()) {
+            btns.push_back({b->x(), b->y(), b->width(), b->height()});
+        }
         return btns;
     }
 
@@ -188,7 +177,7 @@ struct ResolutionLayout {
         btns.push_back(toRect(garageWidget.nextDriverButton()));
         btns.push_back(toRect(garageWidget.tabPowertrainButton()));
         btns.push_back(toRect(garageWidget.tabChassisButton()));
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < Core::ProfileManager::UPGRADE_COUNT; ++i) {
             btns.push_back(toRect(garageWidget.upgradeButton(i)));
         }
         return btns;
@@ -368,7 +357,7 @@ int UILayoutRegression::run() {
             }
         }
         std::cout << "  " << w << "x" << h << " Menu Buttons Non-Overlap: "
-                  << (!resOverlap ? "PASS (0 overlaps among 10 buttons)" : "FAIL") << std::endl;
+                  << (!resOverlap ? "PASS (0 overlaps among " + std::to_string(btns.size()) + " buttons)" : "FAIL") << std::endl;
         if (resOverlap) check2Pass = false;
     }
     if (!check2Pass) allPassed = false;

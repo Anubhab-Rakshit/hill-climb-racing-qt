@@ -250,6 +250,13 @@ void GameClient::processPacket(const QByteArray& packetData) {
         int pId = obj["playerId"].toInt();
         m_remotePlayers.erase(pId);
     }
+    else if (type == PacketType::PAUSE_STATE) {
+        bool paused = obj["paused"].toBool(false);
+        std::string byName = obj["by"].toString().toStdString();
+        if (m_onPauseStateChanged) {
+            m_onPauseStateChanged(paused, byName);
+        }
+    }
 }
 
 void GameClient::sendReady(bool isReady, int vehicleType) {
@@ -337,6 +344,18 @@ void GameClient::sendReturnToLobby() {
     QJsonObject obj;
     obj["type"] = static_cast<int>(PacketType::RETURN_TO_LOBBY);
     obj["playerId"] = m_localPlayerId;
+
+    sendPacket(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void GameClient::sendPauseState(bool paused) {
+    if (!isConnected()) return;
+
+    QJsonObject obj;
+    obj["type"] = static_cast<int>(PacketType::PAUSE_STATE);
+    obj["playerId"] = m_localPlayerId;
+    obj["paused"] = paused;
+    obj["by"] = QString::fromStdString(m_username);
 
     sendPacket(QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }

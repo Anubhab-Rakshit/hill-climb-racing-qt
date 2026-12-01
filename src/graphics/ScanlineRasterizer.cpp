@@ -7,6 +7,88 @@
 
 namespace Graphics {
 
+namespace {
+
+void renderHazards(Framebuffer& fb, const Camera& cam, const Physics::Terrain& terrain, float gameTime) {
+    const auto& hazards = terrain.hazards();
+    if (hazards.empty()) return;
+
+    const int W = fb.width();
+    const int H = fb.height();
+    const float zoom = cam.zoom();
+
+    for (const auto& h : hazards) {
+        float gy = terrain.getHeight(h.x);
+        Physics::Vec2 base = cam.worldToScreen({h.x, gy});
+        if (base.x < -80.0f || base.x > W + 80.0f) continue;
+
+        bool warning = false;
+        bool active = false;
+        float intensity = 0.0f;
+        h.evalState(gameTime, warning, active, intensity);
+
+        const int sx = static_cast<int>(base.x);
+        const int sy = static_cast<int>(base.y);
+
+        if (h.type == Physics::HazardType::VOLCANO_ERUPTION) {
+            const int ventW = std::max(14, static_cast<int>(h.width * zoom * 0.45f));
+            fb.fillRect(sx - ventW / 2 - 4, sy - 4, ventW + 8, 8, 0xFF212121);
+            fb.fillRect(sx - ventW / 2, sy - 3, ventW, 5, warning || active ? 0xFFFF6D00 : 0xFF9A1B00);
+
+            if (warning) {
+                int glowR = std::max(8, static_cast<int>((0.5f + 0.5f * intensity) * 18.0f));
+                fb.fillCircle(sx, sy - 6, glowR, 0x66FF9100);
+            } else if (active) {
+                int colH = static_cast<int>(h.height * intensity * zoom);
+                int colW = std::max(10, static_cast<int>(h.width * zoom * 0.42f));
+                fb.fillRect(sx - colW / 2, sy - colH, colW, colH, 0xDDFF3D00);
+                fb.fillRect(sx - colW / 4, sy - colH, std::max(4, colW / 2), colH, 0xEEFFAB00);
+                fb.fillRect(sx - colW / 8, sy - colH + 4, std::max(2, colW / 4), std::max(2, colH - 4), 0xFFFFF59D);
+                fb.fillCircle(sx, sy - colH, std::max(6, colW / 2), 0xFFFF6D00);
+            }
+        } else if (h.type == Physics::HazardType::NEON_SPIKES) {
+            const int totalW = std::max(18, static_cast<int>(h.width * zoom * 0.72f));
+            const int spikeH = std::max(12, static_cast<int>(h.height * zoom * 0.85f));
+            const int count = 4;
+            const int sw = totalW / count;
+            for (int i = 0; i < count; ++i) {
+                int x0 = sx - totalW / 2 + i * sw;
+                int x1 = x0 + sw;
+                int xm = (x0 + x1) / 2;
+                fb.fillTriangle(x0, sy + 2, x1, sy + 2, xm, sy - spikeH, 0xFFFF0055);
+                fb.drawLine(x0, sy + 2, xm, sy - spikeH, 0xFF00E5FF);
+                fb.drawLine(x1, sy + 2, xm, sy - spikeH, 0xFF00E5FF);
+            }
+        } else if (h.type == Physics::HazardType::NEON_THUNDER) {
+            if (warning) {
+                uint32_t alpha = static_cast<uint32_t>(45 + intensity * 120.0f);
+                uint32_t col = (alpha << 24) | 0x0000E5FF;
+                fb.fillRect(sx - 3, 0, 6, std::clamp(sy, 0, H), col);
+                fb.fillCircle(sx, sy - 4, 14, (alpha << 24) | 0x00FF00AA);
+            } else if (active) {
+                fb.fillRect(sx - 6, 0, 12, std::clamp(sy, 0, H), 0x6600E5FF);
+                int segY0 = 0;
+                int curX = sx;
+                int steps = 9;
+                int stepY = std::max(12, sy / steps);
+                for (int s = 1; s <= steps; ++s) {
+                    int segY1 = (s == steps) ? sy : (s * stepY);
+                    int nextX = (s == steps) ? sx : (sx + (((s % 2 == 0) ? 1 : -1) * 14));
+                    fb.drawLine(curX - 1, segY0, nextX - 1, segY1, 0xFF00E5FF);
+                    fb.drawLine(curX, segY0, nextX, segY1, 0xFFFFFFFF);
+                    fb.drawLine(curX + 1, segY0, nextX + 1, segY1, 0xFFE040FB);
+                    curX = nextX;
+                    segY0 = segY1;
+                }
+                fb.fillCircle(sx, sy - 4, 24, 0xAA00E5FF);
+                fb.fillCircle(sx, sy - 4, 12, 0xFFFFFFFF);
+            }
+        }
+    }
+}
+
+} // namespace
+
 ScanlineRasterizer::ScanlineRasterizer() {
 }
 
@@ -214,7 +296,10 @@ void ScanlineRasterizer::render(Framebuffer& fb, const Camera& cam, const Physic
     // 5. Foreground Scenery (Trees, Cacti, Boulders, Fences, Barns, Windmills, Landmarks)
     m_envRenderer.renderForegroundScenery(fb, cam, terrain, m_dayNightCycle, gameTime);
 
-    // 6. Distance Milestone Signposts planted in the terrain
+    // 6. Dynamic Biome Hazards (Volcano eruptions, Neon spikes & thunder)
+    renderHazards(fb, cam, terrain, gameTime);
+
+    // 7. Distance Milestone Signposts planted in the terrain
     renderMilestones(fb, cam, terrain, lighting);
 
     // 7. Collectibles (Coins & Fuel)

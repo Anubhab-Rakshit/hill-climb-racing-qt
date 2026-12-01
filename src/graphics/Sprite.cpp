@@ -140,6 +140,13 @@ void SpriteRenderer::renderVehicle(Framebuffer& fb, const Camera& cam, const Phy
 
     // 6. Render Pixel-Art Chassis Body (Drawn on top so wheels sit inside wheel arches)
     blitRotated(fb, chassisImg, chassisScr.x, chassisScr.y, config.spriteAnchor.x, config.spriteAnchor.y, screenChassisAngle, spriteScale, opacity);
+
+    // Charred hazard soot & ember overlay when struck by Lava Eruption / Thunder
+    if (vehicle.charTimer() > 0.0f) {
+        int rad = std::max(14, static_cast<int>(1.1f * zoom));
+        fb.fillCircle(static_cast<int>(chassisScr.x), static_cast<int>(chassisScr.y), rad, 0x88140C08);
+        fb.fillCircle(static_cast<int>(chassisScr.x), static_cast<int>(chassisScr.y - 6), rad / 2, 0x55FF3D00);
+    }
 }
 
 void SpriteRenderer::renderRemoteVehicle(Framebuffer& fb, const Camera& cam, const Network::RemotePlayerState& state, float opacity) {

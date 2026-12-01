@@ -41,6 +41,7 @@ public:
 
     bool loginAccount(const std::string& username, const std::string& password,
                       std::string& outError);
+    bool tryAutoLogin(const std::string& username);
 
     void logout();
 

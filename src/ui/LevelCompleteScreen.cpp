@@ -25,7 +25,7 @@ LevelCompleteScreen::LevelCompleteScreen()
     , m_btnNextLevel(0, 0, 160, 46, "NEXT LEVEL", Theme::GREEN_GAS)
     , m_btnRetry(0, 0, 140, 46, "RETRY", Theme::GOLD)
     , m_btnGarage(0, 0, 140, 46, "GARAGE", 0xFF0288D1)
-    , m_btnMenu(0, 0, 140, 46, "STAGES", 0xFF37474F)
+    , m_btnMenu(0, 0, 140, 46, "MENU", 0xFF37474F)
 {
     m_btnNextLevel.setKeyHint("SPACE");
     m_btnRetry.setKeyHint("R");
@@ -80,12 +80,8 @@ void LevelCompleteScreen::setLevelStats(const std::string& biomeName,
     m_airTime = airTime;
     m_unlockedNextBiome = unlockedNextBiome;
 
-    if (m_levelIndex >= 5) {
-        if (m_unlockedNextBiome) {
-            m_btnNextLevel.setText("NEXT REGION");
-        } else {
-            m_btnNextLevel.setText("PLAY AGAIN");
-        }
+    if (m_levelIndex >= 60) {
+        m_btnNextLevel.setText("PLAY AGAIN");
     } else {
         m_btnNextLevel.setText("NEXT LEVEL");
     }
@@ -150,13 +146,13 @@ void LevelCompleteScreen::render(Graphics::Framebuffer& fb) {
     }
 
     // Header Title: "LEVEL COMPLETED!"
-    std::string mainTitle = (m_levelIndex >= 5) ? "STAGE MASTERED!" : "LEVEL COMPLETED!";
+    std::string mainTitle = (m_levelIndex >= 60) ? "60 LEVELS MASTERED!" : "LEVEL COMPLETED!";
     uint32_t titleCol = Theme::GOLD;
     Graphics::RasterFont::drawStringCentered(fb, cx + 2, boxY + 20, mainTitle, 0xFF05080E, 3);
     Graphics::RasterFont::drawStringCentered(fb, cx, boxY + 18, mainTitle, titleCol, 3);
 
-    // Subtitle: e.g. "COUNTRYSIDE - LEVEL 1: THE FOOTHILLS"
-    std::string subTitle = m_biomeName + " - LEVEL " + std::to_string(m_levelIndex) + ": " + m_levelName;
+    // Subtitle: e.g. "COUNTRYSIDE - LEVEL 1 / 60"
+    std::string subTitle = m_biomeName + " - " + m_levelName;
     Graphics::RasterFont::drawStringCentered(fb, cx, boxY + 54, subTitle, Theme::CYAN_UPGRADE, 2);
 
     // 3 Golden Victory Stars
@@ -173,13 +169,16 @@ void LevelCompleteScreen::render(Graphics::Framebuffer& fb) {
     int unlX = cx - unlW / 2;
     int unlY = boxY + 110;
 
-    if (m_levelIndex >= 5) {
-        std::string unlMsg = m_unlockedNextBiome ? "★ CONGRATULATIONS! NEXT REGION UNLOCKED! ★"
-                                                : "★ ULTIMATE CHAMPION! ALL 5 LEVELS CLEARED! ★";
+    if (m_levelIndex >= 60) {
+        std::string unlMsg = "* ULTIMATE CHAMPION! ALL 60 LEVELS CLEARED! *";
+        UIComponents::drawArcadePanel(fb, unlX, unlY, unlW, unlH, 0xEE1B5E20, Theme::GOLD, 0, 0, false, true);
+        Graphics::RasterFont::drawStringCentered(fb, cx, unlY + 7, unlMsg, Theme::GOLD, 1);
+    } else if (m_unlockedNextBiome) {
+        std::string unlMsg = "* NEXT REGION UNLOCKED! READY FOR LEVEL " + std::to_string(m_levelIndex + 1) + "/60 *";
         UIComponents::drawArcadePanel(fb, unlX, unlY, unlW, unlH, 0xEE1B5E20, Theme::GOLD, 0, 0, false, true);
         Graphics::RasterFont::drawStringCentered(fb, cx, unlY + 7, unlMsg, Theme::GOLD, 1);
     } else {
-        std::string unlMsg = "★ LEVEL " + std::to_string(m_levelIndex + 1) + " UNLOCKED! ★";
+        std::string unlMsg = "* LEVEL " + std::to_string(m_levelIndex + 1) + " / 60 READY! *";
         UIComponents::drawArcadePanel(fb, unlX, unlY, unlW, unlH, 0xEE1B5E20, Theme::GREEN_GAS, 0, 0, false, true);
         Graphics::RasterFont::drawStringCentered(fb, cx, unlY + 7, unlMsg, Theme::TEXT_WHITE, 1);
     }

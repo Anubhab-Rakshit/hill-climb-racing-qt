@@ -4,6 +4,7 @@
 #include "UIComponents.h"
 #include "LocalizationManager.h"
 #include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <sstream>
 
@@ -61,6 +62,7 @@ void GameOverScreen::setStats(float distance, int coins, int flips, float airTim
     m_flips = flips;
     m_airTime = airTime;
     m_isNewRecord = isNewRecord;
+    m_matchAnim = MatchAnimMode::NONE;
 }
 
 void GameOverScreen::onMouseMove(int px, int py) {
@@ -95,8 +97,33 @@ void GameOverScreen::render(Graphics::Framebuffer& fb) {
     int boxX = (m_width - boxW) / 2;
     int boxY = (m_height - boxH) / 2;
 
-    uint32_t stripeCol = (m_reason == "OUT OF FUEL!") ? Theme::GOLD : Theme::RED_BRAKE;
+    uint32_t stripeCol = (m_matchAnim == MatchAnimMode::WINNER) ? Theme::GOLD :
+                         (m_matchAnim == MatchAnimMode::LOSER) ? 0xFF607D8B :
+                         (m_reason == "OUT OF FUEL!") ? Theme::GOLD : Theme::RED_BRAKE;
     UIComponents::drawArcadePanel(fb, boxX, boxY, boxW, boxH, Theme::CARD_BG, stripeCol, stripeCol, 4, true, true);
+
+    if (m_matchAnim == MatchAnimMode::WINNER) {
+        static const uint32_t kConfettiCols[5] = {0xFFFFD600, 0xFF00E676, 0xFF00E5FF, 0xFFFF4081, 0xFFFFFFFF};
+        for (int i = 0; i < 36; ++i) {
+            int cxConf = (i * 89 + static_cast<int>(std::sin(m_animTime * 2.2f + i) * 28.0f)) % std::max(1, m_width);
+            int cyConf = (i * 47 + static_cast<int>(m_animTime * (70.0f + (i % 5) * 18.0f))) % std::max(1, m_height);
+            fb.fillRect(cxConf, cyConf, (i % 2 == 0) ? 7 : 5, 5, kConfettiCols[i % 5]);
+        }
+        int crownY = boxY - 18 + static_cast<int>(std::sin(m_animTime * 5.0f) * 4.0f);
+        UIComponents::drawStar(fb, m_width / 2, crownY, 15, true, Theme::GOLD, 0xFFFFA000);
+    } else if (m_matchAnim == MatchAnimMode::LOSER) {
+        for (int c = 0; c < 4; ++c) {
+            int cloudX = boxX + 95 + c * 145 + static_cast<int>(std::sin(m_animTime + c) * 6.0f);
+            fb.fillCircle(cloudX, boxY - 12, 20, 0xCC37474F);
+            fb.fillCircle(cloudX - 14, boxY - 8, 14, 0xCC263238);
+            fb.fillCircle(cloudX + 14, boxY - 8, 14, 0xCC263238);
+        }
+        for (int r = 0; r < 28; ++r) {
+            int rx = (r * 73 + static_cast<int>(m_animTime * 22.0f)) % std::max(1, m_width);
+            int ry = (r * 41 + static_cast<int>(m_animTime * 240.0f)) % std::max(1, m_height);
+            fb.drawLine(rx, ry, rx - 4, ry + 11, 0xAA64B5F6);
+        }
+    }
 
     // Corner Rivets
     fb.fillCircle(boxX + 8, boxY + 8, 2, Theme::CHROME_MID);

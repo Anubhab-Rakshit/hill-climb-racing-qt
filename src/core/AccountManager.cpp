@@ -47,7 +47,7 @@ AccountManager::AccountManager() {
     m_guestAccount.level = 1;
     m_guestAccount.xp = 0;
     m_guestAccount.coins = 2500;
-    m_guestAccount.unlockedVehicles = {"offroader", "rallycar"};
+    m_guestAccount.unlockedVehicles = {"offroader"};
     m_guestAccount.unlockedStages = {"countryside"};
 
     load();
@@ -335,6 +335,19 @@ bool AccountManager::loginAccount(const std::string& username, const std::string
     }
 
     outError = "ACCOUNT NOT FOUND!";
+    return false;
+}
+
+bool AccountManager::tryAutoLogin(const std::string& username) {
+    for (auto& pair : m_accounts) {
+        if (QString::compare(QString::fromStdString(pair.first),
+                             QString::fromStdString(username),
+                             Qt::CaseInsensitive) == 0) {
+            m_activeUsername = pair.second.username;
+            m_loggedIn = true;
+            return true;
+        }
+    }
     return false;
 }
 

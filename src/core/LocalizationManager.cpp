@@ -17,85 +17,79 @@ std::string LocalizationManager::getStageName(const std::string& stageId) const 
     if (m_language == Language::ENGLISH) {
         if (stageId == "countryside") return "COUNTRYSIDE";
         if (stageId == "desert") return "DESERT";
-        if (stageId == "arctic") return "ARCTIC";
-        if (stageId == "highway" || stageId == "neon") return "NEON HIGHWAY";
-        if (stageId == "moon") return "MOON";
         if (stageId == "mountain") return "MOUNTAIN";
+        if (stageId == "moon") return "MOON";
         if (stageId == "volcano") return "VOLCANO";
-        if (stageId == "super_countryside") return "SUPER COUNTRYSIDE";
-        if (stageId == "seasons") return "CHANGING SEASONS";
+        if (stageId == "highway" || stageId == "neon") return "NEON HIGHWAY";
+        if (stageId == "lanka") return "GOLDEN LANKA";
         return stageId;
     }
 
     // Bengali Mode (বাংলা মোড)
     if (stageId == "countryside") return "GOVINDAPUR";
     if (stageId == "desert") return "THAR MARUBHUMI";
-    if (stageId == "arctic") return "TUNDRAPUR (BARAF)";
-    if (stageId == "highway" || stageId == "neon") return "JHIKIMIKI";
-    if (stageId == "moon") return "CHANDRAJAAN";
     if (stageId == "mountain") return "DARJEELING";
+    if (stageId == "moon") return "CHANDRAJAAN";
     if (stageId == "volcano") return "AGNIGIRI";
-    if (stageId == "super_countryside") return "BOROBABU GOVINDAPUR";
-    if (stageId == "seasons") return "RITURONGO";
+    if (stageId == "highway" || stageId == "neon") return "JHIKIMIKI";
+    if (stageId == "lanka") return "SWARNA LANKA";
     return stageId;
 }
 
 std::string LocalizationManager::getStageTagline(const std::string& stageId) const {
     if (m_language == Language::ENGLISH) {
         if (stageId == "countryside") return "Rolling emerald hills & pastoral tranquility";
-        if (stageId == "desert") return "Arid dunes with shifting sands & loose traction";
-        if (stageId == "arctic") return "Sub-zero ice sheets with minimal tyre grip";
-        if (stageId == "highway" || stageId == "neon") return "Synthetic cyber grid with neon light corridors";
+        if (stageId == "desert") return "Arid dunes with high friction & shifting sands";
+        if (stageId == "mountain") return "Steep 45-degree rock faces & bouncy ledges";
         if (stageId == "moon") return "Extreme low gravity with mammoth crater jumps";
-        if (stageId == "mountain") return "Dangerous 45-degree rock faces & cliff drops";
-        if (stageId == "volcano") return "Smoldering basalt peaks and geothermal fissures";
-        if (stageId == "super_countryside") return "Extreme rollercoaster hills pushing suspension limits";
-        if (stageId == "seasons") return "Spring thaw, summer heat, autumn fog, winter ice";
+        if (stageId == "volcano") return "Smoldering basalt peaks & erupting magma vents";
+        if (stageId == "highway" || stageId == "neon") return "Low-gravity high-grip cyber grid with spikes & thunder";
         return "Classic rally circuit";
     }
 
     // Bengali Mode
     if (stageId == "countryside") return "Kancha rasta aar dhaan khet - jhakuni khete khete cholo!";
-    if (stageId == "desert") return "Balir choray tyre slip, sabdhane handle ghoran!";
-    if (stageId == "arctic") return "Pichhle baraf er changor bhenge baraf er jhor!";
-    if (stageId == "highway" || stageId == "neon") return "Cyber raat aar neon আলোy chokher polok felben na!";
+    if (stageId == "desert") return "Balir choray tyre grip besi, sabdhane handle ghoran!";
+    if (stageId == "mountain") return "Khara paharer banke banke kuasha aar bouncy pathor!";
     if (stageId == "moon") return "Kom madhyakarshone chander deshe lamba lamba laaf!";
-    if (stageId == "mountain") return "Khara paharer banke banke kuasha aar chaa baagan!";
-    if (stageId == "volcano") return "Lavar upor drive, ektu bhul holei gari bhasma!";
-    if (stageId == "super_countryside") return "Roller-coaster er moton khara dhal, kolje shukiye jaabe!";
-    if (stageId == "seasons") return "Grishmo, borsha, shorot, sheet - chaar ritur khellam!";
+    if (stageId == "volcano") return "Lavar upor drive, jwalonto agun theke sabdhan!";
+    if (stageId == "highway" || stageId == "neon") return "Cyber raat aar neon aloy bajro o kantar bhora poth!";
     return "Khapchhada circuit!";
 }
 
 std::string LocalizationManager::getVehicleName(int vehicleType) const {
     if (m_language == Language::ENGLISH) {
         switch (vehicleType) {
-            case 0: return "HILL CLIMBER";
-            case 1: return "MOTOCROSS BIKE";
-            case 2: return "MONSTER TRUCK";
-            case 3: return "QUAD BIKE";
-            case 4: return "OFFROADER";
-            case 5: return "RALLY CAR";
-            case 6: return "TRACTOR";
-            case 7: return "FORMULA RACER";
-            case 8: return "PICKUP TRUCK";
-            case 9: return "SUPERCAR";
+            case 0:  return "OFFROADER";
+            case 1:  return "RALLY CAR";
+            case 2:  return "SPORTS COUPE";
+            case 3:  return "SUPERCAR";
+            case 4:  return "PICKUP TRUCK";
+            case 5:  return "MONSTER TRUCK";
+            case 6:  return "DESERT RAID";
+            case 7:  return "FORMULA RACER";
+            case 8:  return "MUSCLE CAR";
+            case 9:  return "ELECTRIC OFFROADER";
+            case 10: return "MOTOCROSS BIKE";
+            case 11: return "QUAD BIKE";
             default: return "RACER RIG";
         }
     }
 
     // Bengali Mode
     switch (vehicleType) {
-        case 0: return "CHOTPOTEY GAARI";
-        case 1: return "PHATPHATI (BIKE)";
-        case 2: return "GUNDA GARI";
-        case 3: return "CHAAR CHAKAR GHODA";
-        case 4: return "JONGOL GAARI";
-        case 5: return "DHOOM MACHALE CAR";
-        case 6: return "CHASHIR RATH";
-        case 7: return "ROCKET CAR";
-        case 8: return "MALBAHI GAARI";
-        case 9: return "TOOFAN GAARI";
+        case 0:  return "JONGOL JEEP (OFFROADER)";
+        case 1:  return "TOOFAN RALLY CAR";
+        case 2:  return "SHOHOREY COUPE";
+        case 3:  return "BIJLI SUPERCAR";
+        case 4:  return "MALBAHI PICKUP";
+        case 5:  return "GUNDA MONSTER TRUCK";
+        case 6:  return "BALU JHOR RAID";
+        case 7:  return "ROCKET FORMULA";
+        case 8:  return "LOHAR MUSCLE CAR";
+        case 9:  return "BIDYUT OFFROADER";
+        case 10: return "PHATPHATI (DIRT BIKE)";
+        case 11: return "CHAAR CHAKAR GHODA (QUAD)";
         default: return "DESHI GAARI";
     }
 }
@@ -103,33 +97,37 @@ std::string LocalizationManager::getVehicleName(int vehicleType) const {
 std::string LocalizationManager::getVehicleTagline(int vehicleType) const {
     if (m_language == Language::ENGLISH) {
         switch (vehicleType) {
-            case 0: return "Classic reliable 4x4 offroad jeep";
-            case 1: return "Ultra-light agile dirtbike with insane airtime rotation";
-            case 2: return "Heavy behemoth with gargantuan balloon tyres";
-            case 3: return "All-terrain 4WD quad bike with balanced drift stability";
-            case 4: return "Rugged long-wheelbase expedition utility rig";
-            case 5: return "High-RPM turbo rally special with sharp downforce";
-            case 6: return "Heavy iron beast with gargantuan rear paddle traction";
-            case 7: return "Ground-effect aero missile built for extreme velocity";
-            case 8: return "Workhorse diesel truck with weighted leaf suspension";
-            case 9: return "V12 twin-turbo hypercar with carbon aerodynamics";
+            case 0:  return "Classic reliable 4x4 offroad jeep";
+            case 1:  return "High-RPM turbo rally car with crisp balance";
+            case 2:  return "Nimble rear-drive sports coupe built for crests";
+            case 3:  return "Twin-turbo hypercar with blistering top speed";
+            case 4:  return "Workhorse diesel truck with sturdy leaf suspension";
+            case 5:  return "Heavy behemoth with gargantuan monster tyres";
+            case 6:  return "Long-wheelbase dune raid runner for rough tracks";
+            case 7:  return "Ground-effect aero missile built for extreme velocity";
+            case 8:  return "Raw V8 retro muscle machine with punchy torque";
+            case 9:  return "Silent dual-motor instant-torque electric climber";
+            case 10: return "Ultra-light agile dirtbike with fast airtime rotation";
+            case 11: return "All-terrain 4WD quad bike with balanced stability";
             default: return "Custom racing machine";
         }
     }
 
     // Bengali Mode
     switch (vehicleType) {
-        case 0: return "Sadharon kintu bhorosha joggo 4x4 jeep";
-        case 1: return "Halka phatphati, haway ultano khub shohoj!";
-        case 2: return "Bishaal chakaar gunda gari, samne ja asbe guro hobe!";
-        case 3: return "Chaar chakar ghoda, sob rastay daurabe beporowa!";
-        case 4: return "Jongol pahar paar korar shokto rig";
-        case 5: return "Dhoom machano speed aar daabani!";
-        case 6: return "Gramer math er kankra chaka rath!";
-        case 7: return "Rocket er moto chhutbe pista dhalay!";
-        case 8: return "Bojhai gari, dheere kintu pother raja!";
-        case 9: return "Jhorer moto toofan gari!";
-        default: return "Ajob gari!";
+        case 0:  return "Sadharon kintu bhorosha joggo 4x4 jeep";
+        case 1:  return "Dhoom machano speed aar rally balance!";
+        case 2:  return "Chhoto kintu rastay urey berano sports car";
+        case 3:  return "Jhorer moto chhutbe ei supercar!";
+        case 4:  return "Bojhai pickup gari, dheere kintu pother raja!";
+        case 5:  return "Bishaal chakaar gunda gari, sob guro kore debe!";
+        case 6:  return "Morubhumir balite chhote beporowa vabe!";
+        case 7:  return "Rocket er moto chhutbe formula gari!";
+        case 8:  return "Dumdum awaj aar bhari engine er muscle gari";
+        case 9:  return "Bidyut shaktir nishobdo hill-climber!";
+        case 10: return "Halka phatphati, haway ultano khub shohoj!";
+        case 11: return "Chaar chakar ghoda, sob rastay daurabe!";
+        default: return "Ajob deshi gaari!";
     }
 }
 

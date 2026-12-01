@@ -3,6 +3,7 @@
 #include "UIComponents.h"
 #include "RasterFont.h"
 #include <algorithm>
+#include <cmath>
 
 namespace UI {
 
@@ -89,9 +90,39 @@ void ChallengeScreen::render(Graphics::Framebuffer& fb) {
     int cx = m_width / 2;
 
     // Header Panel
-    std::string titleStr = m_isChampionshipOver ? "GRAND PRIX CEREMONY - FINAL STANDINGS" :
-                           "GRAND PRIX CIRCUIT - ROUND " + std::to_string(m_currentRound) + " OF " + std::to_string(m_totalRounds);
+    std::string titleStr = m_isChampionshipOver ? "MULTIPLAYER CEREMONY - FINAL STANDINGS" :
+                           "MULTIPLAYER CIRCUIT - ROUND " + std::to_string(m_currentRound) + " OF " + std::to_string(m_totalRounds);
     uint32_t headCol = m_isChampionshipOver ? Theme::GOLD : Theme::CYAN_UPGRADE;
+
+    bool playerWonCup = false;
+    if (m_isChampionshipOver && !m_standings.empty()) {
+        int topPts = m_standings[0].points;
+        int myPts = topPts;
+        playerWonCup = true;
+        for (size_t k = 1; k < m_standings.size(); ++k) {
+            if (m_standings[k].points > myPts) {
+                playerWonCup = false;
+                break;
+            }
+        }
+        if (playerWonCup) {
+            static const uint32_t kCols[4] = {0xFFFFD600, 0xFF00E676, 0xFF00E5FF, 0xFFFF4081};
+            for (int c = 0; c < 34; ++c) {
+                int rx = (c * 83 + static_cast<int>(std::sin(m_animTime * 2.0f + c) * 24.0f)) % std::max(1, m_width);
+                int ry = (c * 53 + static_cast<int>(m_animTime * 85.0f)) % std::max(1, m_height);
+                fb.fillRect(rx, ry, 6, 5, kCols[c % 4]);
+            }
+            titleStr = "* CHAMPION! VICTORY CELEBRATION *";
+        } else {
+            headCol = 0xFF78909C;
+            for (int r = 0; r < 24; ++r) {
+                int rx = (r * 79) % std::max(1, m_width);
+                int ry = (r * 37 + static_cast<int>(m_animTime * 210.0f)) % std::max(1, m_height);
+                fb.drawLine(rx, ry, rx - 4, ry + 10, 0xAA64B5F6);
+            }
+            titleStr = "RUNNER-UP DEFEAT! TRY AGAIN!";
+        }
+    }
 
     UIComponents::drawArcadePanel(fb, cx - 320, 16, 640, 42, 0xEE0B1424, Theme::CARD_BORDER, headCol, 3, true, true);
     Graphics::RasterFont::drawStringCentered(fb, cx, 28, titleStr, headCol, 2);

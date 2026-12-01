@@ -126,10 +126,11 @@ void Box2DPhysics::createSolidTerrainCollider(const Terrain& terrain,
 
         b2FixtureDef fixtureDef;
         fixtureDef.shape = &shape;
+        const SurfaceProperties surf = terrain.getSurfaceAt((x0 + x1) * 0.5f);
         fixtureDef.friction = options.useMaterialFriction
-                                 ? terrain.getSurfaceAt((x0 + x1) * 0.5f).friction
+                                 ? surf.friction
                                  : options.friction;
-        fixtureDef.restitution = 0.0f;
+        fixtureDef.restitution = (terrain.getBiome() == "mountain") ? std::max(0.15f, surf.restitution) : 0.0f;
         m_terrainBody->CreateFixture(&fixtureDef);
     };
 

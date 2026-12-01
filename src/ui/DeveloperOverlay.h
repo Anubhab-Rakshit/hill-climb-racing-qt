@@ -44,6 +44,10 @@ public:
     void render(Graphics::Framebuffer& fb, const Physics::PhysicsWorld& physics, const Audio::SoundManager& audio);
 
     void setOnClose(std::function<void()> cb) { m_onClose = cb; }
+    void setOnToggleEvaluator(std::function<void()> cb) { m_onToggleEvaluator = cb; }
+    void setOnCycleVehicle(std::function<void(int delta)> cb) { m_onCycleVehicle = cb; }
+    void setOnCycleTerrain(std::function<void(int delta)> cb) { m_onCycleTerrain = cb; }
+    void setEvaluatorState(bool enabled, const std::string& vehicleName, const std::string& stageName);
 
     bool isPointInside(int px, int py) const;
 
@@ -97,6 +101,15 @@ private:
     RetroButton m_btnFuelDouble;
 
     RetroButton m_btnRubberbanding;
+    RetroButton m_btnEvaluatorToggle;
+    RetroButton m_btnDevVehPrev;
+    RetroButton m_btnDevVehNext;
+    RetroButton m_btnDevStagePrev;
+    RetroButton m_btnDevStageNext;
+
+    bool m_evaluatorEnabled = false;
+    std::string m_evalVehicleName = "OFFROADER";
+    std::string m_evalStageName = "COUNTRYSIDE";
 
     // Audio & Lang Buttons
     RetroButton m_btnMusicPokemon;
@@ -108,6 +121,9 @@ private:
     RetroButton m_btnGodMode;
 
     std::function<void()> m_onClose;
+    std::function<void()> m_onToggleEvaluator;
+    std::function<void(int)> m_onCycleVehicle;
+    std::function<void(int)> m_onCycleTerrain;
 
     void updateLayout();
 };
