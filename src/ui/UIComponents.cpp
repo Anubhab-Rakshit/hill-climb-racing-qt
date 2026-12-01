@@ -109,7 +109,31 @@ void UIComponents::drawCoinBadge(Graphics::Framebuffer& fb,
                                  int coins,
                                  float animTime)
 {
-    drawArcadePanel(fb, x, y, w, h, 0xDF0B1320, 0xFF39506B, Theme::GOLD, 2, true, false);
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF r(x, y, w, h);
+        QPainterPath frame;
+        frame.addRoundedRect(r, h * 0.48, h * 0.48);
+
+        QLinearGradient bg(r.topLeft(), r.bottomLeft());
+        bg.setColorAt(0.0, QColor(32, 38, 46, 244));
+        bg.setColorAt(1.0, QColor(12, 16, 22, 248));
+        p.setBrush(bg);
+        p.setPen(QPen(QColor(82, 102, 126, 230), 1.6));
+        p.drawPath(frame);
+
+        // Diagonal gold metallic accent slash on right
+        p.save();
+        p.setClipPath(frame);
+        QPolygonF slash;
+        slash << QPointF(x + w - 18, y) << QPointF(x + w - 12, y)
+              << QPointF(x + w - 22, y + h) << QPointF(x + w - 28, y + h);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 193, 7, 230));
+        p.drawPolygon(slash);
+        p.restore();
+    }
 
     // Smooth 3D spinning gold coin
     const qreal coinX = x + 18.0;

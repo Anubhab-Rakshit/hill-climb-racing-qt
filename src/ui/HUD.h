@@ -69,9 +69,9 @@ public:
     const RetroButton& pauseButton() const { return m_pauseButton; }
 
     int distanceCardX() const { return (m_width - distanceCardWidth()) / 2; }
-    int distanceCardY() const { return (m_height >= 700) ? 42 : 38; }
-    int distanceCardWidth() const { return (m_width >= 1200) ? 380 : 320; }
-    int distanceCardHeight() const { return 48; }
+    int distanceCardY() const { return 38; }
+    int distanceCardWidth() const { return 380; }
+    int distanceCardHeight() const { return 36; }
 
     void update(float dt);
     void render(Graphics::Framebuffer& fb);
