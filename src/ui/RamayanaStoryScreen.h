@@ -35,7 +35,7 @@ private:
     int m_width = 960;
     int m_height = 540;
     float m_elapsed = 0.0f;
-    static constexpr float DURATION = 9.0f;
+    static constexpr float DURATION = 11.4f;
     bool m_launched = false;
 
     RetroButton m_btnLaunch;

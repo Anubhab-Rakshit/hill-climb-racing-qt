@@ -117,6 +117,7 @@ void OpenGLCanvas::paintGL() {
             p1.secondaryOpacity = 0.55f;
             p1.collectedMask = &physics.itemsCollectedP1();
             p1.gameTime = m_stateManager.gameTime();
+            p1.hazardTime = physics.hazardTime();
             p1.alpha = m_renderAlpha;
             p1.virtualWidth = virtW;
             p1.virtualHeight = halfVirtH;
@@ -135,6 +136,7 @@ void OpenGLCanvas::paintGL() {
             p2.secondaryOpacity = 0.55f;
             p2.collectedMask = &physics.itemsCollectedP2();
             p2.gameTime = m_stateManager.gameTime();
+            p2.hazardTime = physics.hazardTime();
             p2.alpha = m_renderAlpha;
             p2.virtualWidth = virtW;
             p2.virtualHeight = halfVirtH;
@@ -175,6 +177,7 @@ void OpenGLCanvas::paintGL() {
             params.ghostVehicle = hasGhost ? &ghostState : nullptr;
             params.remoteOpponents = opponents.empty() ? nullptr : &opponents;
             params.gameTime = m_stateManager.gameTime();
+            params.hazardTime = physics.hazardTime();
             params.alpha = m_renderAlpha;
             params.virtualWidth = virtW;
             params.virtualHeight = virtH;

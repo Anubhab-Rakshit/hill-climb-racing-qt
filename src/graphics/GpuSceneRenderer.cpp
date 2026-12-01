@@ -714,7 +714,8 @@ void GpuSceneRenderer::renderWorld(const WorldRenderParams& params) {
     renderTerrain(terrain, lighting, cam, params.gameTime, virtW, virtH);
 
     // 4. Biome Hazards + Checkpoint Arches & Distance Milestone Posts
-    renderHazardsGpu(terrain, cam, params.gameTime, virtW, virtH);
+    const float hTime = (params.hazardTime >= 0.0f) ? params.hazardTime : params.gameTime;
+    renderHazardsGpu(terrain, cam, hTime, virtW, virtH);
     renderMilestones(terrain, lighting, cam, virtW, virtH);
 
     // 5. Spinning Shaded Coins & Glowing Fuel Canisters
@@ -966,26 +967,70 @@ void GpuSceneRenderer::renderHazardsGpu(const Physics::Terrain& terrain, const C
         h.evalState(gameTime, warning, active, intensity);
 
         if (h.type == Physics::HazardType::VOLCANO_ERUPTION) {
-            float ventW = std::max(16.0f, h.width * zoom * 0.45f);
-            pushQuad(base.x - ventW * 0.6f, base.y - 4.0f, base.x + ventW * 0.6f, base.y - 4.0f,
-                     base.x + ventW * 0.6f, base.y + 4.0f, base.x - ventW * 0.6f, base.y + 4.0f,
-                     0.14f, 0.14f, 0.14f, 1.0f);
-            pushQuad(base.x - ventW * 0.45f, base.y - 3.0f, base.x + ventW * 0.45f, base.y - 3.0f,
-                     base.x + ventW * 0.45f, base.y + 2.0f, base.x - ventW * 0.45f, base.y + 2.0f,
-                     1.0f, warning || active ? 0.45f : 0.12f, 0.02f, 1.0f);
+            // Protruding conical volcanic crater anchored firmly into the terrain
+            float coneW = std::max(34.0f, h.width * zoom * 0.78f);
+            float rimW = coneW * 0.42f;
+            float coneH = std::max(18.0f, zoom * 0.48f);
+            float embed = 12.0f;
+            float rimY = base.y - coneH;
+            float botY = base.y + embed;
+
+            // Basalt trapezoid volcano mound + shaded sunlit/shadow flanks
+            pushQuad(base.x - rimW * 0.55f, rimY, base.x + rimW * 0.55f, rimY,
+                     base.x + coneW * 0.55f, botY, base.x - coneW * 0.55f, botY,
+                     0.14f, 0.11f, 0.11f, 1.0f);
+            pushTri(base.x - rimW * 0.55f, rimY, base.x + 2.0f, botY,
+                    base.x - coneW * 0.55f, botY, 0.21f, 0.15f, 0.14f, 1.0f);
+            // Glowing magma fissures down the volcano cone
+            pushLine(base.x - rimW * 0.2f, rimY + 2.0f, base.x - coneW * 0.24f, base.y + 3.0f,
+                     2.0f, 1.0f, active ? 0.55f : 0.25f, 0.04f, 0.90f);
+            pushLine(base.x + rimW * 0.18f, rimY + 3.0f, base.x + coneW * 0.22f, base.y + 2.0f,
+                     1.8f, 1.0f, active ? 0.45f : 0.20f, 0.02f, 0.85f);
+
+            // Glowing molten crater bowl at summit
+            pushQuad(base.x - rimW * 0.46f, rimY - 3.0f, base.x + rimW * 0.46f, rimY - 3.0f,
+                     base.x + rimW * 0.36f, rimY + 3.0f, base.x - rimW * 0.36f, rimY + 3.0f,
+                     1.0f, (warning || active) ? 0.58f : 0.22f, 0.04f, 1.0f);
+
             if (warning) {
-                pushCircle(base.x, base.y - 8.0f, 18.0f * (0.5f + 0.5f * intensity), 14,
-                           1.0f, 0.55f, 0.05f, 0.45f);
+                float pulse = 0.5f + 0.5f * intensity;
+                pushCircle(base.x, rimY - 6.0f, coneW * 0.35f * pulse, 14,
+                           1.0f, 0.50f, 0.05f, 0.42f * pulse);
+                for (int s = 0; s < 5; ++s) {
+                    float sp = std::fmod(gameTime * (1.8f + s * 0.35f) + s * 0.21f, 1.0f);
+                    float sxOff = std::sin(s * 2.4f + gameTime * 5.0f) * (rimW * 0.25f);
+                    float syOff = sp * 46.0f * (0.4f + 0.6f * intensity);
+                    pushCircle(base.x + sxOff, rimY - syOff, 3.0f * (1.0f - sp * 0.5f), 8,
+                               1.0f, 0.72f, 0.18f, 0.9f * (1.0f - sp));
+                }
             } else if (active) {
-                float colH = h.height * intensity * zoom;
-                float colW = std::max(12.0f, h.width * zoom * 0.42f);
-                pushQuad(base.x - colW * 0.5f, base.y - colH, base.x + colW * 0.5f, base.y - colH,
-                         base.x + colW * 0.5f, base.y, base.x - colW * 0.5f, base.y,
-                         1.0f, 0.25f, 0.02f, 0.88f);
-                pushQuad(base.x - colW * 0.22f, base.y - colH, base.x + colW * 0.22f, base.y - colH,
-                         base.x + colW * 0.22f, base.y, base.x - colW * 0.22f, base.y,
-                         1.0f, 0.85f, 0.28f, 0.95f);
-                pushCircle(base.x, base.y - colH, colW * 0.55f, 14, 1.0f, 0.45f, 0.05f, 0.85f);
+                float colH = std::max(40.0f, h.height * intensity * zoom);
+                float baseW = rimW * 0.82f;
+                float topW = baseW * 1.38f;
+                // Outer fiery crimson vertical lava blast cone (straight vertical from crater rim)
+                pushQuad(base.x - topW * 0.5f, rimY - colH, base.x + topW * 0.5f, rimY - colH,
+                         base.x + baseW * 0.5f, rimY, base.x - baseW * 0.5f, rimY,
+                         1.0f, 0.24f, 0.02f, 0.88f);
+                // Blazing amber inner stream
+                pushQuad(base.x - topW * 0.26f, rimY - colH * 0.98f, base.x + topW * 0.26f, rimY - colH * 0.98f,
+                         base.x + baseW * 0.30f, rimY, base.x - baseW * 0.30f, rimY,
+                         1.0f, 0.68f, 0.10f, 0.95f);
+                // White-hot plasma core straight up the center
+                pushQuad(base.x - baseW * 0.12f, rimY - colH * 0.92f, base.x + baseW * 0.12f, rimY - colH * 0.92f,
+                         base.x + baseW * 0.14f, rimY, base.x - baseW * 0.14f, rimY,
+                         1.0f, 0.96f, 0.62f, 0.98f);
+                // Dark volcanic smoke billows + molten crown at top of vertical plume
+                pushCircle(base.x - topW * 0.25f, rimY - colH - 6.0f, baseW * 0.65f, 14, 0.18f, 0.14f, 0.14f, 0.55f);
+                pushCircle(base.x + topW * 0.25f, rimY - colH - 4.0f, baseW * 0.60f, 14, 0.18f, 0.14f, 0.14f, 0.55f);
+                pushCircle(base.x, rimY - colH, baseW * 0.62f, 14, 1.0f, 0.45f, 0.06f, 0.88f);
+                // Vertical rising lava bombs shooting cleanly straight up
+                for (int b = 0; b < 7; ++b) {
+                    float bp = std::fmod(gameTime * (1.9f + b * 0.22f) + b * 0.14f, 1.0f);
+                    float by = rimY - bp * colH * 1.18f;
+                    float bx = base.x + std::sin(b * 1.9f) * (rimW * 0.32f);
+                    float br = 4.6f * (1.0f - bp * 0.45f);
+                    pushCircle(bx, by, br, 8, 1.0f, 0.84f, 0.22f, 0.95f * (1.0f - bp * 0.3f));
+                }
             }
         } else if (h.type == Physics::HazardType::NEON_SPIKES) {
             float totalW = std::max(20.0f, h.width * zoom * 0.72f);
@@ -1574,7 +1619,7 @@ void GpuSceneRenderer::renderParticlesGpu(const ParticleSystem& particles, const
         unpackARGB(p.color, r, g, b, a);
         a *= lifeFrac;
 
-        bool additive = (p.type == ParticleType::NITRO_FLAME || p.type == ParticleType::SPARKLE);
+        bool additive = (p.type == ParticleType::NITRO_FLAME || p.type == ParticleType::SPARKLE || p.type == ParticleType::LAVA_PLUME);
         float softness = (p.type == ParticleType::SMOKE || p.type == ParticleType::DUST_PUFF || additive)
                              ? 0.85f : 0.25f;
         float halfSize = std::max(2.0f, p.size * zoomScale * (additive ? 1.55f : 1.15f));

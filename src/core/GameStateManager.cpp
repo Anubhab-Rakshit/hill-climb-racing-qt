@@ -1921,6 +1921,20 @@ void GameStateManager::fixedUpdate(float dt) {
                                             car.frontWheelAngularVel(), car.frontNormalForce(), currentBiome);
         }
 
+        // Emit vertical volcano eruption magma bombs & smoke from nearby active/warning craters
+        for (const auto& h : m_physics.terrain().hazards()) {
+            if (h.type != Physics::HazardType::VOLCANO_ERUPTION) continue;
+            if (std::abs(h.x - car.chassisPos().x) > 28.0f) continue;
+            bool warn = false;
+            bool act = false;
+            float inten = 0.0f;
+            h.evalState(m_physics.hazardTime(), warn, act, inten);
+            if (warn || act) {
+                float gy = m_physics.terrain().getHeight(h.x);
+                m_particleSystem.emitVolcanoEruption({h.x, gy + 0.45f}, h.height, act, inten);
+            }
+        }
+
         m_particleSystem.update(effectiveDt);
 
         // Update Surface info and Rollover Hazard
@@ -2603,7 +2617,7 @@ void GameStateManager::render(Graphics::Framebuffer& fb, float alpha) {
         } else {
             m_camera.setRenderAlpha(alpha);
 
-            m_terrainRasterizer.render(fb, m_camera, m_physics.terrain(), m_gameTime);
+            m_terrainRasterizer.render(fb, m_camera, m_physics.terrain(), m_physics.hazardTime());
             m_particleSystem.render(fb, m_camera);
 
             // Render Personal Best Ghost Racer

@@ -15,7 +15,8 @@ enum class ParticleType {
     DUST_PUFF,
     SPARKLE,
     NITRO_FLAME,
-    DEBRIS
+    DEBRIS,
+    LAVA_PLUME
 };
 
 struct Particle {
@@ -47,6 +48,7 @@ public:
     void emitSparkles(const Physics::Vec2& worldPos, uint32_t color = 0xFFFFD54F);
     void emitNitroFlame(const Physics::Vec2& worldPos, const Physics::Vec2& carDir, const Physics::Vec2& carVel);
     void emitCrashExplosion(const Physics::Vec2& worldPos, int count = 28);
+    void emitVolcanoEruption(const Physics::Vec2& craterWorldPos, float plumeHeight, bool active, float intensity);
 
     void update(float dt);
     void render(Framebuffer& fb, const Camera& cam);

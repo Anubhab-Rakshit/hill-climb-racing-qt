@@ -54,6 +54,7 @@ public:
         const std::vector<Network::RemotePlayerState>* remoteOpponents = nullptr;
         const std::vector<bool>* collectedMask = nullptr;
         float gameTime = 0.0f;
+        float hazardTime = -1.0f;
         float alpha = 1.0f;
         int virtualWidth = 960;
         int virtualHeight = 540;

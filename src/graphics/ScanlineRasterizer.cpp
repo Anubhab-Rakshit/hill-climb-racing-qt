@@ -31,20 +31,44 @@ void renderHazards(Framebuffer& fb, const Camera& cam, const Physics::Terrain& t
         const int sy = static_cast<int>(base.y);
 
         if (h.type == Physics::HazardType::VOLCANO_ERUPTION) {
-            const int ventW = std::max(14, static_cast<int>(h.width * zoom * 0.45f));
-            fb.fillRect(sx - ventW / 2 - 4, sy - 4, ventW + 8, 8, 0xFF212121);
-            fb.fillRect(sx - ventW / 2, sy - 3, ventW, 5, warning || active ? 0xFFFF6D00 : 0xFF9A1B00);
+            const int coneW = std::max(34, static_cast<int>(h.width * zoom * 0.78f));
+            const int rimW = std::max(14, static_cast<int>(coneW * 0.42f));
+            const int coneH = std::max(18, static_cast<int>(zoom * 0.48f));
+            const int rimY = sy - coneH;
+            const int embed = 12;
+
+            // Basalt volcano mound embedded into hillside
+            fb.fillTriangle(sx - coneW / 2, sy + embed, sx + coneW / 2, sy + embed, sx, rimY - 4, 0xFF231C1B);
+            fb.fillTriangle(sx - coneW / 2, sy + embed, sx, sy + embed, sx - rimW / 3, rimY, 0xFF362724);
+            fb.fillRect(sx - rimW / 2, rimY - 2, rimW, 6, 0xFF1A1414);
+            fb.fillRect(sx - rimW / 2 + 2, rimY - 1, std::max(6, rimW - 4), 4,
+                        (warning || active) ? 0xFFFF8F00 : 0xFFB71C1C);
 
             if (warning) {
-                int glowR = std::max(8, static_cast<int>((0.5f + 0.5f * intensity) * 18.0f));
-                fb.fillCircle(sx, sy - 6, glowR, 0x66FF9100);
+                int glowR = std::max(9, static_cast<int>((0.5f + 0.5f * intensity) * coneW * 0.34f));
+                fb.fillCircle(sx, rimY - 6, glowR, 0x66FF9100);
+                for (int s = 0; s < 5; ++s) {
+                    float sp = std::fmod(gameTime * (1.8f + s * 0.35f) + s * 0.21f, 1.0f);
+                    int spx = sx + static_cast<int>(std::sin(s * 2.4f + gameTime * 5.0f) * rimW * 0.25f);
+                    int spy = rimY - static_cast<int>(sp * 44.0f * (0.4f + 0.6f * intensity));
+                    fb.fillCircle(spx, spy, 2, 0xFFFFAB00);
+                }
             } else if (active) {
-                int colH = static_cast<int>(h.height * intensity * zoom);
-                int colW = std::max(10, static_cast<int>(h.width * zoom * 0.42f));
-                fb.fillRect(sx - colW / 2, sy - colH, colW, colH, 0xDDFF3D00);
-                fb.fillRect(sx - colW / 4, sy - colH, std::max(4, colW / 2), colH, 0xEEFFAB00);
-                fb.fillRect(sx - colW / 8, sy - colH + 4, std::max(2, colW / 4), std::max(2, colH - 4), 0xFFFFF59D);
-                fb.fillCircle(sx, sy - colH, std::max(6, colW / 2), 0xFFFF6D00);
+                int colH = std::max(36, static_cast<int>(h.height * intensity * zoom));
+                int colW = std::max(12, static_cast<int>(rimW * 0.85f));
+                // Vertical plasma lava jet shooting straight up from caldera rim
+                fb.fillRect(sx - colW / 2, rimY - colH, colW, colH, 0xDDFF3D00);
+                fb.fillRect(sx - colW / 3, rimY - colH + 2, std::max(6, (colW * 2) / 3), colH, 0xEEFF9100);
+                fb.fillRect(sx - colW / 6, rimY - colH + 6, std::max(3, colW / 3), std::max(4, colH - 6), 0xFFFFF59D);
+                fb.fillCircle(sx - colW / 3, rimY - colH - 4, std::max(7, colW / 2), 0x88261E1D);
+                fb.fillCircle(sx + colW / 3, rimY - colH - 4, std::max(7, colW / 2), 0x88261E1D);
+                fb.fillCircle(sx, rimY - colH, std::max(6, colW / 2 + 2), 0xFFFF6D00);
+                for (int b = 0; b < 7; ++b) {
+                    float bp = std::fmod(gameTime * (1.9f + b * 0.22f) + b * 0.14f, 1.0f);
+                    int by = rimY - static_cast<int>(bp * colH * 1.18f);
+                    int bx = sx + static_cast<int>(std::sin(b * 1.9f) * (rimW * 0.32f));
+                    fb.fillCircle(bx, by, 3, 0xFFFFD54F);
+                }
             }
         } else if (h.type == Physics::HazardType::NEON_SPIKES) {
             const int totalW = std::max(18, static_cast<int>(h.width * zoom * 0.72f));
