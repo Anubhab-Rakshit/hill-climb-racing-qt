@@ -31,16 +31,13 @@ struct StageCardMeta {
     uint32_t stripeColor;
 };
 
-static const StageCardMeta s_stages[9] = {
-    {"countryside", "COUNTRYSIDE", "Rolling emerald hills & pastoral tranquility", "1.0G", "(Normal)", 0xFF4ADE80, 3, "Starter Stage", Theme::GREEN_GAS},
-    {"desert", "DESERT", "Arid dunes with shifting sands & loose traction", "1.0G", "(Loose)", 0xFFFFB300, 3, "Clear Countryside", Theme::GOLD},
-    {"arctic", "ARCTIC", "Sub-zero ice sheets with minimal tyre grip", "1.0G", "(Ice)", 0xFF38BDF8, 4, "Clear Desert", 0xFF00E5FF},
-    {"mountain", "MOUNTAIN RIDGE", "Craggy rocky escarpments & steep climbs", "1.0G", "(Rocky)", 0xFF90A4AE, 4, "Clear Arctic", 0xFF78909C},
-    {"moon", "THE MOON", "Floaty low-G impact craters & mega air", "0.16G", "(Lunar)", 0xFFE2E8F0, 5, "Clear Mountain", 0xFFECEFF1},
-    {"volcano", "INFERNO PEAKS", "Dense gravity & molten volcanic calderas", "1.17G", "(Heavy)", 0xFFFF5722, 5, "Clear The Moon", 0xFFFF3D00},
-    {"neon", "NEON HIGHWAY", "Cyberpunk synthwave grid & high-speed loops", "1.0G", "(Speed)", 0xFF00E5FF, 4, "Clear Inferno", 0xFF00E5FF},
-    {"super_countryside", "SUPER COUNTRYSIDE", "Roller-coaster mega jumps & steep valleys", "1.0G", "(Extreme)", 0xFF00E676, 5, "Clear Neon", 0xFF00E676},
-    {"seasons", "CHANGING SEASONS", "Dynamic 4-season endurance journey", "1.0G", "(Dynamic)", 0xFFFFB74D, 5, "Clear Super Country", 0xFFFFB74D}
+static const StageCardMeta s_stages[6] = {
+    {"countryside", "COUNTRYSIDE", "Rolling emerald hills & pastoral tranquility", "1.0G", "(Normal)", 0xFF4ADE80, 2, "Starter Stage", Theme::GREEN_GAS},
+    {"desert", "DESERT", "Arid dunes with high friction & shifting sands", "1.0G", "(High Grip)", 0xFFFFB300, 3, "Clear Countryside", Theme::GOLD},
+    {"mountain", "MOUNTAIN RIDGE", "Steep bouncy escarpments & rocky climbs", "1.0G", "(Steep)", 0xFF90A4AE, 4, "Clear Desert", 0xFF78909C},
+    {"moon", "THE MOON", "Floaty low-G impact craters & mega air", "0.16G", "(Lunar)", 0xFFE2E8F0, 4, "Clear Mountain", 0xFFECEFF1},
+    {"volcano", "INFERNO PEAKS", "Dense gravity & erupting magma vents", "1.17G", "(Heavy)", 0xFFFF5722, 5, "Clear The Moon", 0xFFFF3D00},
+    {"neon", "NEON HIGHWAY", "Low-G high-grip cyber grid with spikes & thunder", "0.66G", "(Boss)", 0xFF00E5FF, 5, "Clear Inferno", 0xFF00E5FF}
 };
 
 QColor toQColor(uint32_t argb) {
@@ -269,20 +266,7 @@ void drawVectorBiomeIcon(QPainter& p, qreal cx, qreal cy, qreal sz, int stageIdx
             p.drawRect(QRectF(cx + r * 0.16, cy - r * 0.10, r * 0.42, r * 0.24));
             break;
         }
-        case 2: { // Arctic: Crisp Snowflake
-            p.setPen(QPen(QColor(148, 228, 255), 1.9, Qt::SolidLine, Qt::RoundCap));
-            for (int a = 0; a < 3; ++a) {
-                qreal ang = a * 1.04719755;
-                qreal dx = std::cos(ang) * r * 0.82;
-                qreal dy = std::sin(ang) * r * 0.82;
-                p.drawLine(QPointF(cx - dx, cy - dy), QPointF(cx + dx, cy + dy));
-            }
-            p.setBrush(QColor(224, 248, 255));
-            p.setPen(Qt::NoPen);
-            p.drawEllipse(QPointF(cx, cy), r * 0.22, r * 0.22);
-            break;
-        }
-        case 3: { // Mountain: Snowcapped Peak
+        case 2: { // Mountain: Snowcapped Peak
             QPolygonF peak;
             peak << QPointF(cx, cy - r * 0.85) << QPointF(cx + r * 0.88, cy + r * 0.78) << QPointF(cx - r * 0.88, cy + r * 0.78);
             p.setPen(Qt::NoPen);
@@ -294,7 +278,7 @@ void drawVectorBiomeIcon(QPainter& p, qreal cx, qreal cy, qreal sz, int stageIdx
             p.drawPolygon(cap);
             break;
         }
-        case 4: { // Moon: Cratered Moon
+        case 3: { // Moon: Cratered Moon
             p.setPen(QPen(QColor(220, 232, 244), 1.2));
             p.setBrush(QColor(176, 190, 197));
             p.drawEllipse(QPointF(cx, cy), r * 0.78, r * 0.78);
@@ -304,7 +288,7 @@ void drawVectorBiomeIcon(QPainter& p, qreal cx, qreal cy, qreal sz, int stageIdx
             p.drawEllipse(QPointF(cx + r * 0.26, cy + r * 0.20), r * 0.24, r * 0.24);
             break;
         }
-        case 5: { // Volcano: Erupting Caldera
+        case 4: { // Volcano: Erupting Caldera
             QPolygonF vol;
             vol << QPointF(cx - r * 0.30, cy - r * 0.30) << QPointF(cx + r * 0.30, cy - r * 0.30)
                 << QPointF(cx + r * 0.86, cy + r * 0.78) << QPointF(cx - r * 0.86, cy + r * 0.78);
@@ -317,31 +301,13 @@ void drawVectorBiomeIcon(QPainter& p, qreal cx, qreal cy, qreal sz, int stageIdx
             p.drawEllipse(QPointF(cx, cy - r * 0.68), r * 0.16, r * 0.16);
             break;
         }
-        case 6: { // Neon Highway: Synthwave Grid Diamond
+        default: { // Neon Highway: Synthwave Grid Diamond
             p.setPen(QPen(QColor(0, 229, 255), 1.8));
             p.setBrush(QColor(106, 27, 154, 180));
             QPolygonF d;
             d << QPointF(cx, cy - r * 0.82) << QPointF(cx + r * 0.82, cy)
               << QPointF(cx, cy + r * 0.82) << QPointF(cx - r * 0.82, cy);
             p.drawPolygon(d);
-            break;
-        }
-        case 7: { // Super Countryside: Twin Peaks + Star
-            QPolygonF p1;
-            p1 << QPointF(cx - r * 0.85, cy + r * 0.75) << QPointF(cx - r * 0.25, cy - r * 0.55)
-               << QPointF(cx + r * 0.25, cy + r * 0.20) << QPointF(cx + r * 0.55, cy - r * 0.78)
-               << QPointF(cx + r * 0.90, cy + r * 0.75);
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(0, 230, 118));
-            p.drawPolygon(p1);
-            break;
-        }
-        default: { // Seasons: 4-Quadrant Leaf
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(129, 199, 132)); p.drawRoundedRect(QRectF(cx - r * 0.75, cy - r * 0.75, r * 0.68, r * 0.68), 2, 2);
-            p.setBrush(QColor(255, 213, 79));  p.drawRoundedRect(QRectF(cx + r * 0.07, cy - r * 0.75, r * 0.68, r * 0.68), 2, 2);
-            p.setBrush(QColor(255, 112, 67));  p.drawRoundedRect(QRectF(cx - r * 0.75, cy + r * 0.07, r * 0.68, r * 0.68), 2, 2);
-            p.setBrush(QColor(224, 247, 250)); p.drawRoundedRect(QRectF(cx + r * 0.07, cy + r * 0.07, r * 0.68, r * 0.68), 2, 2);
             break;
         }
     }
@@ -492,22 +458,20 @@ StageSelectScreen::StageSelectScreen()
     , m_height(Theme::VIRTUAL_HEIGHT)
     , m_animTime(0.0f)
     , m_page(0)
-    , m_selectedStageIdx(1)
+    , m_selectedStageIdx(0)
     , m_hoveredCardCol(-1)
     , m_btnBack(20, 14, 142, 38, "< MENU", 0xFF37474F)
     , m_btnPrevPage(0, 0, 88, 30, "< PREV", 0xFF263238)
     , m_btnNextPage(0, 0, 88, 30, "NEXT >", 0xFF263238)
-    , m_btnPrevLevel(0, 0, 78, 30, "LVL <", 0xFF263238)
-    , m_btnNextLevel(0, 0, 78, 30, "LVL >", 0xFF263238)
 {
     m_btnBack.setKeyHint("ESC");
-    for (int i = 0; i < 9; ++i) {
+    for (int i = 0; i < 6; ++i) {
         m_btnStageAction[i] = RetroButton(0, 0, 310, 50, "PLAY", Theme::GREEN_GAS);
         m_btnStageAction[i].setKeyHint("ENTER");
         std::string sId = s_stages[i].id;
         m_btnStageAction[i].setOnClick([this, sId, i]() {
             m_selectedStageIdx = i;
-            if (m_onSelectStage) m_onSelectStage(sId, m_selectedLevel);
+            if (m_onSelectStage) m_onSelectStage(sId, 0);
         });
     }
 
@@ -523,9 +487,7 @@ void StageSelectScreen::setButtonSound(std::function<void()> cb) {
     m_btnBack.setOnSound(cb);
     m_btnPrevPage.setOnSound(cb);
     m_btnNextPage.setOnSound(cb);
-    m_btnPrevLevel.setOnSound(cb);
-    m_btnNextLevel.setOnSound(cb);
-    for (int i = 0; i < 9; ++i) {
+    for (int i = 0; i < 6; ++i) {
         m_btnStageAction[i].setOnSound(cb);
     }
 }
@@ -538,14 +500,10 @@ void StageSelectScreen::setDimensions(int width, int height) {
         m_btnBack.setPosition(8, 6);
         m_btnBack.setSize(112, 28);
 
-        m_btnPrevLevel.setPosition(8, 38);
-        m_btnPrevLevel.setSize(52, 24);
-        m_btnPrevPage.setPosition(66, 38);
+        m_btnPrevPage.setPosition(8, 38);
         m_btnPrevPage.setSize(58, 24);
-        m_btnNextPage.setPosition(width - 124, 38);
+        m_btnNextPage.setPosition(width - 66, 38);
         m_btnNextPage.setSize(58, 24);
-        m_btnNextLevel.setPosition(width - 60, 38);
-        m_btnNextLevel.setSize(52, 24);
 
         m_cardGap = 6;
         m_cardW = (width - 16 - 2 * m_cardGap) / 3;
@@ -559,7 +517,7 @@ void StageSelectScreen::setDimensions(int width, int height) {
         const int btnY = m_cardY + m_cardH - 10 - btnH;
         for (int i = 0; i < 3; ++i) {
             int x = cardX(i) + padX;
-            for (int page = 0; page < 3; ++page) {
+            for (int page = 0; page < 2; ++page) {
                 m_btnStageAction[page * 3 + i].setPosition(x, btnY);
                 m_btnStageAction[page * 3 + i].setSize(btnW, btnH);
             }
@@ -577,18 +535,11 @@ void StageSelectScreen::setDimensions(int width, int height) {
     int navH = hiRes ? 30 : 24;
     int centerGap = hiRes ? 256 : 206;
     int pageBtnW = hiRes ? 88 : 72;
-    int lvlBtnW = hiRes ? 78 : 64;
-    int btnGap = hiRes ? 16 : 10;
 
     m_btnPrevPage.setPosition(cx - centerGap / 2 - pageBtnW, navY);
     m_btnPrevPage.setSize(pageBtnW, navH);
     m_btnNextPage.setPosition(cx + centerGap / 2, navY);
     m_btnNextPage.setSize(pageBtnW, navH);
-
-    m_btnPrevLevel.setPosition(m_btnPrevPage.x() - btnGap - lvlBtnW, navY);
-    m_btnPrevLevel.setSize(lvlBtnW, navH);
-    m_btnNextLevel.setPosition(m_btnNextPage.x() + m_btnNextPage.width() + btnGap, navY);
-    m_btnNextLevel.setSize(lvlBtnW, navH);
 
     m_cardW = hiRes ? 344 : 284;
     m_cardGap = hiRes ? 28 : 18;
@@ -609,9 +560,6 @@ void StageSelectScreen::setDimensions(int width, int height) {
 
         m_btnStageAction[i + 3].setPosition(x, btnY);
         m_btnStageAction[i + 3].setSize(btnW, btnH);
-
-        m_btnStageAction[i + 6].setPosition(x, btnY);
-        m_btnStageAction[i + 6].setSize(btnW, btnH);
     }
 }
 
@@ -623,8 +571,6 @@ void StageSelectScreen::onMouseMove(int px, int py) {
     m_btnBack.onMouseMove(px, py);
     m_btnPrevPage.onMouseMove(px, py);
     m_btnNextPage.onMouseMove(px, py);
-    m_btnPrevLevel.onMouseMove(px, py);
-    m_btnNextLevel.onMouseMove(px, py);
 
     m_hoveredCardCol = -1;
     for (int i = 0; i < 3; ++i) {
@@ -644,8 +590,6 @@ bool StageSelectScreen::onMouseDown(int px, int py, Core::ProfileManager& profil
     if (m_btnBack.onMouseDown(px, py)) return true;
     if (m_btnPrevPage.onMouseDown(px, py)) return true;
     if (m_btnNextPage.onMouseDown(px, py)) return true;
-    if (m_btnPrevLevel.onMouseDown(px, py)) return true;
-    if (m_btnNextLevel.onMouseDown(px, py)) return true;
 
     int startIdx = m_page * 3;
     for (int i = 0; i < 3; ++i) {
@@ -679,25 +623,15 @@ void StageSelectScreen::onMouseUp(int px, int py) {
 
     if (m_btnPrevPage.isPressed() && m_btnPrevPage.contains(px, py)) {
         m_page = std::max(0, m_page - 1);
-        m_selectedStageIdx = m_page * 3 + 1;
+        m_selectedStageIdx = m_page * 3;
     }
     m_btnPrevPage.onMouseUp(px, py);
 
     if (m_btnNextPage.isPressed() && m_btnNextPage.contains(px, py)) {
-        m_page = std::min(2, m_page + 1);
-        m_selectedStageIdx = m_page * 3 + 1;
+        m_page = std::min(1, m_page + 1);
+        m_selectedStageIdx = m_page * 3;
     }
     m_btnNextPage.onMouseUp(px, py);
-
-    if (m_btnPrevLevel.isPressed() && m_btnPrevLevel.contains(px, py)) {
-        m_selectedLevel = std::max(1, m_selectedLevel - 1);
-    }
-    m_btnPrevLevel.onMouseUp(px, py);
-
-    if (m_btnNextLevel.isPressed() && m_btnNextLevel.contains(px, py)) {
-        m_selectedLevel = std::min(5, m_selectedLevel + 1);
-    }
-    m_btnNextLevel.onMouseUp(px, py);
 
     int startIdx = m_page * 3;
     for (int i = startIdx; i < startIdx + 3; ++i) {
@@ -908,72 +842,20 @@ void StageSelectScreen::drawStageThumbnail(Graphics::Framebuffer& fb, int x, int
         dg.setColorAt(1.0, QColor(128, 44, 12));
         p.setBrush(dg);
         p.drawPath(dune2);
-    } else if (stageIdx == 2) {
-        // ARCTIC: Deep polar night sky, glowing aurora borealis ribbons, crisp faceted snow peaks
-        QLinearGradient sky(x, y, x, y + h);
-        sky.setColorAt(0.0, QColor(10, 24, 54));
-        sky.setColorAt(0.55, QColor(20, 62, 108));
-        sky.setColorAt(1.0, QColor(62, 148, 198));
-        p.fillRect(r, sky);
-
-        // Aurora borealis ribbons
-        QPainterPath aurora;
-        aurora.moveTo(x + w * 0.36, y + h * 0.45);
-        aurora.cubicTo(x + w * 0.54, y + h * 0.08, x + w * 0.72, y + h * 0.32, x + w * 0.98, y + h * 0.08);
-        aurora.lineTo(x + w, y + h * 0.38);
-        aurora.cubicTo(x + w * 0.74, y + h * 0.52, x + w * 0.55, y + h * 0.26, x + w * 0.36, y + h * 0.60);
-        aurora.closeSubpath();
-        QLinearGradient ag(x + w * 0.4, y, x + w * 0.9, y + h * 0.5);
-        ag.setColorAt(0.0, QColor(42, 245, 178, 165));
-        ag.setColorAt(0.55, QColor(56, 216, 255, 145));
-        ag.setColorAt(1.0, QColor(124, 92, 255, 90));
-        p.setPen(Qt::NoPen);
-        p.setBrush(ag);
-        p.drawPath(aurora);
-
-        // Snow-covered faceted mountain peak
-        QPolygonF mtnLight;
-        mtnLight << QPointF(x + w * 0.04, y + h * 0.82)
-                 << QPointF(x + w * 0.36, y + h * 0.22)
-                 << QPointF(x + w * 0.50, y + h * 0.82);
-        p.setBrush(QColor(232, 246, 255));
-        p.drawPolygon(mtnLight);
-
-        QPolygonF mtnShadow;
-        mtnShadow << QPointF(x + w * 0.36, y + h * 0.22)
-                  << QPointF(x + w * 0.74, y + h * 0.82)
-                  << QPointF(x + w * 0.46, y + h * 0.82);
-        p.setBrush(QColor(92, 152, 198));
-        p.drawPolygon(mtnShadow);
-
-        // Icy glacial foreground
-        QPainterPath ice;
-        ice.moveTo(x, y + h);
-        ice.lineTo(x, y + h * 0.76);
-        ice.cubicTo(x + w * 0.32, y + h * 0.68, x + w * 0.68, y + h * 0.82, x + w, y + h * 0.72);
-        ice.lineTo(x + w, y + h);
-        ice.closeSubpath();
-        QLinearGradient ig(x, y + h * 0.70, x, y + h);
-        ig.setColorAt(0.0, QColor(168, 226, 248));
-        ig.setColorAt(1.0, QColor(68, 148, 192));
-        p.setBrush(ig);
-        p.drawPath(ice);
     } else {
-        // Other biomes (Mountain, Moon, Volcano, Neon, Super Countryside, Seasons)
+        // Other biomes (2=Mountain, 3=Moon, 4=Volcano, 5=Neon)
         uint32_t skyTop = 0xFF1A232E, skyBot = 0xFF546E7A, groundCol = 0xFF90A4AE, subCol = 0xFF37474F;
         float freq = 10.0f, spd = 0.4f, amp = 16.0f, baseFrac = 0.58f;
-        if (stageIdx == 4) { skyTop = 0xFF04070E; skyBot = 0xFF1B263B; groundCol = 0xFFB0BEC5; subCol = 0xFF546E7A; freq = 4.5f; spd = 0.0f; amp = 11.0f; baseFrac = 0.62f; }
-        else if (stageIdx == 5) { skyTop = 0xFF1F0606; skyBot = 0xFF7F1D1D; groundCol = 0xFFFF3D00; subCol = 0xFF4E1111; freq = 9.5f; spd = 1.0f; amp = 18.0f; }
-        else if (stageIdx == 6) { skyTop = 0xFF0D001A; skyBot = 0xFF4A148C; groundCol = 0xFF00E5FF; subCol = 0xFF880E4F; freq = 8.5f; spd = 1.4f; amp = 15.0f; }
-        else if (stageIdx == 7) { skyTop = 0xFF01579B; skyBot = 0xFF4FC3F7; groundCol = 0xFF00E676; subCol = 0xFF00897B; freq = 5.5f; spd = 1.0f; amp = 22.0f; }
-        else if (stageIdx >= 8) { skyTop = 0xFF263238; skyBot = 0xFF78909C; groundCol = 0xFFFFD54F; subCol = 0xFF5D4037; freq = 7.0f; spd = 0.8f; amp = 15.0f; }
+        if (stageIdx == 3) { skyTop = 0xFF04070E; skyBot = 0xFF1B263B; groundCol = 0xFFB0BEC5; subCol = 0xFF546E7A; freq = 4.5f; spd = 0.0f; amp = 11.0f; baseFrac = 0.62f; }
+        else if (stageIdx == 4) { skyTop = 0xFF1F0606; skyBot = 0xFF7F1D1D; groundCol = 0xFFFF3D00; subCol = 0xFF4E1111; freq = 9.5f; spd = 1.0f; amp = 18.0f; }
+        else if (stageIdx >= 5) { skyTop = 0xFF0D001A; skyBot = 0xFF4A148C; groundCol = 0xFF00E5FF; subCol = 0xFF880E4F; freq = 8.5f; spd = 1.4f; amp = 15.0f; }
 
         QLinearGradient skyGrad(x, y, x, y + h);
         skyGrad.setColorAt(0.0, toQColor(skyTop));
         skyGrad.setColorAt(1.0, toQColor(skyBot));
         p.fillRect(r, skyGrad);
 
-        if (stageIdx == 4) {
+        if (stageIdx == 3) {
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(30, 136, 229));
             p.drawEllipse(QPointF(x + w - 34, y + 26), 13.0, 13.0);
@@ -1033,19 +915,15 @@ void StageSelectScreen::renderMobile(Graphics::Framebuffer& fb, const Core::Prof
         drawCoinPillWithPlus(p, m_width - 136.0, 6.0, 128.0, 28.0, profile.coins(), m_animTime, false);
 
         m_btnPrevPage.setEnabled(m_page > 0);
-        m_btnNextPage.setEnabled(m_page < 2);
-        m_btnPrevLevel.setEnabled(m_selectedLevel > 1);
-        m_btnNextLevel.setEnabled(m_selectedLevel < 5);
-        drawNavPillButton(p, m_btnPrevLevel, false);
+        m_btnNextPage.setEnabled(m_page < 1);
         drawNavPillButton(p, m_btnPrevPage, false);
         drawNavPillButton(p, m_btnNextPage, false);
-        drawNavPillButton(p, m_btnNextLevel, false);
 
         QFont navFont = makeUiFont(9, true, false);
         p.setFont(navFont);
         p.setPen(QColor(214, 228, 242));
-        p.drawText(QRectF(126.0, 38.0, m_width - 252.0, 24.0), Qt::AlignCenter,
-                   QString("PAGE %1 / 3   LEVEL %2 / 5").arg(m_page + 1).arg(m_selectedLevel));
+        p.drawText(QRectF(72.0, 38.0, m_width - 138.0, 24.0), Qt::AlignCenter,
+                   QString("PAGE %1 / 2").arg(m_page + 1));
     }
 
     const int padX = 10;
@@ -1279,7 +1157,7 @@ void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileMan
         QFont subFont = makeUiFont(hiRes ? 14 : 11, true, false);
         p.setFont(subFont);
         QFontMetrics sfm(subFont);
-        const QString subStr = m_multiplayerFlow ? "SELECT 2P STAGE" : "SELECT STAGE TRACK";
+        const QString subStr = m_multiplayerFlow ? "SELECT 2P STAGE" : "UNLIMITED ENDLESS RUN";
         const qreal sw = sfm.horizontalAdvance(subStr);
         const qreal subY = ty + (hiRes ? 34.0 : 26.0);
         p.setPen(QColor(214, 226, 240));
@@ -1297,25 +1175,21 @@ void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileMan
         const qreal coinY = hiRes ? 16.0 : 10.0;
         drawCoinPillWithPlus(p, coinX, coinY, coinW, coinH, profile.coins(), m_animTime, hiRes);
 
-        // 3. Pagination & Level Controls
+        // 3. Pagination Controls (2 pages for 6 terrains)
         m_btnPrevPage.setEnabled(m_page > 0);
-        m_btnNextPage.setEnabled(m_page < 2);
-        m_btnPrevLevel.setEnabled(m_selectedLevel > 1);
-        m_btnNextLevel.setEnabled(m_selectedLevel < 5);
+        m_btnNextPage.setEnabled(m_page < 1);
 
-        drawNavPillButton(p, m_btnPrevLevel, hiRes);
         drawNavPillButton(p, m_btnPrevPage, hiRes);
         drawNavPillButton(p, m_btnNextPage, hiRes);
-        drawNavPillButton(p, m_btnNextLevel, hiRes);
 
-        // Center Page & Level Readout ("PAGE 1 OF 3 • LEVEL 1 / 5")
+        // Center Page Readout ("PAGE 1 OF 2  •  ENDLESS")
         QFont navFont = makeUiFont(hiRes ? 13 : 10, true, false);
         p.setFont(navFont);
         QFontMetrics nfm(navFont);
         const QString pPre = "PAGE ";
         const QString pNum = QString::number(m_page + 1);
-        const QString pMid = " OF 3  •  LEVEL ";
-        const QString pLvl = QString("%1 / 5").arg(m_selectedLevel);
+        const QString pMid = " OF 2  •  ";
+        const QString pLvl = "ENDLESS";
         const qreal totalNavW = nfm.horizontalAdvance(pPre + pNum + pMid + pLvl);
         qreal nx = cx - totalNavW * 0.5;
         const qreal ny = m_btnPrevPage.y() + (hiRes ? 1.0 : 0.0);
@@ -1332,10 +1206,10 @@ void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileMan
         drawSeg(pMid, QColor(190, 208, 228));
         drawSeg(pLvl, QColor(240, 246, 252));
 
-        // Page indicator dots (active dot glowing orange)
+        // Page indicator dots (2 pages)
         const qreal dotY = m_btnPrevPage.y() + (hiRes ? 25.0 : 20.0);
-        for (int pg = 0; pg < 3; ++pg) {
-            qreal dotX = cx - 18.0 + pg * 18.0;
+        for (int pg = 0; pg < 2; ++pg) {
+            qreal dotX = cx - 9.0 + pg * 18.0;
             bool active = (m_page == pg);
             if (active) {
                 p.setPen(Qt::NoPen);

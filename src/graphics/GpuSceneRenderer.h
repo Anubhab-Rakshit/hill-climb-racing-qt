@@ -105,6 +105,8 @@ private:
                        const Camera& cam, float gameTime, int virtW, int virtH);
     void renderMilestones(const Physics::Terrain& terrain, const LightingState& lighting,
                           const Camera& cam, int virtW, int virtH);
+    void renderHazardsGpu(const Physics::Terrain& terrain, const Camera& cam,
+                          float gameTime, int virtW, int virtH);
     void renderItems(const Physics::Terrain& terrain, const std::vector<bool>* collectedMask,
                      const Camera& cam, float gameTime, int virtW, int virtH);
     void renderVehicleGpu(const Physics::Vehicle& vehicle, const Physics::Terrain& terrain,

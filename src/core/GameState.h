@@ -6,6 +6,8 @@
 namespace Core {
 
 enum class StateType {
+    AUTH_LOGIN,
+    INTRO_SPLASH,
     MAIN_MENU,
     STAGE_SELECT,
     GARAGE,
@@ -13,9 +15,12 @@ enum class StateType {
     MULTIPLAYER_RACE,
     ONLINE_RACE,
     NETWORK_LOBBY,
+    MULTIPLAYER_HUB,
+    SETTINGS,
     ACCOUNT_PROFILE,
     ACHIEVEMENTS,
     GRAND_PRIX_CHALLENGE,
+    RAMAYANA_STORY,
     PAUSED,
     GAME_OVER,
     LEVEL_COMPLETE

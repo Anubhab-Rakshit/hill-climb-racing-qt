@@ -238,8 +238,14 @@ static QString resolveAsset(const QString& relPath) {
             QString musPath = root + "/music/" + fileName;
             if (QFile::exists(musPath)) return normalizeAssetPath(musPath);
         }
+        if (relPath.startsWith("new_music/") || relPath.startsWith("new music/")) {
+            QString nmPath = root + "/new music/" + fileName;
+            if (QFile::exists(nmPath)) return normalizeAssetPath(nmPath);
+            QString qrcPath = root + "/new_music/" + fileName;
+            if (QFile::exists(qrcPath)) return normalizeAssetPath(qrcPath);
+        }
 
-        QStringList subdirs = {"sfx", "music", "vehicle", "impacts", "engine", "environment", ""};
+        QStringList subdirs = {"sfx", "music", "new music", "new_music", "vehicle", "impacts", "engine", "environment", ""};
         for (const auto& sub : subdirs) {
             QString cand = sub.isEmpty() ? (root + "/" + fileName) : (root + "/" + sub + "/" + fileName);
             if (QFile::exists(cand)) {
@@ -254,9 +260,9 @@ SoundManager::SoundManager(QObject* parent)
     : QObject(parent)
     , m_audioAvailable(true)
     , m_playbackRunning(false)
-    , m_masterVolume(1.0f)
-    , m_musicVolume(0.75f)
-    , m_sfxVolume(0.85f)
+    , m_masterVolume(0.55f)
+    , m_musicVolume(0.50f)
+    , m_sfxVolume(0.45f)
     , m_engineRpm(1000.0f)
     , m_engineThrottle(0.0f)
     , m_enginePitch(1.0f)
@@ -306,8 +312,10 @@ SoundManager::SoundManager(QObject* parent)
     , m_synthRaceMusicPos(0)
     , m_menuMusicPlayer(std::make_unique<QMediaPlayer>(this))
     , m_raceMusicPlayer(std::make_unique<QMediaPlayer>(this))
+    , m_introPlayer(std::make_unique<QMediaPlayer>(this))
     , m_menuAudioOut(std::make_unique<QAudioOutput>(this))
     , m_raceAudioOut(std::make_unique<QAudioOutput>(this))
+    , m_introAudioOut(std::make_unique<QAudioOutput>(this))
 {
     m_assetBase = resolveAssetBase();
     for (int i = 0; i < ENGINE_TIER_COUNT; ++i) {
@@ -410,6 +418,7 @@ SoundManager::~SoundManager() {
 #endif
     if (m_menuMusicPlayer) m_menuMusicPlayer->stop();
     if (m_raceMusicPlayer) m_raceMusicPlayer->stop();
+    if (m_introPlayer) m_introPlayer->stop();
 }
 
 static QString makeAudioPath(const char* name) {
@@ -419,18 +428,39 @@ static QString makeAudioPath(const char* name) {
 }
 
 static QString trackAssetPath(MusicTrack track) {
+    auto fallbackClassic = []() -> QString {
+        QString hcr = resolveAsset("new_music/hill_climb_racing.mp3");
+        return hcr.isEmpty() ? resolveAsset("music/race_music.wav") : hcr;
+    };
     switch (track) {
-        case MusicTrack::MENU: return resolveAsset("music/menu_music.wav");
+        case MusicTrack::MENU: return fallbackClassic();
         case MusicTrack::GARAGE: return resolveAsset("music/garage_music.wav");
-        case MusicTrack::RACE: return resolveAsset("music/race_music.wav");
-        case MusicTrack::RACE_DESERT: return resolveAsset("music/race_desert.wav");
-        case MusicTrack::RACE_MOUNTAIN: return resolveAsset("music/race_mountain.wav");
-        case MusicTrack::RACE_MOON: return resolveAsset("music/race_moon.wav");
+        case MusicTrack::RACE: return fallbackClassic();
+        case MusicTrack::CLASSIC_HCR: return fallbackClassic();
+        case MusicTrack::NEON_THEME: {
+            QString p = resolveAsset("new_music/neon.mp3");
+            return p.isEmpty() ? fallbackClassic() : p;
+        }
+        case MusicTrack::DOOM_CLASSIC: {
+            QString p = resolveAsset("new_music/doom_classic.mp3");
+            return p.isEmpty() ? fallbackClassic() : p;
+        }
+        case MusicTrack::MARIO_BROS: {
+            QString p = resolveAsset("new_music/mario_bros.mp3");
+            return p.isEmpty() ? fallbackClassic() : p;
+        }
+        case MusicTrack::SILENT_HILL: {
+            QString p = resolveAsset("new_music/silent_hill.mp3");
+            return p.isEmpty() ? fallbackClassic() : p;
+        }
+        case MusicTrack::RACE_DESERT: return fallbackClassic();
+        case MusicTrack::RACE_MOUNTAIN: return fallbackClassic();
+        case MusicTrack::RACE_MOON: return fallbackClassic();
         case MusicTrack::GAME_OVER: return resolveAsset("music/game_over.wav");
         case MusicTrack::POKEMON_CHIPTUNE: return makeAudioPath("music_pokemon");
         case MusicTrack::SOOTHING_PASTORAL: return makeAudioPath("music_soothing");
         case MusicTrack::EDGY_SYNTHWAVE: return makeAudioPath("music_edgy");
-        case MusicTrack::ENERGETIC_ARCADE: return resolveAsset("music/race_music.wav");
+        case MusicTrack::ENERGETIC_ARCADE: return fallbackClassic();
         case MusicTrack::NONE: break;
     }
     return QString();
@@ -446,6 +476,11 @@ static bool isRaceMusicTrack(MusicTrack track) {
         case MusicTrack::SOOTHING_PASTORAL:
         case MusicTrack::EDGY_SYNTHWAVE:
         case MusicTrack::ENERGETIC_ARCADE:
+        case MusicTrack::CLASSIC_HCR:
+        case MusicTrack::NEON_THEME:
+        case MusicTrack::DOOM_CLASSIC:
+        case MusicTrack::MARIO_BROS:
+        case MusicTrack::SILENT_HILL:
             return true;
         default:
             return false;
@@ -471,6 +506,13 @@ void SoundManager::initProceduralSounds() {
     m_menuMusicPlayer->setLoops(QMediaPlayer::Infinite);
     m_raceMusicPlayer->setAudioOutput(m_raceAudioOut.get());
     m_raceMusicPlayer->setLoops(QMediaPlayer::Infinite);
+    m_introPlayer->setAudioOutput(m_introAudioOut.get());
+    m_introPlayer->setLoops(1);
+    QString readyMp3 = resolveAsset("new_music/are_you_ready.mp3");
+    if (readyMp3.isEmpty()) readyMp3 = resolveAsset("new_music/are-you-ready-kamenriderbuild.mp3");
+    if (!readyMp3.isEmpty()) {
+        m_introPlayer->setSource(mediaUrl(readyMp3));
+    }
 
     connect(m_menuMusicPlayer.get(), &QMediaPlayer::errorOccurred, this, [](QMediaPlayer::Error error, const QString& errorString) {
         if (error != QMediaPlayer::NoError) {
@@ -1141,12 +1183,13 @@ void SoundManager::setSfxVolume(float vol) {
 }
 
 void SoundManager::applyVolumeScales() {
+    if (m_menuAudioOut) m_menuAudioOut->setVolume(std::clamp(m_masterVolume * m_musicVolume * m_menuMusicVol, 0.0f, 1.0f));
+    if (m_raceAudioOut) m_raceAudioOut->setVolume(std::clamp(m_masterVolume * m_musicVolume * m_raceMusicVol, 0.0f, 1.0f));
+    if (m_introAudioOut) m_introAudioOut->setVolume(std::clamp(m_masterVolume * std::max(m_musicVolume, m_sfxVolume), 0.0f, 1.0f));
     if (m_playbackRunning) return;
     // Dynamically adjust active loop volumes (fallback mode only)
     if (m_sndMenuMusic) m_sndMenuMusic->setVolume(m_masterVolume * m_musicVolume * m_menuMusicVol);
     if (m_sndRaceMusic) m_sndRaceMusic->setVolume(m_masterVolume * m_musicVolume * m_raceMusicVol);
-    if (m_menuAudioOut) m_menuAudioOut->setVolume(std::clamp(m_masterVolume * m_musicVolume * m_menuMusicVol, 0.0f, 1.0f));
-    if (m_raceAudioOut) m_raceAudioOut->setVolume(std::clamp(m_masterVolume * m_musicVolume * m_raceMusicVol, 0.0f, 1.0f));
 
     if (m_sndTyreRoll) m_sndTyreRoll->setVolume(m_masterVolume * m_sfxVolume * m_tyreRollVolume);
     if (m_sndWind) m_sndWind->setVolume(m_masterVolume * m_sfxVolume * m_windVolume);
@@ -1167,46 +1210,65 @@ void SoundManager::setTargetMusic(MusicTrack track) {
 
     const QString path = trackAssetPath(track);
     if (path.isEmpty()) return;
+    const bool isMp3 = path.endsWith(QLatin1String(".mp3"), Qt::CaseInsensitive);
 
     if (track == MusicTrack::MENU || track == MusicTrack::GARAGE || track == MusicTrack::GAME_OVER) {
-        uint32_t fileSampleRate = 22050;
-        std::vector<int16_t> tempBuf;
-        if (loadValidatedWav(path, tempBuf, fileSampleRate)) {
-            std::lock_guard<std::mutex> lock(m_mixMutex);
-            m_bankMenuMusic.swap(tempBuf);
+        m_menuMusicIsMp3 = isMp3;
+        if (!isMp3) {
+            uint32_t fileSampleRate = 22050;
+            std::vector<int16_t> tempBuf;
+            if (loadValidatedWav(path, tempBuf, fileSampleRate)) {
+                std::lock_guard<std::mutex> lock(m_mixMutex);
+                m_bankMenuMusic.swap(tempBuf);
+            }
         }
-        if (!m_playbackRunning) {
-            if (m_menuMusicPlayer) {
-                m_menuMusicPlayer->setSource(mediaUrl(path));
-                m_menuMusicPlayer->play();
-            }
-            if (m_sndMenuMusic) {
-                m_sndMenuMusic->setSource(mediaUrl(path));
-                m_sndMenuMusic->setLoopCount(QSoundEffect::Infinite);
-            }
+        if (m_menuMusicPlayer && (isMp3 || !m_playbackRunning)) {
+            m_menuMusicPlayer->setSource(mediaUrl(path));
+            if (m_menuAudioOut) m_menuAudioOut->setVolume(std::clamp(m_masterVolume * m_musicVolume * std::max(0.15f, m_menuMusicVol), 0.0f, 1.0f));
+            m_menuMusicPlayer->play();
+        }
+        if (!m_playbackRunning && !isMp3 && m_sndMenuMusic) {
+            m_sndMenuMusic->setSource(mediaUrl(path));
+            m_sndMenuMusic->setLoopCount(QSoundEffect::Infinite);
         }
         return;
     }
 
     if (!isRaceMusicTrack(track)) return;
 
-    uint32_t fileSampleRate = 22050;
-    std::vector<int16_t> tempBuf;
-    bool loaded = loadValidatedWav(path, tempBuf, fileSampleRate);
-    if (loaded) {
-        std::lock_guard<std::mutex> lock(m_mixMutex);
-        m_bankRaceMusic.swap(tempBuf);
-    }
-    if (!m_playbackRunning) {
-        if (m_raceMusicPlayer) {
-            m_raceMusicPlayer->setSource(mediaUrl(path));
-            m_raceMusicPlayer->play();
-        }
-        if (loaded && m_sndRaceMusic) {
-            m_sndRaceMusic->setSource(mediaUrl(path));
-            m_sndRaceMusic->setLoopCount(QSoundEffect::Infinite);
+    m_raceMusicIsMp3 = isMp3;
+    if (!isMp3) {
+        uint32_t fileSampleRate = 22050;
+        std::vector<int16_t> tempBuf;
+        if (loadValidatedWav(path, tempBuf, fileSampleRate)) {
+            std::lock_guard<std::mutex> lock(m_mixMutex);
+            m_bankRaceMusic.swap(tempBuf);
         }
     }
+    if (m_raceMusicPlayer && (isMp3 || !m_playbackRunning)) {
+        m_raceMusicPlayer->setSource(mediaUrl(path));
+        if (m_raceAudioOut) m_raceAudioOut->setVolume(std::clamp(m_masterVolume * m_musicVolume * std::max(0.15f, m_raceMusicVol), 0.0f, 1.0f));
+        m_raceMusicPlayer->play();
+    }
+    if (!m_playbackRunning && !isMp3 && m_sndRaceMusic) {
+        m_sndRaceMusic->setSource(mediaUrl(path));
+        m_sndRaceMusic->setLoopCount(QSoundEffect::Infinite);
+    }
+}
+
+void SoundManager::playAreYouReady() {
+    if (!m_introPlayer) return;
+    QString readyMp3 = resolveAsset("new_music/are_you_ready.mp3");
+    if (readyMp3.isEmpty()) readyMp3 = resolveAsset("new_music/are-you-ready-kamenriderbuild.mp3");
+    if (readyMp3.isEmpty()) return;
+    if (m_introAudioOut) {
+        m_introAudioOut->setVolume(std::clamp(m_masterVolume * std::max(m_musicVolume, m_sfxVolume), 0.0f, 1.0f));
+    }
+    if (m_introPlayer->source().isEmpty()) {
+        m_introPlayer->setSource(mediaUrl(readyMp3));
+    }
+    m_introPlayer->setPosition(0);
+    m_introPlayer->play();
 }
 
 void SoundManager::playNeckCrunch() {
@@ -1223,6 +1285,7 @@ void SoundManager::stopAllMusic() {
     if (m_sndRaceMusic) m_sndRaceMusic->stop();
     if (m_menuMusicPlayer) m_menuMusicPlayer->stop();
     if (m_raceMusicPlayer) m_raceMusicPlayer->stop();
+    if (m_introPlayer) m_introPlayer->stop();
 }
 
 void SoundManager::playButtonClick() {
@@ -1304,9 +1367,9 @@ void SoundManager::updateEngineRpm(float rpm, float throttle, Physics::VehicleTy
     // Pitch ratio: 0.70 at idle up to 2.50 at redline
     m_enginePitch = 0.70f + 1.80f * ((m_engineRpm - 1000.0f) / 7500.0f);
 
-    // Throttle load adds volume & overdrive
-    float loadBoost = (m_engineThrottle > 0.05f) ? (0.20f + 0.25f * m_engineThrottle) : 0.0f;
-    m_engineVolume = std::clamp(0.40f + 0.25f * ((m_engineRpm - 1000.0f) / 7500.0f) + loadBoost, 0.0f, 1.0f);
+    // Throttle load adds subtle volume without overpowering the music
+    float loadBoost = (m_engineThrottle > 0.05f) ? (0.08f + 0.12f * m_engineThrottle) : 0.0f;
+    m_engineVolume = std::clamp(0.18f + 0.14f * ((m_engineRpm - 1000.0f) / 7500.0f) + loadBoost, 0.0f, 0.55f);
 
     updateEngineLoops();
 }
@@ -1355,11 +1418,16 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     // 2. Music State Automation & Crossfading
     if (state == Core::StateType::GARAGE) {
         setTargetMusic(MusicTrack::GARAGE);
-    } else if (state == Core::StateType::MAIN_MENU || state == Core::StateType::STAGE_SELECT) {
-        setTargetMusic(MusicTrack::MENU);
+    } else if (state == Core::StateType::MAIN_MENU || state == Core::StateType::STAGE_SELECT ||
+               state == Core::StateType::MULTIPLAYER_HUB || state == Core::StateType::SETTINGS) {
+        if (m_targetMusicTrack != MusicTrack::MENU && !isRaceMusicTrack(m_targetMusicTrack)) {
+            setTargetMusic(MusicTrack::MENU);
+        }
     } else if (state == Core::StateType::GAMEPLAY || state == Core::StateType::MULTIPLAYER_RACE ||
                state == Core::StateType::ONLINE_RACE || state == Core::StateType::PAUSED) {
-        setTargetMusic(MusicTrack::RACE);
+        if (!isRaceMusicTrack(m_targetMusicTrack)) {
+            setTargetMusic(MusicTrack::RACE);
+        }
     } else if (state == Core::StateType::GAME_OVER) {
         setTargetMusic(MusicTrack::NONE);
     }
@@ -1372,8 +1440,8 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     m_menuMusicVol += (targetMenuVol - m_menuMusicVol) * std::min(1.0f, crossfadeRate);
     m_raceMusicVol += (targetRaceVol - m_raceMusicVol) * std::min(1.0f, crossfadeRate);
 
-    m_activeMusicTrack = (m_raceMusicVol > m_menuMusicVol && m_raceMusicVol > 0.05f) ? MusicTrack::RACE :
-                         (m_menuMusicVol > 0.05f) ? MusicTrack::MENU : MusicTrack::NONE;
+    m_activeMusicTrack = (m_raceMusicVol > m_menuMusicVol && m_raceMusicVol > 0.05f) ? m_targetMusicTrack :
+                         (m_menuMusicVol > 0.05f) ? m_targetMusicTrack : MusicTrack::NONE;
     m_musicCurrentVol = std::max(m_menuMusicVol, m_raceMusicVol);
 
     updateLoopSafe(m_sndMenuMusic.get(), m_musicVolume * m_menuMusicVol, m_menuMusicVol > 0.01f);
@@ -1435,7 +1503,7 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     float speedKmh = vehicle.getSpeedKmh();
 
     if (onGround) {
-        float targetRoll = std::clamp(speedKmh / 50.0f, 0.0f, 1.0f) * 0.55f;
+        float targetRoll = std::clamp(speedKmh / 50.0f, 0.0f, 1.0f) * 0.10f;
         m_tyreRollVolume += (targetRoll - m_tyreRollVolume) * std::min(1.0f, 12.0f * dt);
     } else {
         m_tyreRollVolume += (0.0f - m_tyreRollVolume) * std::min(1.0f, 18.0f * dt);
@@ -1449,7 +1517,7 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
 
     float targetSkid = 0.0f;
     if (m_isSkidding) {
-        targetSkid = std::clamp((slip - 1.0f) / 3.2f, 0.25f, 1.0f) * 0.80f;
+        targetSkid = std::clamp((slip - 1.0f) / 3.2f, 0.25f, 1.0f) * 0.15f;
     }
     m_tyreSkidVolume += (targetSkid - m_tyreSkidVolume) * std::min(1.0f, 15.0f * dt);
 
@@ -1465,7 +1533,7 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     // 6. Environmental Wind Rush (Silent in lunar vacuum)
     m_isAirborne = vehicle.isAirborne();
     float targetWind = (m_currentBiome == "moon") ? 0.0f :
-                       (std::clamp((speedKmh - 25.0f) / 75.0f, 0.0f, 1.0f) * (m_isAirborne ? 0.65f : 0.35f));
+                       (std::clamp((speedKmh - 25.0f) / 75.0f, 0.0f, 1.0f) * (m_isAirborne ? 0.28f : 0.18f));
     m_windVolume += (targetWind - m_windVolume) * std::min(1.0f, 8.0f * dt);
     updateLoopSafe(m_sndWind.get(), m_sfxVolume * m_windVolume, m_windVolume > 0.02f);
 
@@ -1515,12 +1583,14 @@ void SoundManager::renderMixedAudio(int16_t* buffer, int numSamples, int sampleR
     for (int i = 0; i < numSamples; ++i) {
         float sum = 0.0f;
 
-        // A. Music Subsystem Mixing
-        if (m_activeMusicTrack == MusicTrack::MENU && !m_bankMenuMusic.empty()) {
+        // A. Music Subsystem Mixing (skip procedural WAV when MP3 QMediaPlayer is streaming live)
+        if ((m_activeMusicTrack == MusicTrack::MENU || m_activeMusicTrack == MusicTrack::GARAGE ||
+             m_activeMusicTrack == MusicTrack::GAME_OVER) &&
+            !m_menuMusicIsMp3 && !m_bankMenuMusic.empty()) {
             float s = static_cast<float>(m_bankMenuMusic[m_synthMenuMusicPos]) / 32767.0f;
             sum += s * m_musicVolume * m_menuMusicVol * 0.70f;
             m_synthMenuMusicPos = (m_synthMenuMusicPos + 1) % m_bankMenuMusic.size();
-        } else if (m_activeMusicTrack == MusicTrack::RACE && !m_bankRaceMusic.empty()) {
+        } else if (isRaceMusicTrack(m_activeMusicTrack) && !m_raceMusicIsMp3 && !m_bankRaceMusic.empty()) {
             float s = static_cast<float>(m_bankRaceMusic[m_synthRaceMusicPos]) / 32767.0f;
             sum += s * m_musicVolume * m_raceMusicVol * 0.70f;
             m_synthRaceMusicPos = (m_synthRaceMusicPos + 1) % m_bankRaceMusic.size();
@@ -1533,22 +1603,22 @@ void SoundManager::renderMixedAudio(int16_t* buffer, int numSamples, int sampleR
             if (m_synthEnginePhase > 1.0f) m_synthEnginePhase -= 1.0f;
 
             float p1 = std::sin(2.0f * M_PI * m_synthEnginePhase);
-            float p2 = std::sin(4.0f * M_PI * m_synthEnginePhase) * 0.6f;
+            float p2 = std::sin(4.0f * M_PI * m_synthEnginePhase) * 0.35f;
             float engRaw = (p1 + p2);
-            float engShaped = std::tanh(engRaw * (1.2f + 0.6f * m_engineThrottle));
-            sum += engShaped * m_sfxVolume * m_engineVolume * 0.45f;
+            float engShaped = std::tanh(engRaw * (0.9f + 0.3f * m_engineThrottle));
+            sum += engShaped * m_sfxVolume * m_engineVolume * 0.25f;
         }
 
         // C. Tyre Rolling Rumble
         if (m_tyreRollVolume > 0.01f && !m_bankTyreRoll.empty()) {
             int idx = (i * 2) % m_bankTyreRoll.size();
             float s = static_cast<float>(m_bankTyreRoll[idx]) / 32767.0f;
-            sum += s * m_sfxVolume * m_tyreRollVolume * 0.40f;
+            sum += s * m_sfxVolume * m_tyreRollVolume * 0.22f;
         }
 
-        // D. Tyre Skidding Screech
+        // D. Soft Tyre Skid Rumble (replaces harsh 2400Hz screech)
         if (m_tyreSkidVolume > 0.01f) {
-            m_synthSkidPhase += (2400.0f / static_cast<float>(sampleRate));
+            m_synthSkidPhase += (380.0f / static_cast<float>(sampleRate));
             if (m_synthSkidPhase > 1.0f) m_synthSkidPhase -= 1.0f;
             float skidS = std::sin(2.0f * M_PI * m_synthSkidPhase);
             sum += skidS * m_sfxVolume * m_tyreSkidVolume * 0.50f;

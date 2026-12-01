@@ -13,12 +13,15 @@ namespace UI {
  */
 class GameOverScreen {
 public:
+    enum class MatchAnimMode { NONE, WINNER, LOSER, DRAW };
+
     GameOverScreen();
 
     void setDimensions(int width, int height);
 
     void setCrashReason(const std::string& reason) { m_reason = reason; }
     void setStats(float distance, int coins, int flips, float airTime, bool isNewRecord);
+    void setMatchAnimMode(MatchAnimMode mode) { m_matchAnim = mode; }
     void clearUnlockedAchievements() { m_unlockedAchievements.clear(); }
     void addUnlockedAchievement(const std::string& title) { m_unlockedAchievements.push_back(title); }
 
@@ -48,6 +51,7 @@ private:
     int m_flips;
     float m_airTime;
     bool m_isNewRecord;
+    MatchAnimMode m_matchAnim = MatchAnimMode::NONE;
     std::vector<std::string> m_unlockedAchievements;
 
     RetroButton m_btnRetry;

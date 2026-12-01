@@ -4,13 +4,15 @@
 #include "RetroButton.h"
 #include "ProfileManager.h"
 #include <functional>
+#include <vector>
 
 namespace UI {
 
 /**
  * @brief Main Menu Title Screen.
- * Features animated title typography, rolling hill backdrop, and navigation buttons.
- * Includes Single Player and 2-Player Split-Screen Racing options.
+ * Features animated title typography, rolling hill backdrop, interactive vehicle showcase
+ * carousel, top-left utility bar (Profile, Awards, Settings), and 3 core modes:
+ * SOLO, MULTIPLAYER, UNLIMITED.
  */
 class MainMenuScreen {
 public:
@@ -18,27 +20,39 @@ public:
 
     void setDimensions(int width, int height);
 
-    void setOnStart(std::function<void()> cb) { m_btnStart.setOnClick(cb); }
+    void setOnSolo(std::function<void()> cb) { m_btnSolo.setOnClick(cb); }
     void setOnMultiplayer(std::function<void()> cb) { m_btnMultiplayer.setOnClick(cb); }
-    void setOnOnlineMultiplayer(std::function<void()> cb) { m_btnOnline.setOnClick(cb); }
-    void setOnGrandPrix(std::function<void()> cb) { m_btnGrandPrix.setOnClick(cb); }
-    void setOnGarage(std::function<void()> cb) { m_btnGarage.setOnClick(cb); }
-    void setOnStages(std::function<void()> cb) { m_btnStages.setOnClick(cb); }
+    void setOnUnlimited(std::function<void()> cb) { m_btnUnlimited.setOnClick(cb); }
+    void setOnRamayana(std::function<void()> cb) { m_btnRamayana.setOnClick(cb); }
     void setOnAccount(std::function<void()> cb) { m_btnAccount.setOnClick(cb); }
     void setOnAchievements(std::function<void()> cb) { m_btnAchievements.setOnClick(cb); }
-    void setOnEvaluator(std::function<void()> cb) { m_btnEvaluator.setOnClick(cb); }
+    void setOnSettings(std::function<void()> cb) { m_btnSettings.setOnClick(cb); }
     void setOnQuit(std::function<void()> cb) { m_btnQuit.setOnClick(cb); }
+    void setOnOpenGarageForVehicle(std::function<void(int vehicleIdx)> cb) { m_onOpenGarage = cb; }
+    void setOnPreviewVehicleChanged(std::function<void(int vehicleIdx)> cb) { m_onPreviewChanged = cb; }
+
+    void setPreviewVehicleIndex(int idx);
+    int previewVehicleIndex() const { return m_previewVehicleIdx; }
+
     void setButtonSound(std::function<void()> cb) {
-        m_btnStart.setOnSound(cb);
+        m_btnSolo.setOnSound(cb);
         m_btnMultiplayer.setOnSound(cb);
-        m_btnOnline.setOnSound(cb);
-        m_btnGrandPrix.setOnSound(cb);
-        m_btnGarage.setOnSound(cb);
-        m_btnStages.setOnSound(cb);
+        m_btnUnlimited.setOnSound(cb);
+        m_btnRamayana.setOnSound(cb);
         m_btnAccount.setOnSound(cb);
         m_btnAchievements.setOnSound(cb);
-        m_btnEvaluator.setOnSound(cb);
+        m_btnSettings.setOnSound(cb);
         m_btnQuit.setOnSound(cb);
+        m_btnPrevVeh.setOnSound(cb);
+        m_btnNextVeh.setOnSound(cb);
+    }
+
+    std::vector<const RetroButton*> layoutButtons() const {
+        return {
+            &m_btnSolo, &m_btnMultiplayer, &m_btnUnlimited, &m_btnRamayana,
+            &m_btnAccount, &m_btnAchievements, &m_btnSettings,
+            &m_btnQuit, &m_btnPrevVeh, &m_btnNextVeh
+        };
     }
 
     void onMouseMove(int px, int py);
@@ -49,29 +63,42 @@ public:
     void render(Graphics::Framebuffer& fb, const Core::ProfileManager& profile);
     void render(Graphics::Framebuffer& fb, int totalCoins);
 
-    bool compactMode() const { return m_width <= 760; }
-    bool mobileExtrasPage() const { return m_mobilePage == 1; }
-    const RetroButton& button(int index) const;
-
 private:
     int m_width;
     int m_height;
     float m_animTime;
-    int m_mobilePage = 0;
+    int m_previewVehicleIdx = 0;
 
-    RetroButton m_btnStart;
+    // Showcase hit zones (clickable to enter Garage directly)
+    int m_vehHitX = 160;
+    int m_vehHitY = 230;
+    int m_vehHitW = 220;
+    int m_vehHitH = 110;
+    int m_cardHitX = 22;
+    int m_cardHitY = 420;
+    int m_cardHitW = 500;
+    int m_cardHitH = 64;
+    bool m_showcaseHovered = false;
+    bool m_showcasePressed = false;
+
+    // 4 Right Console Mode Buttons
+    RetroButton m_btnSolo;
     RetroButton m_btnMultiplayer;
-    RetroButton m_btnOnline;
-    RetroButton m_btnGrandPrix;
-    RetroButton m_btnGarage;
-    RetroButton m_btnStages;
+    RetroButton m_btnUnlimited;
+    RetroButton m_btnRamayana;
+
+    // Top-Left Utility Pills & Top-Right Quit Pill
     RetroButton m_btnAccount;
     RetroButton m_btnAchievements;
-    RetroButton m_btnEvaluator;
+    RetroButton m_btnSettings;
     RetroButton m_btnQuit;
-    RetroButton m_btnMore;
 
-    void renderMobile(Graphics::Framebuffer& fb, const Core::ProfileManager& profile);
+    // Vehicle Showcase Carousel Arrows
+    RetroButton m_btnPrevVeh;
+    RetroButton m_btnNextVeh;
+
+    std::function<void(int)> m_onOpenGarage;
+    std::function<void(int)> m_onPreviewChanged;
 };
 
 } // namespace UI

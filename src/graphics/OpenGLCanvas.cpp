@@ -168,6 +168,10 @@ void OpenGLCanvas::paintGL() {
             params.dayNight = &dayNight;
             params.particles = &particles;
             params.primaryVehicle = &physics.vehicle();
+            if (m_stateManager.isAiMultiplayerActive()) {
+                params.secondaryVehicle = &physics.vehicle2();
+                params.secondaryOpacity = 0.92f;
+            }
             params.ghostVehicle = hasGhost ? &ghostState : nullptr;
             params.remoteOpponents = opponents.empty() ? nullptr : &opponents;
             params.gameTime = m_stateManager.gameTime();

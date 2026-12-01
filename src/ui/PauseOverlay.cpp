@@ -103,6 +103,9 @@ void PauseOverlay::render(Graphics::Framebuffer& fb) {
     // Drop shadow title
     Graphics::RasterFont::drawStringCentered(fb, cx + 2, boxY + 24, "GAME PAUSED", 0xFF05080E, 3);
     Graphics::RasterFont::drawStringCentered(fb, cx, boxY + 22, "GAME PAUSED", Theme::GOLD, 3);
+    if (!m_subtitle.empty()) {
+        Graphics::RasterFont::drawStringCentered(fb, cx, boxY + 54, m_subtitle, Theme::CYAN_UPGRADE, 1);
+    }
 
     // Tech divider line under title
     fb.drawLine(boxX + 30, boxY + 49, boxX + boxW - 30, boxY + 49, 0xFF1E2D3D);

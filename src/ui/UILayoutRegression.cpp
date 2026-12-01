@@ -66,25 +66,11 @@ struct ResolutionLayout {
         return {0, 0, width, height};
     }
 
-    // Main Menu Buttons (desktop: 10 buttons, mobile: visible page buttons)
+    // Main Menu Buttons (via real widget layout accessors)
     std::vector<Rect> getMainMenuButtons() const {
-        auto toRect = [](const RetroButton& b) {
-            return Rect{b.x(), b.y(), b.width(), b.height()};
-        };
-        std::vector<int> indices;
-        if (width <= 760) {
-            if (mainMenuWidget.mobileExtrasPage()) {
-                indices = {3, 6, 7, 8, 10};
-            } else {
-                indices = {0, 1, 2, 4, 5, 9, 10};
-            }
-        } else {
-            for (int i = 0; i < 10; ++i) indices.push_back(i);
-        }
-
         std::vector<Rect> btns;
-        for (int idx : indices) {
-            btns.push_back(toRect(mainMenuWidget.button(idx)));
+        for (const RetroButton* b : mainMenuWidget.layoutButtons()) {
+            btns.push_back({b->x(), b->y(), b->width(), b->height()});
         }
         return btns;
     }

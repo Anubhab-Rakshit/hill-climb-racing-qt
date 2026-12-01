@@ -130,16 +130,16 @@ std::vector<TrackRecipe> buildRecipes() {
     recipes.reserve(9);
 
     recipes.push_back(makeRecipe(
-        "countryside", 0xC0A1u, 2.0f, 0.020f, 0.90f,
+        "countryside", 0xC0A1u, 1.65f, 0.017f, 0.40f,
         {
-            {TerrainFeature::ROLLERS, 1.8f, 1.0f},
-            {TerrainFeature::TABLETOP, 2.8f, 1.0f},
-            {TerrainFeature::ROLLERS, 2.4f, 1.2f},
-            {TerrainFeature::WHOOPS, 1.1f, 3.0f},
-            {TerrainFeature::RIDGE, 3.2f, 1.0f},
-            {TerrainFeature::PLATEAU, 3.8f, 1.0f},
-            {TerrainFeature::WASHBOARD, 0.6f, 9.0f},
-            {TerrainFeature::ROLLERS, 2.8f, 1.1f},
+            {TerrainFeature::ROLLERS, 1.5f, 0.9f},
+            {TerrainFeature::TABLETOP, 2.2f, 1.0f},
+            {TerrainFeature::ROLLERS, 1.9f, 1.0f},
+            {TerrainFeature::WHOOPS, 0.7f, 2.5f},
+            {TerrainFeature::RIDGE, 2.6f, 1.0f},
+            {TerrainFeature::PLATEAU, 3.0f, 1.0f},
+            {TerrainFeature::WASHBOARD, 0.35f, 7.0f},
+            {TerrainFeature::ROLLERS, 2.2f, 1.0f},
             {TerrainFeature::STEP_UP, 2.2f, 1.0f},
             {TerrainFeature::ROCK_STEPS, 1.8f, 1.0f},
             {TerrainFeature::DROP_OFF, 2.4f, 1.0f},
@@ -218,52 +218,7 @@ std::vector<TrackRecipe> buildRecipes() {
         }));
 
     recipes.push_back(makeRecipe(
-        "arctic", 0xA2C71Cu, 2.1f, 0.019f, 0.80f,
-        {
-            {TerrainFeature::ICE_SHELF, 2.5f, 1.0f},
-            {TerrainFeature::ROLLERS, 2.0f, 1.0f},
-            {TerrainFeature::ICE_SHELF, 3.5f, 1.0f},
-            {TerrainFeature::WASHBOARD, 0.4f, 8.0f},
-            {TerrainFeature::RIDGE, 3.0f, 1.0f},
-            {TerrainFeature::PLATEAU, 3.5f, 1.0f},
-            {TerrainFeature::ICE_SHELF, 4.0f, 1.0f},
-            {TerrainFeature::RAVINE, 4.5f, 1.0f},
-            {TerrainFeature::STEP_UP, 2.0f, 1.0f},
-            {TerrainFeature::ROCK_STEPS, 1.5f, 1.0f},
-            {TerrainFeature::DROP_OFF, 3.0f, 1.0f},
-            {TerrainFeature::ICE_SHELF, 5.0f, 1.0f},
-            {TerrainFeature::DOUBLE, 2.5f, 1.0f},
-            {TerrainFeature::ROLLERS, 3.0f, 1.1f},
-            {TerrainFeature::TABLETOP, 3.5f, 1.0f},
-            {TerrainFeature::CLIFF, 3.5f, 1.0f},
-            {TerrainFeature::ICE_SHELF, 5.5f, 1.0f},
-            {TerrainFeature::PLATEAU, 4.0f, 1.0f},
-            {TerrainFeature::WHOOPS, 1.5f, 3.0f},
-            {TerrainFeature::STEP_UP, 3.5f, 1.0f},
-            {TerrainFeature::RAVINE, 5.0f, 1.0f},
-            {TerrainFeature::ICE_SHELF, 6.0f, 1.0f},
-            {TerrainFeature::DOUBLE, 4.0f, 1.0f},
-            {TerrainFeature::RIDGE, 5.0f, 1.0f},
-            {TerrainFeature::ROLLERS, 5.0f, 1.2f},
-            {TerrainFeature::ICE_SHELF, 5.5f, 1.0f}
-        },
-        {
-            {0.0f, 800.0f, SurfaceType::SNOW, 7.0f},
-            {800.0f, 1000.0f, SurfaceType::ICE, 4.0f},
-            {1000.0f, 1500.0f, SurfaceType::SNOW, 7.0f},
-            {1500.0f, 1800.0f, SurfaceType::ICE, 4.0f},
-            {1800.0f, 2200.0f, SurfaceType::SNOW, 7.0f},
-            {2200.0f, 2400.0f, SurfaceType::ROCK, 4.0f},
-            {2400.0f, 2800.0f, SurfaceType::SNOW, 7.0f},
-            {2800.0f, 3100.0f, SurfaceType::ICE, 4.0f},
-            {3100.0f, 3800.0f, SurfaceType::SNOW, 7.0f},
-            {3800.0f, 4100.0f, SurfaceType::ICE, 4.0f},
-            {4100.0f, 4400.0f, SurfaceType::ROCK, 4.0f},
-            {4400.0f, 5000.0f, SurfaceType::SNOW, 7.0f}
-        }));
-
-    recipes.push_back(makeRecipe(
-        "mountain", 0x4D6F75u, 2.5f, 0.018f, 1.20f,
+        "mountain", 0x4D6F75u, 2.65f, 0.018f, 1.45f,
         {
             {TerrainFeature::ROCK_STEPS, 2.0f, 1.0f},
             {TerrainFeature::RIDGE, 3.0f, 1.0f},
@@ -435,93 +390,6 @@ std::vector<TrackRecipe> buildRecipes() {
             {3900.0f, 5000.0f, SurfaceType::NEON, 6.0f}
         }));
 
-    recipes.push_back(makeRecipe(
-        "super_countryside", 0x5C0A11u, 2.8f, 0.015f, 0.65f,
-        {
-            {TerrainFeature::ROLLERS, 3.0f, 1.0f},
-            {TerrainFeature::TABLETOP, 4.0f, 1.0f},
-            {TerrainFeature::ROLLERS, 4.0f, 1.2f},
-            {TerrainFeature::WHOOPS, 1.5f, 3.0f},
-            {TerrainFeature::RIDGE, 5.0f, 1.0f},
-            {TerrainFeature::PLATEAU, 5.5f, 1.0f},
-            {TerrainFeature::WASHBOARD, 0.7f, 9.0f},
-            {TerrainFeature::ROLLERS, 4.5f, 1.1f},
-            {TerrainFeature::STEP_UP, 3.0f, 1.0f},
-            {TerrainFeature::ROCK_STEPS, 2.5f, 1.0f},
-            {TerrainFeature::DROP_OFF, 4.0f, 1.0f},
-            {TerrainFeature::RIDGE, 6.0f, 1.0f},
-            {TerrainFeature::DOUBLE, 4.5f, 1.0f},
-            {TerrainFeature::ROLLERS, 5.5f, 1.3f},
-            {TerrainFeature::TABLETOP, 6.0f, 1.0f},
-            {TerrainFeature::CLIFF, 5.0f, 1.0f},
-            {TerrainFeature::RIDGE, 7.0f, 1.0f},
-            {TerrainFeature::PLATEAU, 6.5f, 1.0f},
-            {TerrainFeature::WHOOPS, 2.2f, 3.5f},
-            {TerrainFeature::STEP_UP, 5.5f, 1.0f},
-            {TerrainFeature::RAVINE, 7.0f, 1.0f},
-            {TerrainFeature::ROLLERS, 7.0f, 1.2f},
-            {TerrainFeature::DOUBLE, 6.5f, 1.0f},
-            {TerrainFeature::RIDGE, 8.0f, 1.0f},
-            {TerrainFeature::ROLLERS, 7.5f, 1.4f},
-            {TerrainFeature::PLATEAU, 7.0f, 1.0f}
-        },
-        {
-            {0.0f, 800.0f, SurfaceType::GRASS, 8.0f},
-            {800.0f, 1000.0f, SurfaceType::DIRT, 6.0f},
-            {1000.0f, 1600.0f, SurfaceType::GRASS, 8.0f},
-            {1600.0f, 1800.0f, SurfaceType::GRAVEL, 5.0f},
-            {1800.0f, 2000.0f, SurfaceType::DIRT, 6.0f},
-            {2000.0f, 2800.0f, SurfaceType::GRASS, 8.0f},
-            {2800.0f, 3000.0f, SurfaceType::GRAVEL, 5.0f},
-            {3000.0f, 3200.0f, SurfaceType::DIRT, 6.0f},
-            {3200.0f, 4400.0f, SurfaceType::GRASS, 8.0f},
-            {4400.0f, 4600.0f, SurfaceType::DIRT, 6.0f},
-            {4600.0f, 5000.0f, SurfaceType::GRASS, 8.0f}
-        }));
-
-    recipes.push_back(makeRecipe(
-        "seasons", 0x5EA50Fu, 2.2f, 0.020f, 0.95f,
-        {
-            {TerrainFeature::ROLLERS, 2.2f, 1.0f},
-            {TerrainFeature::WHOOPS, 1.2f, 3.0f},
-            {TerrainFeature::DUNE_CREST, 3.0f, 1.0f},
-            {TerrainFeature::RIDGE, 3.5f, 1.0f},
-            {TerrainFeature::PLATEAU, 3.5f, 1.0f},
-            {TerrainFeature::RAVINE, 3.5f, 1.0f},
-            {TerrainFeature::STEP_UP, 2.5f, 1.0f},
-            {TerrainFeature::ROCK_STEPS, 2.0f, 1.0f},
-            {TerrainFeature::DROP_OFF, 3.0f, 1.0f},
-            {TerrainFeature::RIDGE, 4.5f, 1.0f},
-            {TerrainFeature::DOUBLE, 3.0f, 1.0f},
-            {TerrainFeature::ROLLERS, 4.0f, 1.2f},
-            {TerrainFeature::TABLETOP, 4.5f, 1.0f},
-            {TerrainFeature::CLIFF, 3.5f, 1.0f},
-            {TerrainFeature::RIDGE, 5.0f, 1.0f},
-            {TerrainFeature::PLATEAU, 5.0f, 1.0f},
-            {TerrainFeature::WHOOPS, 1.8f, 3.5f},
-            {TerrainFeature::STEP_UP, 4.0f, 1.0f},
-            {TerrainFeature::RAVINE, 5.0f, 1.0f},
-            {TerrainFeature::ROLLERS, 5.0f, 1.3f},
-            {TerrainFeature::DOUBLE, 4.5f, 1.0f},
-            {TerrainFeature::RIDGE, 5.5f, 1.0f},
-            {TerrainFeature::ROLLERS, 5.5f, 1.4f},
-            {TerrainFeature::TABLETOP, 5.5f, 1.0f},
-            {TerrainFeature::RIDGE, 6.0f, 1.0f},
-            {TerrainFeature::PLATEAU, 5.5f, 1.0f}
-        },
-        {
-            {0.0f, 500.0f, SurfaceType::GRASS, 6.0f},
-            {500.0f, 1000.0f, SurfaceType::DIRT, 6.0f},
-            {1000.0f, 1500.0f, SurfaceType::MUD, 6.0f},
-            {1500.0f, 2000.0f, SurfaceType::ICE, 5.0f},
-            {2000.0f, 2500.0f, SurfaceType::SNOW, 6.0f},
-            {2500.0f, 3000.0f, SurfaceType::GRASS, 6.0f},
-            {3000.0f, 3500.0f, SurfaceType::DIRT, 6.0f},
-            {3500.0f, 4000.0f, SurfaceType::MUD, 6.0f},
-            {4000.0f, 4500.0f, SurfaceType::ICE, 5.0f},
-            {4500.0f, 5000.0f, SurfaceType::SNOW, 6.0f}
-        }));
-
     return recipes;
 }
 
@@ -690,6 +558,35 @@ float TerrainGenerator::heightAt(const TrackRecipe& recipe, float x) {
 }
 
 const TrackRecipe& TrackRecipeRegistry::get(const std::string& biomeId) {
+    if (biomeId == "lanka") {
+        static const TrackRecipe s_lankaRecipe = makeRecipe(
+            "lanka", 0x4C414E4Bu, 1.85f, 0.017f, 0.80f,
+            {
+                {TerrainFeature::ROLLERS, 1.8f, 1.4f},
+                {TerrainFeature::TABLETOP, 2.5f, 1.0f},
+                {TerrainFeature::DOUBLE, 2.2f, 1.0f},
+                {TerrainFeature::ROLLERS, 2.6f, 1.5f},
+                {TerrainFeature::DUNE_CREST, 3.2f, 1.0f},
+                {TerrainFeature::WHOOPS, 1.4f, 4.0f},
+                {TerrainFeature::PLATEAU, 3.0f, 1.0f},
+                {TerrainFeature::RIDGE, 4.0f, 1.0f},
+                {TerrainFeature::ROCK_STEPS, 2.5f, 1.0f},
+                {TerrainFeature::STEP_UP, 3.2f, 1.0f},
+                {TerrainFeature::ASH_SLOPE, 3.4f, 1.0f},
+                {TerrainFeature::RIDGE, 4.2f, 1.0f},
+                {TerrainFeature::ROLLERS, 3.5f, 1.4f},
+                {TerrainFeature::TABLETOP, 3.5f, 1.0f},
+                {TerrainFeature::PLATEAU, 4.0f, 1.0f}
+            },
+            {
+                {0.0f,    400.0f,  SurfaceType::GRASS, 10.0f},
+                {400.0f,  800.0f,  SurfaceType::SAND,  12.0f},
+                {800.0f,  1200.0f, SurfaceType::ROCK,  12.0f},
+                {1200.0f, 1600.0f, SurfaceType::ASH,   12.0f},
+                {1600.0f, 5000.0f, SurfaceType::NEON,  12.0f}
+            });
+        return s_lankaRecipe;
+    }
     for (const auto& recipe : recipes()) {
         if (recipe.biomeId == biomeId) {
             return recipe;

@@ -19,6 +19,10 @@
 #include "AchievementsScreen.h"
 #include "LobbyScreen.h"
 #include "ChallengeScreen.h"
+#include "MultiplayerHubScreen.h"
+#include "SettingsScreen.h"
+#include "IntroSplashScreen.h"
+#include "RamayanaStoryScreen.h"
 #include "EvaluatorOverlay.h"
 #include "MinimapRadar.h"
 #include "DeveloperOverlay.h"
@@ -39,13 +43,22 @@ public:
 
     void changeState(StateType newState);
     StateType currentState() const { return m_currentState; }
+    void startSoloLevel(int soloLevel);
     void startRace(const std::string& biomeId, int level = 0);
+    void startMultiplayerHub();
     void startMultiplayerRace();
+    void startLocalMultiplayerCup();
     void startLocalMultiplayerRace(const std::string& biomeId);
+    void startAiMultiplayer();
+    void startAiRound(const std::string& biomeId);
     void startNetworkMultiplayer(bool isHost, const std::string& biomeId);
     void startGrandPrixChallenge();
     void advanceGrandPrixRound();
+    void startInteractiveEntryFlow();
+    void startRamayanaEvent();
+    void startRamayanaRace();
     void startEvaluatorMode();
+    void setRacePausedSynced(bool paused, const std::string& byName = "", bool broadcastToNet = true);
 
     void handleInput(const InputController::State& input);
     void fixedUpdate(float dt);
@@ -55,6 +68,7 @@ public:
 
     bool isWorldSceneActive() const;
     bool isSplitScreenActive() const;
+    bool isAiMultiplayerActive() const;
     bool getGhostRenderState(Network::RemotePlayerState& outState) const;
     Graphics::Camera& camera2() { return m_camera2; }
     const Graphics::Camera& camera2() const { return m_camera2; }
@@ -93,6 +107,8 @@ private:
     std::string m_achievementToastTitle;
     std::string m_selectedBiome;
     int m_currentLevel = 1;
+    bool m_isSoloProgression = false;
+    int m_soloLevel = 1;
 
     // Subsystems
     ProfileManager m_profile;
@@ -178,10 +194,19 @@ private:
     UI::AchievementsScreen m_achievementsScreen;
     UI::LobbyScreen m_lobbyScreen;
     UI::ChallengeScreen m_challengeScreen;
+    UI::MultiplayerHubScreen m_multiplayerHub;
+    UI::SettingsScreen m_settingsScreen;
+    UI::IntroSplashScreen m_introSplash;
+    UI::RamayanaStoryScreen m_ramayanaStory;
     UI::EvaluatorOverlay m_evaluatorOverlay;
     UI::MinimapRadar m_minimapRadar;
     UI::DeveloperOverlay m_devOverlay;
     bool m_showDevOverlay = false;
+    bool m_isAiMultiplayer = false;
+    bool m_isRamayanaEvent = false;
+    bool m_introPending = false;
+    bool m_applyingRemotePause = false;
+    float m_readyBannerTimer = 0.0f;
 
     void setupUiCallbacks();
     void advanceLevel();
@@ -198,6 +223,10 @@ private:
                            const std::string& name, uint32_t color, float distDiff);
     void checkNetworkRaceFinish();
     void broadcastLocalRaceOutcome(bool crashed, float distance, float time);
+    void driveAiRacer(Physics::Vehicle& aiVeh, const Physics::Terrain& terrain, float playerX);
+    void recordMultiplayerRoundStandings();
+    void triggerReadyIntro();
+    void renderReadyBannerOverlay(Graphics::Framebuffer& fb);
 
     void initRunBounties();
     void updateRunBounties(float dt);

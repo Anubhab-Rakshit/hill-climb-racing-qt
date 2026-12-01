@@ -45,6 +45,11 @@ DeveloperOverlay::DeveloperOverlay()
     , m_btnFuelNormal(0, 0, 110, 26, "NORMAL (1.0X)", Theme::GOLD)
     , m_btnFuelDouble(0, 0, 110, 26, "DOUBLE (2.0X)", Theme::CARD_BORDER)
     , m_btnRubberbanding(0, 0, 220, 28, "RUBBERBANDING: OFF", Theme::CARD_BORDER)
+    , m_btnEvaluatorToggle(0, 0, 240, 28, "EVALUATOR MODE: OFF", Theme::CARD_BORDER)
+    , m_btnDevVehPrev(0, 0, 32, 26, "<", Theme::CARD_BORDER)
+    , m_btnDevVehNext(0, 0, 32, 26, ">", Theme::CARD_BORDER)
+    , m_btnDevStagePrev(0, 0, 32, 26, "<", Theme::CARD_BORDER)
+    , m_btnDevStageNext(0, 0, 32, 26, ">", Theme::CARD_BORDER)
     // Audio & Lang
     , m_btnMusicPokemon(0, 0, 220, 28, "POKEMON 8-BIT GB", 0xFFE91E63)
     , m_btnMusicSoothing(0, 0, 220, 28, "SOOTHING PASTORAL", 0xFF009688)
@@ -54,6 +59,14 @@ DeveloperOverlay::DeveloperOverlay()
     , m_btnGodMode(0, 0, 220, 32, "INFINITE FUEL: OFF", Theme::CARD_BORDER)
 {
     updateLayout();
+}
+
+void DeveloperOverlay::setEvaluatorState(bool enabled, const std::string& vehicleName, const std::string& stageName) {
+    m_evaluatorEnabled = enabled;
+    m_evalVehicleName = vehicleName;
+    m_evalStageName = stageName;
+    m_btnEvaluatorToggle.setText(enabled ? "EVALUATOR MODE: ON" : "EVALUATOR MODE: OFF");
+    m_btnEvaluatorToggle.setBaseColor(enabled ? Theme::GREEN_GAS : Theme::CARD_BORDER);
 }
 
 void DeveloperOverlay::setDimensions(int width, int height) {
@@ -108,19 +121,25 @@ void DeveloperOverlay::updateLayout() {
     m_btnGyroPlus.setPosition(plusX, stY + dy * 5);
 
     // Race Config layout
-    int rY = m_panelY + 100;
-    m_btnFinish500.setPosition(m_panelX + 30, rY + 30);
-    m_btnFinish1000.setPosition(m_panelX + 136, rY + 30);
-    m_btnFinish1500.setPosition(m_panelX + 242, rY + 30);
-    m_btnFinish3000.setPosition(m_panelX + 348, rY + 30);
-    m_btnFinishInf.setPosition(m_panelX + 454, rY + 30);
+    int rY = m_panelY + 66;
+    m_btnFinish500.setPosition(m_panelX + 30, rY + 24);
+    m_btnFinish1000.setPosition(m_panelX + 136, rY + 24);
+    m_btnFinish1500.setPosition(m_panelX + 242, rY + 24);
+    m_btnFinish3000.setPosition(m_panelX + 348, rY + 24);
+    m_btnFinishInf.setPosition(m_panelX + 454, rY + 24);
 
-    m_btnFuelInf.setPosition(m_panelX + 30, rY + 120);
-    m_btnFuelHalf.setPosition(m_panelX + 160, rY + 120);
-    m_btnFuelNormal.setPosition(m_panelX + 290, rY + 120);
-    m_btnFuelDouble.setPosition(m_panelX + 420, rY + 120);
+    m_btnFuelInf.setPosition(m_panelX + 30, rY + 90);
+    m_btnFuelHalf.setPosition(m_panelX + 160, rY + 90);
+    m_btnFuelNormal.setPosition(m_panelX + 290, rY + 90);
+    m_btnFuelDouble.setPosition(m_panelX + 420, rY + 90);
 
-    m_btnRubberbanding.setPosition(m_panelX + 180, rY + 200);
+    m_btnRubberbanding.setPosition(m_panelX + 30, rY + 150);
+    m_btnEvaluatorToggle.setPosition(m_panelX + 280, rY + 150);
+
+    m_btnDevVehPrev.setPosition(m_panelX + 220, rY + 210);
+    m_btnDevVehNext.setPosition(m_panelX + m_panelW - 62, rY + 210);
+    m_btnDevStagePrev.setPosition(m_panelX + 220, rY + 256);
+    m_btnDevStageNext.setPosition(m_panelX + m_panelW - 62, rY + 256);
 
     // Audio & Lang layout
     int aY = m_panelY + 90;
@@ -174,6 +193,11 @@ void DeveloperOverlay::onMouseMove(int px, int py) {
         m_btnFuelNormal.onMouseMove(px, py);
         m_btnFuelDouble.onMouseMove(px, py);
         m_btnRubberbanding.onMouseMove(px, py);
+        m_btnEvaluatorToggle.onMouseMove(px, py);
+        m_btnDevVehPrev.onMouseMove(px, py);
+        m_btnDevVehNext.onMouseMove(px, py);
+        m_btnDevStagePrev.onMouseMove(px, py);
+        m_btnDevStageNext.onMouseMove(px, py);
     } else if (m_currentTab == DevTab::AUDIO_LANG) {
         m_btnMusicPokemon.onMouseMove(px, py);
         m_btnMusicSoothing.onMouseMove(px, py);
@@ -341,6 +365,26 @@ bool DeveloperOverlay::onMouseDown(int px, int py, Physics::PhysicsWorld& physic
             m_btnRubberbanding.setBaseColor(physics.isRubberbanding() ? Theme::GREEN_GAS : Theme::CARD_BORDER);
             return true;
         }
+        if (m_btnEvaluatorToggle.onMouseDown(px, py)) {
+            if (m_onToggleEvaluator) m_onToggleEvaluator();
+            return true;
+        }
+        if (m_btnDevVehPrev.onMouseDown(px, py)) {
+            if (m_onCycleVehicle) m_onCycleVehicle(-1);
+            return true;
+        }
+        if (m_btnDevVehNext.onMouseDown(px, py)) {
+            if (m_onCycleVehicle) m_onCycleVehicle(1);
+            return true;
+        }
+        if (m_btnDevStagePrev.onMouseDown(px, py)) {
+            if (m_onCycleTerrain) m_onCycleTerrain(-1);
+            return true;
+        }
+        if (m_btnDevStageNext.onMouseDown(px, py)) {
+            if (m_onCycleTerrain) m_onCycleTerrain(1);
+            return true;
+        }
     } else if (m_currentTab == DevTab::AUDIO_LANG) {
         if (m_btnMusicPokemon.onMouseDown(px, py)) {
             audio.setTargetMusic(Audio::MusicTrack::POKEMON_CHIPTUNE);
@@ -413,6 +457,11 @@ void DeveloperOverlay::onMouseUp(int px, int py) {
     m_btnFuelNormal.onMouseUp(px, py);
     m_btnFuelDouble.onMouseUp(px, py);
     m_btnRubberbanding.onMouseUp(px, py);
+    m_btnEvaluatorToggle.onMouseUp(px, py);
+    m_btnDevVehPrev.onMouseUp(px, py);
+    m_btnDevVehNext.onMouseUp(px, py);
+    m_btnDevStagePrev.onMouseUp(px, py);
+    m_btnDevStageNext.onMouseUp(px, py);
 
     m_btnMusicPokemon.onMouseUp(px, py);
     m_btnMusicSoothing.onMouseUp(px, py);
@@ -490,7 +539,7 @@ void DeveloperOverlay::render(Graphics::Framebuffer& fb, const Physics::PhysicsW
         Graphics::RasterFont::drawStringCentered(fb, m_panelX + m_panelW / 2, m_panelY + m_panelH - 24,
             "Parameters apply instantly to running vehicle without restart", Theme::TEXT_MUTED, 1);
     } else if (m_currentTab == DevTab::RACE_CONFIG) {
-        int rY = m_panelY + 80;
+        int rY = m_panelY + 66;
         Graphics::RasterFont::drawString(fb, m_panelX + 30, rY, "MULTIPLAYER FINISH LINE DISTANCE:", Theme::TEXT_WHITE, 1);
 
         float finDist = physics.finishDistance();
@@ -506,7 +555,7 @@ void DeveloperOverlay::render(Graphics::Framebuffer& fb, const Physics::PhysicsW
         m_btnFinish3000.render(fb, 1);
         m_btnFinishInf.render(fb, 1);
 
-        int fY = rY + 80;
+        int fY = rY + 66;
         Graphics::RasterFont::drawString(fb, m_panelX + 30, fY, "FUEL CONSUMPTION RATE:", Theme::TEXT_WHITE, 1);
         m_btnFuelInf.setBaseColor(physics.isInfiniteFuel() ? Theme::GOLD : Theme::CARD_BORDER);
         m_btnFuelHalf.setBaseColor(!physics.isInfiniteFuel() && physics.fuelBurnMultiplier() == 0.5f ? Theme::GOLD : Theme::CARD_BORDER);
@@ -518,12 +567,27 @@ void DeveloperOverlay::render(Graphics::Framebuffer& fb, const Physics::PhysicsW
         m_btnFuelNormal.render(fb, 1);
         m_btnFuelDouble.render(fb, 1);
 
-        int rubY = fY + 80;
-        Graphics::RasterFont::drawString(fb, m_panelX + 30, rubY, "MULTIPLAYER CATCH-UP SLIPSTREAM:", Theme::TEXT_WHITE, 1);
+        int rubY = rY + 128;
+        Graphics::RasterFont::drawString(fb, m_panelX + 30, rubY, "CATCH-UP & DEVELOPER EVALUATOR:", Theme::TEXT_WHITE, 1);
         m_btnRubberbanding.render(fb, 1);
+        m_btnEvaluatorToggle.render(fb, 1);
+
+        int selY = rY + 216;
+        Graphics::RasterFont::drawString(fb, m_panelX + 30, selY, "DEV VEHICLE SELECT:", Theme::TEXT_WHITE, 1);
+        m_btnDevVehPrev.render(fb, 1);
+        Graphics::RasterFont::drawStringCentered(fb, (m_btnDevVehPrev.x() + 32 + m_btnDevVehNext.x()) / 2, selY,
+                                                 m_evalVehicleName, Theme::GOLD, 1);
+        m_btnDevVehNext.render(fb, 1);
+
+        int stgY = rY + 262;
+        Graphics::RasterFont::drawString(fb, m_panelX + 30, stgY, "DEV TERRAIN SELECT:", Theme::TEXT_WHITE, 1);
+        m_btnDevStagePrev.render(fb, 1);
+        Graphics::RasterFont::drawStringCentered(fb, (m_btnDevStagePrev.x() + 32 + m_btnDevStageNext.x()) / 2, stgY,
+                                                 m_evalStageName, Theme::CYAN_UPGRADE, 1);
+        m_btnDevStageNext.render(fb, 1);
 
         Graphics::RasterFont::drawStringCentered(fb, m_panelX + m_panelW / 2, m_panelY + m_panelH - 24,
-            "Trophy Competition Rules synchronize with remote LAN opponents", Theme::TEXT_MUTED, 1);
+            "Evaluator Mode unlocks all cars, terrains & max upgrades for testing", Theme::TEXT_MUTED, 1);
     } else if (m_currentTab == DevTab::AUDIO_LANG) {
         int aY = m_panelY + 80;
         Graphics::RasterFont::drawString(fb, m_panelX + 40, aY, "PROCEDURAL BACKGROUND SOUNDTRACKS:", Theme::TEXT_WHITE, 1);

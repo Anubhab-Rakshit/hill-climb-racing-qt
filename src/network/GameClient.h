@@ -36,6 +36,7 @@ public:
     void sendPlayerCrashed(float distance);
     void sendPlayerFinished(float distance, float time);
     void sendReturnToLobby();
+    void sendPauseState(bool paused);
 
     // Callbacks for UI & Game Engine
     void setOnConnected(std::function<void()> cb) { m_onConnected = cb; }
@@ -52,6 +53,7 @@ public:
     void setOnGrandPrixNext(std::function<void(const std::string& nextBiome, int round)> cb) { m_onGrandPrixNext = cb; }
     void setOnRematch(std::function<void(const std::string& biomeId)> cb) { m_onRematch = cb; }
     void setOnReturnToLobby(std::function<void()> cb) { m_onReturnToLobby = cb; }
+    void setOnPauseStateChanged(std::function<void(bool paused, const std::string& byName)> cb) { m_onPauseStateChanged = cb; }
     void setOnRemotePlayerCrashed(std::function<void(int playerId, float distance)> cb) { m_onRemotePlayerCrashed = cb; }
     void setOnRemotePlayerFinished(std::function<void(int playerId, float distance, float time)> cb) {
         m_onRemotePlayerFinished = cb;
@@ -89,6 +91,7 @@ private:
     std::function<void(const std::string&, int)> m_onGrandPrixNext;
     std::function<void(const std::string&)> m_onRematch;
     std::function<void()> m_onReturnToLobby;
+    std::function<void(bool, const std::string&)> m_onPauseStateChanged;
     std::function<void(int, float)> m_onRemotePlayerCrashed;
     std::function<void(int, float, float)> m_onRemotePlayerFinished;
 

@@ -18,7 +18,7 @@ static const std::vector<BiomeSpec> s_biomes = {
         9.81f,  // 1.0G
         1.25f,  // Firm grass traction
         1.00f,  // 1.0x Earth sea-level atmosphere
-        1.0f,
+        0.95f,  // Smooth approachable countryside rolling hills
         1.0f,
         // Sky & Parallax Colors
         0xFF42A5F5, 0xFFBBDEFB, 0xFF3E5062,
@@ -33,15 +33,15 @@ static const std::vector<BiomeSpec> s_biomes = {
         }
     },
 
-    // 2. DESERT DUNES (Loose Sand & Sharp Slip-Faces)
+    // 2. DESERT DUNES (High-Friction Sand & Sharp Slip-Faces)
     {
         "desert",
         "DESERT DUNES",
-        "Asymmetric Windward Sand Dunes & Sharp Crests",
-        "arctic",
+        "Asymmetric Windward Sand Dunes & High-Friction Traction",
+        "mountain",
         1500,
         9.81f,  // 1.0G
-        1.05f,  // Loose sand friction
+        1.45f,  // High sand traction as requested
         0.95f,  // Dry arid atmosphere
         1.15f,
         1.05f,
@@ -54,46 +54,21 @@ static const std::vector<BiomeSpec> s_biomes = {
             {2, 550.0f, "SLIP-FACE RIDGES", "Sharp Crest Drops", 1200, false},
             {3, 900.0f, "SAHARA CANYONS", "Deep Sandy Gullies", 2200, false},
             {4, 1300.0f, "DUST DEVIL PASS", "Long Climbing Dunes", 3200, false},
-            {5, 1750.0f, "DESERT CONQUERED", "Dune Master & Arctic Unlock!", 6000, true}
+            {5, 1750.0f, "DESERT CONQUERED", "Dune Master & Mountain Unlock!", 6000, true}
         }
     },
 
-    // 3. ARCTIC TUNDRA (Slick Ice Peaks & Glacial Crevasses)
-    {
-        "arctic",
-        "ARCTIC TUNDRA",
-        "Slippery Glacial Ice & Permafrost Ridges",
-        "mountain",
-        2500,
-        9.81f,  // 1.0G
-        0.82f,  // Slippery icy friction
-        1.15f,  // Dense cold sub-zero atmosphere
-        1.25f,
-        1.10f,
-        // Sky & Parallax Colors
-        0xFF546E7A, 0xFFCFD8DC, 0xFF37474F,
-        // Surface & Strata Colors
-        0xFFE0F7FA, 0xFF80DEEA, 0xFF00ACC1, 0xFF00838F, 0xFF004D40,
-        {
-            {1, 250.0f, "FROZEN GLADE", "Slick Ice Entry", 900, false},
-            {2, 550.0f, "GLACIAL CREVASSES", "Deep Trench Jumps", 1500, false},
-            {3, 900.0f, "BLIZZARD PEAKS", "Wind-Swept Crags", 2500, false},
-            {4, 1300.0f, "ICEFALL ESCARPMENT", "High-Slope Icy Ascent", 3600, false},
-            {5, 1750.0f, "TUNDRA CLEARED", "Arctic Explorer & Mountain Unlock!", 7000, true}
-        }
-    },
-
-    // 4. MOUNTAIN RIDGE (Craggy Alpine Ascents & Rocky Ledges)
+    // 3. MOUNTAIN RIDGE (Steep Bouncy Craggy Alpine Ascents)
     {
         "mountain",
         "MOUNTAIN RIDGE",
-        "Steep Rocky Crags & Severe Alpine Ascents",
+        "Steep Rocky Crags & Bouncy Alpine Ascents",
         "moon",
         3500,
         9.81f,  // 1.0G
         1.20f,  // Rocky granite grip
         0.85f,  // Thin high-altitude alpine air
-        1.35f,
+        1.40f,  // Steeper climbs
         1.15f,
         // Sky & Parallax Colors
         0xFF192532, 0xFF455A64, 0xFF263238,
@@ -133,12 +108,12 @@ static const std::vector<BiomeSpec> s_biomes = {
         }
     },
 
-    // 6. INFERNO PEAKS (Heavy Volcanic Basalt & Magma Calderas)
+    // 5. INFERNO PEAKS (Heavy Volcanic Basalt & Magma Calderas)
     {
         "volcano",
         "INFERNO PEAKS",
         "Dense Gravitational Basalt & Molten Calderas",
-        "",     // Ultimate stage!
+        "neon",
         7000,
         11.50f, // 1.17G Dense planetary gravity
         1.30f,  // Basalt grip
@@ -158,15 +133,15 @@ static const std::vector<BiomeSpec> s_biomes = {
         }
     },
 
-    // 7. NEON HIGHWAY (Synthwave Cyberpunk Grid)
+    // 6. NEON HIGHWAY (Synthwave Cyberpunk Grid - Hardest Boss Terrain)
     {
         "neon",
         "NEON HIGHWAY",
-        "Cyberpunk Synthwave Grid & Glowing Speed Launchpads",
-        "super_countryside",
+        "Low-Gravity High-Friction Synthwave Grid with Spikes & Thunder",
+        "",
         6000,
-        9.81f,  // 1.0G
-        1.35f,  // High-grip synth track
+        5.80f,  // Low gravity + high friction boss track
+        1.55f,  // High-grip synth track
         0.90f,
         1.25f,
         1.10f,
@@ -181,60 +156,34 @@ static const std::vector<BiomeSpec> s_biomes = {
             {4, 1300.0f, "NEON PEAK SKYLINE", "Downtown Cyber Ascent", 5000, false},
             {5, 1750.0f, "GRID FINALE", "Neon Grand Champion!", 14000, true}
         }
-    },
-
-    // 8. SUPER COUNTRYSIDE (Colossal Roller-Coaster Hills & Super Jumps)
-    {
-        "super_countryside",
-        "SUPER COUNTRYSIDE",
-        "Colossal Roller-Coaster Hills & Mega Launch Ramps",
-        "seasons",
-        8500,
-        9.81f,  // 1.0G
-        1.30f,  // High-traction engineered turf
-        1.00f,
-        1.65f,  // Giant amplitude!
-        0.92f,  // Huge rolling wavelengths
-        // Sky & Parallax Colors
-        0xFF0288D1, 0xFF81D4FA, 0xFF1B5E20,
-        // Surface & Strata Colors
-        0xFFB9F6CA, 0xFF00E676, 0xFF00C853, 0xFF4E342E, 0xFF271C19,
-        {
-            {1, 250.0f, "MEGA RIDGE ENTRY", "High-Amplitude Hill Rise", 1800, false},
-            {2, 550.0f, "SUPER LAUNCH RAMP", "Massive 80m Aerial Clears", 3000, false},
-            {3, 900.0f, "DOUBLE CREST VALLEY", "Roller-Coaster G-Force Dips", 4500, false},
-            {4, 1300.0f, "THE GIANT WALL", "Extreme 50-Degree Incline", 6000, false},
-            {5, 1750.0f, "SUPER COUNTRYSIDE CLEARED", "King of the Hills!", 18000, true}
-        }
-    },
-
-    // 9. CHANGING SEASONS (Spring, Summer, Autumn & Icy Winter)
-    {
-        "seasons",
-        "CHANGING SEASONS",
-        "Dynamic 4-Season Journey: Spring, Summer, Autumn & Icy Winter",
-        "",     // Grand finale track!
-        12000,
-        9.81f,  // 1.0G
-        1.15f,  // Balanced multi-season traction
-        1.05f,
-        1.35f,
-        1.05f,
-        // Sky & Parallax Colors
-        0xFF37474F, 0xFFECEFF1, 0xFF455A64,
-        // Surface & Strata Colors
-        0xFFFFFFFF, 0xFF81C784, 0xFFFFB74D, 0xFF5D4037, 0xFF263238,
-        {
-            {1, 500.0f, "SPRING BLOSSOMS", "Fresh Green Meadows", 2000, false},
-            {2, 1000.0f, "SUMMER GLOW", "Sun-Drenched Golden Dunes", 3500, false},
-            {3, 1500.0f, "AUTUMN WINDS", "Amber Forest Leaves & Slick Mud", 5500, false},
-            {4, 2000.0f, "WINTER BLIZZARD", "Frozen Peaks & Slippery Ice", 8000, false},
-            {5, 2500.0f, "FOUR SEASONS MASTER", "Eternal Grand Prix Legend!", 25000, true}
-        }
     }
 };
 
 const BiomeSpec& BiomeRegistry::getBiome(const std::string& id) {
+    if (id == "lanka") {
+        static const BiomeSpec s_lankaBiome = {
+            "lanka",
+            "GOLDEN LANKA",
+            "Ramayana Special Event: Forest -> Sands -> Setu Bridge -> Fire -> Citadel",
+            "",
+            0,
+            9.40f,
+            1.28f,
+            1.00f,
+            1.10f,
+            1.10f,
+            0xFF280B12, 0xFFE65100, 0xFF4A1418,
+            0xFFFFD54F, 0xFFE65100, 0xFF6D4C41, 0xFF3E2723, 0xFF1A0E0A,
+            {
+                {1, 400.0f,  "VANARASENA FOREST", "Crossed Pastoral Approach", 2000, false},
+                {2, 800.0f,  "RAMESWARAM SHORE", "Crossed Desert Coast", 3500, false},
+                {3, 1200.0f, "SETU ROCK BRIDGE", "Reached Lanka Crossing", 5000, false},
+                {4, 1600.0f, "RING OF FIRE", "Passed Volcanic Citadel", 7500, false},
+                {5, 2000.0f, "GOLDEN LANKA", "Mata Sita Rescued!", 25000, true}
+            }
+        };
+        return s_lankaBiome;
+    }
     for (const auto& b : s_biomes) {
         if (b.id == id) return b;
     }
@@ -246,6 +195,7 @@ const std::vector<BiomeSpec>& BiomeRegistry::getAllBiomes() {
 }
 
 bool BiomeRegistry::exists(const std::string& id) {
+    if (id == "lanka") return true;
     for (const auto& b : s_biomes) {
         if (b.id == id) return true;
     }

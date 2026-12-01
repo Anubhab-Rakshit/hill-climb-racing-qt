@@ -49,6 +49,7 @@ public:
     void broadcastPlayerCrashed(int playerId, float distance);
     void broadcastPlayerFinished(int playerId, float distance, float time);
     void broadcastNextRound(const std::string& nextBiome, int roundNumber);
+    void broadcastPauseState(bool paused, const std::string& byName);
     void sendItemCollected(int itemIndex, int collectedByPlayerId);
 
     // Callbacks for local game engine integration
@@ -59,6 +60,7 @@ public:
     void setOnPlayerFinished(std::function<void(int playerId, float dist, float time)> cb) { m_onPlayerFinished = cb; }
     void setOnPlayerCrashed(std::function<void(int playerId, float dist)> cb) { m_onPlayerCrashed = cb; }
     void setOnReturnToLobby(std::function<void()> cb) { m_onReturnToLobby = cb; }
+    void setOnPauseStateChanged(std::function<void(bool paused, const std::string& byName)> cb) { m_onPauseStateChanged = cb; }
 
     const QMap<int, ConnectedClient>& getClients() const { return m_clients; }
     int getPlayerCount() const { return m_clients.size() + 1; /* +1 for host */ }
@@ -87,6 +89,7 @@ private:
     std::function<void(int, float, float)> m_onPlayerFinished;
     std::function<void(int, float)> m_onPlayerCrashed;
     std::function<void()> m_onReturnToLobby;
+    std::function<void(bool, const std::string&)> m_onPauseStateChanged;
 
     void processPacket(QTcpSocket* senderSocket, const QByteArray& packetData);
     void broadcastPacket(const QByteArray& packetData, QTcpSocket* excludeSocket = nullptr);

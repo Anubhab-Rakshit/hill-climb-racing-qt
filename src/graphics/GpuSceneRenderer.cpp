@@ -713,7 +713,8 @@ void GpuSceneRenderer::renderWorld(const WorldRenderParams& params) {
     // 3. Hardware-Textured Procedural Terrain Mesh + Wheel-Rut Deformation
     renderTerrain(terrain, lighting, cam, params.gameTime, virtW, virtH);
 
-    // 4. Checkpoint Arches & Distance Milestone Posts
+    // 4. Biome Hazards + Checkpoint Arches & Distance Milestone Posts
+    renderHazardsGpu(terrain, cam, params.gameTime, virtW, virtH);
     renderMilestones(terrain, lighting, cam, virtW, virtH);
 
     // 5. Spinning Shaded Coins & Glowing Fuel Canisters
@@ -946,6 +947,87 @@ void GpuSceneRenderer::renderTerrain(const Physics::Terrain& terrain, const Ligh
 // ============================================================================
 // 4. Milestones, Checkpoints & Finish Arches
 // ============================================================================
+
+void GpuSceneRenderer::renderHazardsGpu(const Physics::Terrain& terrain, const Camera& cam,
+                                        float gameTime, int virtW, int virtH) {
+    const auto& hazards = terrain.hazards();
+    if (hazards.empty()) return;
+
+    const float zoom = cam.zoom();
+    beginColorBatch();
+    for (const auto& h : hazards) {
+        float gy = terrain.getHeight(h.x);
+        Physics::Vec2 base = cam.worldToScreen({h.x, gy});
+        if (base.x < -80.0f || base.x > virtW + 80.0f) continue;
+
+        bool warning = false;
+        bool active = false;
+        float intensity = 0.0f;
+        h.evalState(gameTime, warning, active, intensity);
+
+        if (h.type == Physics::HazardType::VOLCANO_ERUPTION) {
+            float ventW = std::max(16.0f, h.width * zoom * 0.45f);
+            pushQuad(base.x - ventW * 0.6f, base.y - 4.0f, base.x + ventW * 0.6f, base.y - 4.0f,
+                     base.x + ventW * 0.6f, base.y + 4.0f, base.x - ventW * 0.6f, base.y + 4.0f,
+                     0.14f, 0.14f, 0.14f, 1.0f);
+            pushQuad(base.x - ventW * 0.45f, base.y - 3.0f, base.x + ventW * 0.45f, base.y - 3.0f,
+                     base.x + ventW * 0.45f, base.y + 2.0f, base.x - ventW * 0.45f, base.y + 2.0f,
+                     1.0f, warning || active ? 0.45f : 0.12f, 0.02f, 1.0f);
+            if (warning) {
+                pushCircle(base.x, base.y - 8.0f, 18.0f * (0.5f + 0.5f * intensity), 14,
+                           1.0f, 0.55f, 0.05f, 0.45f);
+            } else if (active) {
+                float colH = h.height * intensity * zoom;
+                float colW = std::max(12.0f, h.width * zoom * 0.42f);
+                pushQuad(base.x - colW * 0.5f, base.y - colH, base.x + colW * 0.5f, base.y - colH,
+                         base.x + colW * 0.5f, base.y, base.x - colW * 0.5f, base.y,
+                         1.0f, 0.25f, 0.02f, 0.88f);
+                pushQuad(base.x - colW * 0.22f, base.y - colH, base.x + colW * 0.22f, base.y - colH,
+                         base.x + colW * 0.22f, base.y, base.x - colW * 0.22f, base.y,
+                         1.0f, 0.85f, 0.28f, 0.95f);
+                pushCircle(base.x, base.y - colH, colW * 0.55f, 14, 1.0f, 0.45f, 0.05f, 0.85f);
+            }
+        } else if (h.type == Physics::HazardType::NEON_SPIKES) {
+            float totalW = std::max(20.0f, h.width * zoom * 0.72f);
+            float spikeH = std::max(14.0f, h.height * zoom * 0.85f);
+            int count = 4;
+            float sw = totalW / count;
+            for (int i = 0; i < count; ++i) {
+                float x0 = base.x - totalW * 0.5f + i * sw;
+                float x1 = x0 + sw;
+                float xm = (x0 + x1) * 0.5f;
+                pushTri(x0, base.y + 2.0f, x1, base.y + 2.0f, xm, base.y - spikeH, 1.0f, 0.02f, 0.35f, 0.95f);
+                pushLine(x0, base.y + 2.0f, xm, base.y - spikeH, 1.8f, 0.0f, 0.90f, 1.0f, 0.95f);
+                pushLine(x1, base.y + 2.0f, xm, base.y - spikeH, 1.8f, 0.0f, 0.90f, 1.0f, 0.95f);
+            }
+        } else if (h.type == Physics::HazardType::NEON_THUNDER) {
+            if (warning) {
+                float a = 0.20f + 0.45f * intensity;
+                pushQuad(base.x - 3.0f, 0.0f, base.x + 3.0f, 0.0f,
+                         base.x + 3.0f, base.y, base.x - 3.0f, base.y,
+                         0.0f, 0.90f, 1.0f, a);
+                pushCircle(base.x, base.y - 4.0f, 15.0f, 14, 1.0f, 0.05f, 0.65f, a);
+            } else if (active) {
+                pushQuad(base.x - 6.0f, 0.0f, base.x + 6.0f, 0.0f,
+                         base.x + 6.0f, base.y, base.x - 6.0f, base.y,
+                         0.0f, 0.90f, 1.0f, 0.45f);
+                float segY0 = 0.0f;
+                float curX = base.x;
+                int steps = 9;
+                float stepY = std::max(12.0f, base.y / steps);
+                for (int s = 1; s <= steps; ++s) {
+                    float segY1 = (s == steps) ? base.y : (s * stepY);
+                    float nextX = (s == steps) ? base.x : (base.x + (((s % 2 == 0) ? 1.0f : -1.0f) * 14.0f));
+                    pushLine(curX, segY0, nextX, segY1, 3.2f, 1.0f, 1.0f, 1.0f, 1.0f);
+                    curX = nextX;
+                    segY0 = segY1;
+                }
+                pushCircle(base.x, base.y - 4.0f, 22.0f, 14, 0.0f, 0.92f, 1.0f, 0.72f);
+            }
+        }
+    }
+    flushColorBatch(virtW, virtH, false);
+}
 
 void GpuSceneRenderer::renderMilestones(const Physics::Terrain& terrain, const LightingState& lighting,
                                         const Camera& cam, int virtW, int virtH) {
@@ -1239,6 +1321,11 @@ void GpuSceneRenderer::renderVehicleGpu(const Physics::Vehicle& vehicle, const P
     float tr = (0.65f + 0.35f * ar) * vBright;
     float tg = (0.65f + 0.35f * ag) * vBright;
     float tb = (0.65f + 0.35f * ab) * vBright;
+    if (vehicle.charTimer() > 0.0f) {
+        tr *= 0.36f;
+        tg *= 0.24f;
+        tb *= 0.20f;
+    }
 
     // 3. Mipmapped Rotating Wheels
     float wheelScale = (vehicle.rearWheelRadius() * zoom) / config.wheelSpriteRadius;

@@ -143,6 +143,9 @@ public:
     float frontSuspVel() const { return m_frontSuspVel; }
     float lastImpactVelocity() const { return m_lastImpactVelocity; }
     float maxSlipSpeed() const { return std::max(std::abs(m_rearSlipSpeed), std::abs(m_frontSlipSpeed)); }
+    float charTimer() const { return m_charTimer; }
+    float hazardCooldown() const { return m_hazardCooldown; }
+    void applyHazardStrike(float charDuration, float fuelLoss, float verticalJolt, float spinJolt);
 
 private:
     VehicleType m_vehicleType;
@@ -211,6 +214,9 @@ private:
     bool m_chassisContact;
     bool m_driverDown;
     float m_crashContactTimer = 0.0f;
+    float m_verticalStallTimer = 0.0f;
+    float m_charTimer = 0.0f;
+    float m_hazardCooldown = 0.0f;
 
     float m_rearSlipSpeed = 0.0f;
     float m_frontSlipSpeed = 0.0f;
@@ -246,6 +252,7 @@ private:
     std::unique_ptr<Box2DVehicleSim> m_box2d;
 
     void applyConfig();
+    void updateCrashDetection(float dt, const Terrain& terrain, bool roofOrHeadContact);
     void stepBox2D(float dt, const Terrain& terrain, const Core::ProfileManager& profile);
     void ensureBox2D(const Terrain& terrain);
 };

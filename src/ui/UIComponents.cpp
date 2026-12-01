@@ -410,65 +410,6 @@ void UIComponents::drawUpgradeIcon(Graphics::Framebuffer& fb,
             fb.fillRect(x + 15, y + 8, 2, 2, 0xFF212121);
             break;
         }
-        case Core::ProfileManager::UPGRADE_4WD: {
-            // 4WD Transfer Case & Driveshafts
-            // 4 Wheels
-            fb.fillRect(x + 2, y + 2, 3, 5, 0xFF424242);
-            fb.fillRect(x + 13, y + 2, 3, 5, 0xFF424242);
-            fb.fillRect(x + 2, y + 11, 3, 5, 0xFF424242);
-            fb.fillRect(x + 13, y + 11, 3, 5, 0xFF424242);
-            // Driveshafts
-            fb.fillRect(x + 8, y + 4, 2, 10, 0xFF00E5FF);
-            fb.fillRect(x + 4, y + 4, 10, 2, 0xFF00E5FF);
-            fb.fillRect(x + 4, y + 12, 10, 2, 0xFF00E5FF);
-            // Center differential
-            fb.fillCircle(x + 9, y + 9, 2, 0xFFFFB300);
-            break;
-        }
-        case Core::ProfileManager::UPGRADE_BRAKES: {
-            // Ventilated Brake Disc & Red Caliper
-            fb.drawCircle(x + 9, y + 9, 6, 0xFFCFD8DC);
-            fb.fillCircle(x + 9, y + 9, 2, 0xFF455A64);
-            // Rotor drill holes
-            fb.setPixelFast(x + 9, y + 5, 0xFF263238);
-            fb.setPixelFast(x + 9, y + 13, 0xFF263238);
-            fb.setPixelFast(x + 5, y + 9, 0xFF263238);
-            // Brembo-style red racing caliper
-            fb.fillRect(x + 11, y + 4, 5, 6, 0xFFFF1744);
-            fb.fillRect(x + 12, y + 5, 3, 4, 0xFFFF5252);
-            break;
-        }
-        case Core::ProfileManager::UPGRADE_TRANSMISSION: {
-            // Gearbox Mesh Teeth
-            fb.drawCircle(x + 7, y + 7, 4, 0xFFFFB300);
-            fb.drawCircle(x + 12, y + 11, 3, 0xFF00E5FF);
-            // Gear teeth
-            fb.fillRect(x + 6, y + 1, 2, 2, 0xFFFFB300);
-            fb.fillRect(x + 6, y + 11, 2, 2, 0xFFFFB300);
-            fb.fillRect(x + 1, y + 6, 2, 2, 0xFFFFB300);
-            fb.fillRect(x + 14, y + 11, 2, 2, 0xFF00E5FF);
-            break;
-        }
-        case Core::ProfileManager::UPGRADE_CHASSIS: {
-            // Lightweight Tubular Spaceframe / Rollcage
-            fb.drawLine(x + 3, y + 14, x + 15, y + 14, 0xFF00E676); // Floor
-            fb.drawLine(x + 4, y + 14, x + 8, y + 5, 0xFF00E676);   // A-pillar
-            fb.drawLine(x + 14, y + 14, x + 12, y + 5, 0xFF00E676); // C-pillar
-            fb.drawLine(x + 8, y + 5, x + 12, y + 5, 0xFF00E676);   // Roof
-            fb.drawLine(x + 8, y + 5, x + 14, y + 14, 0xFF69F0AE);  // Cross brace
-            break;
-        }
-        case Core::ProfileManager::UPGRADE_DOWNFORCE: {
-            // Aerodynamic Airfoil Wing & Downforce Vector
-            fb.fillRect(x + 2, y + 4, 14, 3, 0xFFE040FB); // Carbon wing blade
-            fb.fillRect(x + 5, y + 7, 2, 6, 0xFF9E9E9E);  // Left upright
-            fb.fillRect(x + 11, y + 7, 2, 6, 0xFF9E9E9E); // Right upright
-            // Downward aero force arrow
-            fb.drawLine(x + 9, y + 1, x + 9, y + 3, 0xFF00E5FF);
-            fb.setPixelFast(x + 8, y + 2, 0xFF00E5FF);
-            fb.setPixelFast(x + 10, y + 2, 0xFF00E5FF);
-            break;
-        }
         default:
             break;
     }

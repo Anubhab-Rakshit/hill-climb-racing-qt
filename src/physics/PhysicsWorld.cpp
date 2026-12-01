@@ -130,6 +130,7 @@ void PhysicsWorld::reset(const std::string& biomeId,
     m_gameOver = false;
     m_gameOverReason = "";
     m_deformAccum = 0.0f;
+    m_hazardTime = 0.0f;
 
     // Player 2 Vehicle (Multiplayer)
     if (m_isMultiplayer) {
@@ -165,6 +166,7 @@ void PhysicsWorld::reset(const std::string& biomeId,
 }
 
 void PhysicsWorld::step(float dt, const Core::ProfileManager& profile) {
+    m_hazardTime += dt;
     if (!m_isMultiplayer) {
         // --- SINGLE PLAYER SIMULATION ---
         if (m_gameOver) {
@@ -196,6 +198,7 @@ void PhysicsWorld::step(float dt, const Core::ProfileManager& profile) {
         }
 
         checkItemCollisions();
+        checkHazardCollisionsForVehicle(m_vehicle, true);
         checkCheckpoints();
         updateStunts(dt);
 
@@ -256,6 +259,8 @@ void PhysicsWorld::step(float dt, const Core::ProfileManager& profile) {
         // Pickup collisions for both vehicles
         checkItemCollisionsForVehicle(m_vehicle, true);
         checkItemCollisionsForVehicle(m_vehicle2, false);
+        checkHazardCollisionsForVehicle(m_vehicle, true);
+        checkHazardCollisionsForVehicle(m_vehicle2, false);
 
         // Stunt evaluation for both
         updateStuntsForVehicle(m_vehicle, dt, m_airTimer, m_wheelieTimer, m_totalAirTime, m_cumulativeRotation, m_flips,
@@ -335,11 +340,11 @@ void PhysicsWorld::updateMultiplayerRules() {
         return;
     }
 
-    // P1 eliminated, P2 advancing
+    // P1 eliminated, P2 still alive: let P2 keep driving to maximize distance or reach finish line
     if (m_gameOver && !m_gameOver2) {
         if (m_distance2 > m_distance) {
-            m_winner = 2;
-            m_mpStatusMessage = "PLAYER 2 OVERTAKES & WINS!";
+            int lead = static_cast<int>(m_distance2 - m_distance);
+            m_mpStatusMessage = "P1 STOPPED | P2 LEADS (+" + std::to_string(lead) + "m)";
         } else {
             int toBeat = static_cast<int>(m_distance - m_distance2);
             m_mpStatusMessage = "P1 STOPPED | P2 NEEDS +" + std::to_string(toBeat) + "m";
@@ -347,11 +352,11 @@ void PhysicsWorld::updateMultiplayerRules() {
         return;
     }
 
-    // P2 eliminated, P1 advancing
+    // P2 eliminated, P1 still alive: let P1 keep driving to maximize distance or reach finish line
     if (!m_gameOver && m_gameOver2) {
         if (m_distance > m_distance2) {
-            m_winner = 1;
-            m_mpStatusMessage = "PLAYER 1 OVERTAKES & WINS!";
+            int lead = static_cast<int>(m_distance - m_distance2);
+            m_mpStatusMessage = "P2 STOPPED | P1 LEADS (+" + std::to_string(lead) + "m)";
         } else {
             int toBeat = static_cast<int>(m_distance2 - m_distance);
             m_mpStatusMessage = "P2 STOPPED | P1 NEEDS +" + std::to_string(toBeat) + "m";
@@ -441,6 +446,51 @@ void PhysicsWorld::checkItemCollisionsForVehicle(Vehicle& veh, bool isP1) {
             } else if (m_onItem && isP1) {
                 m_onItem(items[i].type, items[i].value, static_cast<int>(i));
             }
+        }
+    }
+}
+
+void PhysicsWorld::checkHazardCollisionsForVehicle(Vehicle& veh, bool isP1) {
+    if (veh.isDriverDown() || veh.hazardCooldown() > 0.0f) return;
+    const auto& hazards = m_terrain.hazards();
+    if (hazards.empty()) return;
+
+    const float carX = veh.chassisPos().x;
+    const float carY = veh.chassisPos().y;
+    const float groundY = m_terrain.getHeight(carX);
+    const float clearance = carY - groundY;
+
+    for (const auto& h : hazards) {
+        if (std::abs(carX - h.x) > (h.width * 0.55f + 0.9f)) continue;
+        bool warning = false;
+        bool active = false;
+        float intensity = 0.0f;
+        h.evalState(m_hazardTime, warning, active, intensity);
+        if (!active) continue;
+
+        if (h.type == HazardType::VOLCANO_ERUPTION) {
+            float plumeTop = h.height * std::max(0.25f, intensity);
+            if (clearance <= plumeTop + 0.8f) {
+                veh.applyHazardStrike(4.0f, 18.0f, 4.2f, 1.8f);
+                if (isP1 && m_onStunt) {
+                    m_onStunt("CHARRED BY LAVA ERUPTION!", 0);
+                }
+                return;
+            }
+        } else if (h.type == HazardType::NEON_SPIKES) {
+            if (clearance <= 1.35f) {
+                veh.applyHazardStrike(2.2f, 14.0f, 4.8f, -2.6f);
+                if (isP1 && m_onStunt) {
+                    m_onStunt("CYBER SPIKE HIT!", 0);
+                }
+                return;
+            }
+        } else if (h.type == HazardType::NEON_THUNDER) {
+            veh.applyHazardStrike(3.5f, 16.0f, 2.5f, 3.2f);
+            if (isP1 && m_onStunt) {
+                m_onStunt("THUNDERBOLT SHOCK!", 0);
+            }
+            return;
         }
     }
 }

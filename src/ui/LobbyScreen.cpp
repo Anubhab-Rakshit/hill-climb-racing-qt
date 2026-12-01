@@ -12,7 +12,7 @@
 namespace UI {
 
 static const std::vector<std::string> s_lobbyTracks = {
-    "countryside", "desert", "arctic", "mountain", "moon", "volcano", "neon", "super_countryside", "seasons"
+    "countryside", "desert", "mountain", "moon", "volcano", "neon"
 };
 
 LobbyScreen::LobbyScreen()

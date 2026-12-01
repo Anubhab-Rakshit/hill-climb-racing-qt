@@ -44,6 +44,8 @@ struct Vehicle::Box2DVehicleSim {
     b2Body* frontWheel = nullptr;
     b2WheelJoint* rearJoint = nullptr;
     b2WheelJoint* frontJoint = nullptr;
+    b2Fixture* chassisHullFixture = nullptr;
+    b2Fixture* driverHeadFixture = nullptr;
     b2Fixture* rearFixture = nullptr;
     b2Fixture* frontFixture = nullptr;
 
@@ -92,6 +94,8 @@ struct Vehicle::Box2DVehicleSim {
         if (chassis != nullptr) {
             world.world().DestroyBody(chassis);
             chassis = nullptr;
+            chassisHullFixture = nullptr;
+            driverHeadFixture = nullptr;
         }
         world.clearTerrain();
     }
@@ -138,15 +142,39 @@ struct Vehicle::Box2DVehicleSim {
         chassis = world.world().CreateBody(&chassisDef);
 
         b2PolygonShape chassisShape;
-        chassisShape.SetAsBox(chassisHalfX, chassisHalfY,
-                              b2Vec2(chassisCenterX, chassisCenterY), 0.0f);
+        // Chamfered 8-vertex hull prevents flat-edge vertical balancing on nose/tail.
+        const float bevelX = std::min(chassisHalfX * 0.30f, 0.28f);
+        const float bevelY = std::min(chassisHalfY * 0.36f, 0.16f);
+        b2Vec2 hullVerts[8] = {
+            b2Vec2(chassisCenterX - chassisHalfX + bevelX, chassisCenterY - chassisHalfY),
+            b2Vec2(chassisCenterX + chassisHalfX - bevelX, chassisCenterY - chassisHalfY),
+            b2Vec2(chassisCenterX + chassisHalfX,          chassisCenterY - chassisHalfY + bevelY),
+            b2Vec2(chassisCenterX + chassisHalfX,          chassisCenterY + chassisHalfY - bevelY),
+            b2Vec2(chassisCenterX + chassisHalfX - bevelX, chassisCenterY + chassisHalfY),
+            b2Vec2(chassisCenterX - chassisHalfX + bevelX, chassisCenterY + chassisHalfY),
+            b2Vec2(chassisCenterX - chassisHalfX,          chassisCenterY + chassisHalfY - bevelY),
+            b2Vec2(chassisCenterX - chassisHalfX,          chassisCenterY - chassisHalfY + bevelY)
+        };
+        chassisShape.Set(hullVerts, 8);
 
         b2FixtureDef chassisFixture;
         chassisFixture.shape = &chassisShape;
         chassisFixture.density = 1.0f;
-        chassisFixture.friction = 0.55f;
+        chassisFixture.friction = 0.18f;
         chassisFixture.restitution = 0.02f;
-        chassis->CreateFixture(&chassisFixture);
+        chassisHullFixture = chassis->CreateFixture(&chassisFixture);
+
+        // Per-vehicle driver head sensor positioned from seat/roof geometry.
+        b2CircleShape headShape;
+        const float headLocalY = std::max(cfg.driverSeatOffset.y + 0.20f, lyMax - 0.04f);
+        headShape.m_p.Set(cfg.driverSeatOffset.x, headLocalY);
+        headShape.m_radius = 0.19f;
+
+        b2FixtureDef headFixtureDef;
+        headFixtureDef.shape = &headShape;
+        headFixtureDef.density = 0.0f;
+        headFixtureDef.isSensor = true;
+        driverHeadFixture = chassis->CreateFixture(&headFixtureDef);
 
         b2MassData chassisMassData;
         chassisMassData.mass = cfg.mass;
@@ -293,6 +321,15 @@ struct Vehicle::Box2DVehicleSim {
             appliedSpringDamp = springDamp;
         }
 
+        const bool anyControl = (effectiveGas > 0.01f || effectiveReverse > 0.01f ||
+                                 effectiveBrake > 0.01f || owner.m_tiltLeftInput > 0.01f ||
+                                 owner.m_tiltRightInput > 0.01f || owner.m_isBoosting);
+        if (anyControl) {
+            chassis->SetAwake(true);
+            rearWheel->SetAwake(true);
+            frontWheel->SetAwake(true);
+        }
+
         const float topSpeedMs = (cfg.baseTopSpeedKmh * transMult) / (3.6f * Vehicle::SPEED_CALIBRATION);
         const float maxDriveOmega = (cfg.wheelRadius > 0.001f) ? (topSpeedMs / cfg.wheelRadius) : 100.0f;
         const float chassisOmega = chassis->GetAngularVelocity();
@@ -302,39 +339,54 @@ struct Vehicle::Box2DVehicleSim {
         float frontTorque = 0.0f;
         float motorSpeed = 0.0f;
 
-        const bool braking = (brakePressure > 0.001f && effectiveGas < 0.01f && effectiveReverse < 0.01f);
+        const b2Vec2 forwardDir(std::cos(chassis->GetAngle()), std::sin(chassis->GetAngle()));
+        const float forwardSpeed = b2Dot(chassis->GetLinearVelocity(), forwardDir);
+        const bool braking = (brakePressure > 0.001f && effectiveGas < 0.01f &&
+                              (effectiveReverse < 0.01f || forwardSpeed > 0.6f));
         if (braking) {
             const float brakeTorque = 0.75f * cfg.baseBrakingTorque * brakeMult * brakePressure;
             rearTorque = brakeTorque;
             frontTorque = brakeTorque;
             motorSpeed = -chassisOmega;
         } else if (effectiveGas > 0.01f) {
-            const float ratio = std::clamp(-rearWheel->GetAngularVelocity() / std::max(maxDriveOmega, 0.01f), 0.0f, 1.0f);
-            const float currentTorque = peakTorque * (1.0f - ratio * ratio) * effectiveGas;
+            // Evaluate wheel slip ratio per axle so an airborne wheel spinning up does not kill grounded axle drive.
+            const float rearRatio = std::clamp(-rearWheel->GetAngularVelocity() / std::max(maxDriveOmega, 0.01f), 0.0f, 1.0f);
+            const float frontRatio = std::clamp(-frontWheel->GetAngularVelocity() / std::max(maxDriveOmega, 0.01f), 0.0f, 1.0f);
             const float fourWdSplit = std::clamp(cfg.base4wdSplit + fourWdAdd, 0.0f, 0.5f);
-            rearTorque = currentTorque * (1.0f - fourWdSplit);
-            frontTorque = currentTorque * fourWdSplit;
+            rearTorque = peakTorque * (1.0f - rearRatio * rearRatio) * effectiveGas * (1.0f - fourWdSplit);
+            frontTorque = peakTorque * (1.0f - frontRatio * frontRatio) * effectiveGas * fourWdSplit;
             motorSpeed = -maxDriveOmega - chassisOmega;
         } else if (effectiveReverse > 0.01f) {
             const float maxRevOmega = maxDriveOmega * 0.45f;
-            const float ratio = std::clamp(rearWheel->GetAngularVelocity() / std::max(maxRevOmega, 0.01f), 0.0f, 1.0f);
-            const float currentTorque = peakTorque * 0.65f * (1.0f - ratio * ratio) * effectiveReverse;
+            const float rearRatio = std::clamp(rearWheel->GetAngularVelocity() / std::max(maxRevOmega, 0.01f), 0.0f, 1.0f);
+            const float frontRatio = std::clamp(frontWheel->GetAngularVelocity() / std::max(maxRevOmega, 0.01f), 0.0f, 1.0f);
             const float fourWdSplit = std::clamp(cfg.base4wdSplit + fourWdAdd, 0.0f, 0.5f);
-            rearTorque = currentTorque * (1.0f - fourWdSplit);
-            frontTorque = currentTorque * fourWdSplit;
+            rearTorque = peakTorque * 0.65f * (1.0f - rearRatio * rearRatio) * effectiveReverse * (1.0f - fourWdSplit);
+            frontTorque = peakTorque * 0.65f * (1.0f - frontRatio * frontRatio) * effectiveReverse * fourWdSplit;
             motorSpeed = maxRevOmega - chassisOmega;
         }
 
-        auto configureMotor = [&](b2WheelJoint* joint, float torque) {
+        auto configureMotor = [&](b2WheelJoint* joint, b2Body* wheel, float torque) {
             if (joint == nullptr) return;
-            joint->EnableMotor(torque > 0.01f);
-            joint->SetMaxMotorTorque(std::max(torque, 0.0f));
             if (torque > 0.01f) {
+                joint->EnableMotor(true);
+                joint->SetMaxMotorTorque(torque);
                 joint->SetMotorSpeed(motorSpeed);
+            } else if (effectiveGas <= 0.01f && effectiveReverse <= 0.01f &&
+                       brakePressure <= 0.001f && wheel != nullptr &&
+                       chassis->GetLinearVelocity().LengthSquared() < 0.04f &&
+                       std::abs(wheel->GetAngularVelocity()) < 0.25f) {
+                // Light parked bearing drag so idle wheels settle cleanly to zero spin.
+                joint->EnableMotor(true);
+                joint->SetMaxMotorTorque(14.0f);
+                joint->SetMotorSpeed(0.0f);
+            } else {
+                joint->EnableMotor(false);
+                joint->SetMaxMotorTorque(0.0f);
             }
         };
-        configureMotor(rearJoint, rearTorque);
-        configureMotor(frontJoint, frontTorque);
+        configureMotor(rearJoint, rearWheel, rearTorque);
+        configureMotor(frontJoint, frontWheel, frontTorque);
 
         const bool rearContact = bodyHasContact(rearWheel);
         const bool frontContact = bodyHasContact(frontWheel);
@@ -363,6 +415,7 @@ struct Vehicle::Box2DVehicleSim {
             applyRollingResistance(frontWheel);
         }
 
+        const float cosPitch = std::cos(chassis->GetAngle());
         const bool driving = (effectiveGas > 0.01f || effectiveReverse > 0.01f) &&
                              brakePressure <= 0.001f;
         if (driving && (rearContact || frontContact)) {
@@ -371,13 +424,15 @@ struct Vehicle::Box2DVehicleSim {
             chassis->ApplyTorque(motorSign * driveTorque * 0.85f);
         } else if (braking && (rearContact || frontContact)) {
             const float targetAngle = std::atan(terrain.getSlope(chassis->GetPosition().x));
-            const float angleError = chassis->GetAngle() - targetAngle;
-            const float angularVel = chassis->GetAngularVelocity();
-            chassis->ApplyTorque(-angleError * 9000.0f - angularVel * 2200.0f);
+            const float angleError = std::remainder(chassis->GetAngle() - targetAngle, 2.0f * kPi);
+            if (std::cos(angleError) > 0.35f) {
+                const float angularVel = chassis->GetAngularVelocity();
+                chassis->ApplyTorque(-angleError * 9000.0f - angularVel * 2200.0f);
+            }
         }
 
+        const float airPitchTorque = 780.0f * cfg.baseAirAgility * profile.getDownforceMultiplier(owner.m_vehicleType) * owner.m_customAirGyroMultiplier;
         if (!rearContact && !frontContact) {
-            const float airPitchTorque = 780.0f * cfg.baseAirAgility * profile.getDownforceMultiplier(owner.m_vehicleType) * owner.m_customAirGyroMultiplier;
             const float pitchBack = std::max(effectiveGas, owner.m_tiltLeftInput);
             const float pitchForward = std::max(effectiveBrake, owner.m_tiltRightInput);
             if (pitchBack > 0.0f) {
@@ -386,14 +441,25 @@ struct Vehicle::Box2DVehicleSim {
             if (pitchForward > 0.0f) {
                 chassis->ApplyTorque(-airPitchTorque * pitchForward);
             }
+        } else if (!rearContact || !frontContact || cosPitch < 0.57f) {
+            // Allow explicit tilt recovery when on one wheel or steeply pitched (prevents 90-deg lockups).
+            const float recoveryScale = (cosPitch < 0.57f) ? 1.10f : 0.85f;
+            if (owner.m_tiltLeftInput > 0.0f) {
+                chassis->ApplyTorque(airPitchTorque * recoveryScale * owner.m_tiltLeftInput);
+            }
+            if (owner.m_tiltRightInput > 0.0f) {
+                chassis->ApplyTorque(-airPitchTorque * recoveryScale * owner.m_tiltRightInput);
+            }
         }
 
-        // High-Octane Nitro Rocket Boost
+        // High-Octane Nitro Rocket Boost (smoothly tapered near 1.45x top speed to prevent runaway seam flips)
         if (owner.m_isBoosting && !owner.m_driverDown && owner.m_fuel > 0.0f) {
-            const float angle = chassis->GetAngle();
-            const b2Vec2 forwardDir(std::cos(angle), std::sin(angle));
-            const float boostForce = 1.75f * cfg.mass * 9.81f;
-            chassis->ApplyForceToCenter(boostForce * forwardDir);
+            const float boostTopMs = std::max(topSpeedMs * 1.45f, 12.0f);
+            const float boostTaper = std::clamp((boostTopMs - forwardSpeed) / (0.35f * boostTopMs), 0.0f, 1.0f);
+            const float boostForce = 1.25f * cfg.mass * 9.81f * boostTaper;
+            if (boostForce > 0.0f) {
+                chassis->ApplyForceToCenter(boostForce * forwardDir);
+            }
         }
     }
 
@@ -496,8 +562,32 @@ struct Vehicle::Box2DVehicleSim {
         normalForce = std::clamp(normalForce, 0.0f, 60000.0f);
     }
 
+    bool fixtureHasSolidContact(b2Body* body, const b2Fixture* targetFixture) const {
+        if (body == nullptr || targetFixture == nullptr) {
+            return false;
+        }
+        for (b2ContactEdge* edge = body->GetContactList(); edge != nullptr; edge = edge->next) {
+            const b2Contact* contact = edge->contact;
+            if (contact == nullptr || !contact->IsTouching()) {
+                continue;
+            }
+            const b2Fixture* fa = contact->GetFixtureA();
+            const b2Fixture* fb = contact->GetFixtureB();
+            const b2Fixture* other = (fa == targetFixture) ? fb : ((fb == targetFixture) ? fa : nullptr);
+            if (other != nullptr && !other->IsSensor() &&
+                other->GetBody() != rearWheel && other->GetBody() != frontWheel) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool readChassisContact() const {
-        return bodyHasContact(chassis);
+        return fixtureHasSolidContact(chassis, chassisHullFixture);
+    }
+
+    bool readDriverHeadContact() const {
+        return fixtureHasSolidContact(chassis, driverHeadFixture);
     }
 
     void cachePreviousState() {
@@ -511,7 +601,7 @@ struct Vehicle::Box2DVehicleSim {
         owner.m_prevDriverHeadShiftY = owner.m_driverHeadShiftY;
     }
 
-    void syncFromBox2D(const Terrain& terrain) {
+    void syncFromBox2D(const Terrain& terrain, float dt) {
         if (chassis == nullptr || rearWheel == nullptr || frontWheel == nullptr) return;
 
         owner.m_chassisPos = toVec2(chassis->GetPosition());
@@ -554,24 +644,8 @@ struct Vehicle::Box2DVehicleSim {
         owner.m_chassisContact = readChassisContact();
         owner.m_lastImpactVelocity = std::max(owner.m_lastImpactVelocity, impactListener.maxImpact);
 
-        if (owner.m_spawnGraceTimer > 0.0f) {
-            owner.m_spawnGraceTimer = std::max(0.0f, owner.m_spawnGraceTimer - Box2DPhysics::kFixedDt);
-        } else if (!owner.m_driverDown) {
-            const float cosA = std::cos(owner.m_chassisAngle);
-            const bool overturned = cosA < -0.15f;
-            const Vec2 head = owner.driverHeadPos();
-            const float headGround = terrain.getHeight(head.x);
-            const bool roofContact = overturned && (owner.m_chassisContact || head.y <= headGround + 0.04f);
-            const bool violentRoofImpact = cosA < 0.20f && owner.m_chassisContact && owner.m_chassisVel.length() > 6.0f;
-            if (roofContact || violentRoofImpact) {
-                owner.m_crashContactTimer += Box2DPhysics::kFixedDt;
-                if (owner.m_crashContactTimer >= 0.25f) {
-                    owner.m_driverDown = true;
-                }
-            } else {
-                owner.m_crashContactTimer = 0.0f;
-            }
-        }
+        const bool headContact = readDriverHeadContact();
+        owner.updateCrashDetection(dt, terrain, headContact);
     }
 
     void updateDriverRagdoll() {
@@ -619,8 +693,15 @@ struct Vehicle::Box2DVehicleSim {
 
         clampSuspension(rearJoint, rearWheel);
         clampSuspension(frontJoint, frontWheel);
-        syncFromBox2D(terrain);
+        syncFromBox2D(terrain, dt);
         updateDriverRagdoll();
+    }
+
+    void applyImpulse(float jx, float jy, float angImpulse) {
+        if (chassis == nullptr) return;
+        chassis->SetAwake(true);
+        chassis->ApplyLinearImpulse(b2Vec2(jx, jy), chassis->GetWorldCenter());
+        chassis->ApplyAngularImpulse(angImpulse);
     }
 };
 
@@ -728,6 +809,9 @@ void Vehicle::reset(float startX, float startY, float startAngle) {
     m_chassisContact = false;
     m_driverDown = false;
     m_crashContactTimer = 0.0f;
+    m_verticalStallTimer = 0.0f;
+    m_charTimer = 0.0f;
+    m_hazardCooldown = 0.0f;
     m_spawnGraceTimer = 3.0f;
 
     m_rearSlipSpeed = 0.0f;
@@ -763,6 +847,22 @@ void Vehicle::addFuel(float amount) {
     m_fuel = std::clamp(m_fuel + amount, 0.0f, 100.0f);
 }
 
+void Vehicle::applyHazardStrike(float charDuration, float fuelLoss, float verticalJolt, float spinJolt) {
+    m_charTimer = std::max(m_charTimer, charDuration);
+    m_hazardCooldown = 1.65f;
+    if (!m_infiniteFuel) {
+        m_fuel = std::max(0.0f, m_fuel - fuelLoss);
+    }
+    if (m_useBox2D && m_box2d && m_box2d->chassis != nullptr) {
+        float m = m_box2d->chassis->GetMass();
+        float I = m_box2d->chassis->GetInertia();
+        m_box2d->applyImpulse(0.0f, verticalJolt * m, spinJolt * I);
+    } else {
+        m_chassisVel.y += verticalJolt;
+        m_chassisAngularVel += spinJolt;
+    }
+}
+
 Vec2 Vehicle::driverHeadPos() const {
     float cosA = std::cos(m_chassisAngle);
     float sinA = std::sin(m_chassisAngle);
@@ -783,6 +883,49 @@ float Vehicle::getEngineRpm() const {
     float gearRatio = 7.0f;
     float throttleBoost = std::max(m_gasInput, m_reverseInput) * 2500.0f;
     return std::clamp(idleRpm + wheelRpm * gearRatio + throttleBoost, 1000.0f, 8500.0f);
+}
+
+void Vehicle::updateCrashDetection(float dt, const Terrain& terrain, bool roofOrHeadContact) {
+    if (m_spawnGraceTimer > 0.0f) {
+        m_spawnGraceTimer = std::max(0.0f, m_spawnGraceTimer - dt);
+        return;
+    }
+    if (m_driverDown) {
+        return;
+    }
+
+    const float cosA = std::cos(m_chassisAngle);
+    const Vec2 head = driverHeadPos();
+    const float headGround = terrain.getHeight(head.x);
+    const bool headNearGround = roofOrHeadContact || (head.y <= headGround + 0.04f);
+
+    // Shape-aware head/roof rollover check (~70 deg+) and hard tilted head impact check.
+    // Do not trigger on rear-bumper m_chassisContact during a steep wheelie unless truly overturned.
+    const bool roofContact = (cosA < 0.35f) && (headNearGround || (cosA < -0.15f && m_chassisContact));
+    const bool violentRoofImpact = (cosA < 0.35f) && headNearGround && m_chassisVel.length() > 5.0f;
+    if (roofContact || violentRoofImpact) {
+        m_crashContactTimer += dt;
+        const float triggerTime = violentRoofImpact ? 0.08f : 0.22f;
+        if (m_crashContactTimer >= triggerTime) {
+            m_driverDown = true;
+            return;
+        }
+    } else {
+        m_crashContactTimer = 0.0f;
+    }
+
+    // Vertical / tipped stall failsafe: prevents any vehicle from locking steady at ~90 deg.
+    const bool stalledSteep = (cosA < 0.25f) &&
+                              (m_chassisVel.length() < 0.45f) &&
+                              (std::abs(m_chassisAngularVel) < 0.35f);
+    if (stalledSteep) {
+        m_verticalStallTimer += dt;
+        if (m_verticalStallTimer >= 1.25f) {
+            m_driverDown = true;
+        }
+    } else {
+        m_verticalStallTimer = 0.0f;
+    }
 }
 
 void Vehicle::stepBox2D(float dt, const Terrain& terrain, const Core::ProfileManager& profile) {
@@ -826,6 +969,9 @@ void Vehicle::stepBox2D(float dt, const Terrain& terrain, const Core::ProfileMan
 }
 
 void Vehicle::step(float dt, const Terrain& terrain, const Core::ProfileManager& profile) {
+    if (m_charTimer > 0.0f) m_charTimer = std::max(0.0f, m_charTimer - dt);
+    if (m_hazardCooldown > 0.0f) m_hazardCooldown = std::max(0.0f, m_hazardCooldown - dt);
+
     if (m_useBox2D) {
         stepBox2D(dt, terrain, profile);
         return;
@@ -1307,6 +1453,16 @@ void Vehicle::step(float dt, const Terrain& terrain, const Core::ProfileManager&
                 m_chassisAngularVel += (650.0f * effectiveGas / m_chassisInertia) * dt;
             }
         }
+
+        if (!m_rearContact || !m_frontContact || std::cos(m_chassisAngle) < 0.57f) {
+            float recoveryTorque = 780.0f * m_config.baseAirAgility * downforceMult * m_customAirGyroMultiplier;
+            if (m_tiltLeftInput > 0.0f) {
+                m_chassisAngularVel += (recoveryTorque * m_tiltLeftInput / m_chassisInertia) * dt;
+            }
+            if (m_tiltRightInput > 0.0f) {
+                m_chassisAngularVel -= (recoveryTorque * m_tiltRightInput / m_chassisInertia) * dt;
+            }
+        }
     }
 
     // 4. Chassis Terrain Contact & 360-Degree Silhouette Collision
@@ -1603,37 +1759,18 @@ void Vehicle::step(float dt, const Terrain& terrain, const Core::ProfileManager&
     m_driverHeadShiftX += (targetShiftX - m_driverHeadShiftX) * std::min(1.0f, 15.0f * dt);
 
     // 8. Fatal Driver Head & Rollover Crash Check
-    if (m_spawnGraceTimer > 0.0f) {
-        m_spawnGraceTimer -= dt;
-    } else if (!m_driverDown) {
-        bool isOverturned = (finalCosA < -0.15f); // Tilted past ~98 degrees
-        Vec2 head = driverHeadPos();
-        float headGround = terrain.getHeight(head.x);
-
-        // Check if any roof, rollcage, or helmet point has made contact with terrain
-        bool roofGroundContact = false;
-        for (int i = 0; i < 14; ++i) {
-            if (hull[i].isRoof) {
-                Vec2 p = getFinalMount(hull[i].localPos);
-                float gy = terrain.getHeight(p.x);
-                if (p.y - hull[i].radius <= gy + 0.04f) {
-                    roofGroundContact = true;
-                    break;
-                }
+    bool roofGroundContact = false;
+    for (int i = 0; i < 14; ++i) {
+        if (hull[i].isRoof) {
+            Vec2 p = getFinalMount(hull[i].localPos);
+            float gy = terrain.getHeight(p.x);
+            if (p.y - hull[i].radius <= gy + 0.04f) {
+                roofGroundContact = true;
+                break;
             }
-        }
-
-        const bool roofContact = isOverturned && (roofGroundContact || head.y <= headGround + 0.04f);
-        const bool violentRoofImpact = finalCosA < 0.20f && roofGroundContact && m_chassisVel.length() > 6.0f;
-        if (roofContact || violentRoofImpact) {
-            m_crashContactTimer += dt;
-            if (m_crashContactTimer >= 0.25f) {
-                m_driverDown = true;
-            }
-        } else {
-            m_crashContactTimer = 0.0f;
         }
     }
+    updateCrashDetection(dt, terrain, roofGroundContact);
 
     // Resting stabilization: eliminate micro-jitter when vehicle is at rest on terrain.
     // Never freeze a vehicle on a slope steeper than its tyres/brakes can actually hold.

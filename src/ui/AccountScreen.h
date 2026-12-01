@@ -20,7 +20,9 @@ public:
     void setDimensions(int width, int height);
 
     void setOnClose(std::function<void()> cb) { m_onClose = cb; }
-    void setOnLoggedIn(std::function<void(const std::string& username)> cb) { m_onLoggedIn = cb; }
+    void setOnLoggedIn(std::function<void(const std::string& username, bool keepSignedIn)> cb) { m_onLoggedIn = cb; }
+    void setMandatoryPreMenuMode(bool preMenu) { m_mandatoryPreMenu = preMenu; }
+    void resetPostAuthPrompt() { m_awaitingKeepPrompt = false; m_pendingUser.clear(); m_statusMessage.clear(); }
     void setButtonSound(std::function<void()> cb);
 
     void onMouseMove(int px, int py);
@@ -36,7 +38,10 @@ private:
     int m_height = 540;
     float m_animTime = 0.0f;
 
-    bool m_isRegisterMode = true; // true = Register, false = Login
+    bool m_isRegisterMode = false; // Standard login/sign-in default, switchable to Register
+    bool m_mandatoryPreMenu = false;
+    bool m_awaitingKeepPrompt = false;
+    std::string m_pendingUser;
     int m_activeInputIndex = 0;   // 0 = Username, 1 = Password
 
     std::string m_usernameInput;
@@ -49,10 +54,12 @@ private:
     RetroButton m_btnSubmit;
     RetroButton m_btnGuest;
     RetroButton m_btnClose;
+    RetroButton m_btnKeepYes;
+    RetroButton m_btnKeepNo;
     RetroButton m_btnSuggestions[4];
 
     std::function<void()> m_onClose;
-    std::function<void(const std::string&)> m_onLoggedIn;
+    std::function<void(const std::string&, bool)> m_onLoggedIn;
 
     void applySuggestion(int idx);
 };

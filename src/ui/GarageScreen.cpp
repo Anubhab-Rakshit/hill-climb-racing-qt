@@ -28,14 +28,9 @@ struct CardMeta {
 };
 
 static const CardMeta s_cards[Core::ProfileManager::UPGRADE_COUNT] = {
-    {Core::ProfileManager::UPGRADE_ENGINE, "ENGINE", "HP & TORQUE", "+Peak Climbing Torque"},
-    {Core::ProfileManager::UPGRADE_SUSPENSION, "SUSPENSION", "SHOCK STABILITY", "Absorbs Bumps & Hard Jumps"},
-    {Core::ProfileManager::UPGRADE_TIRES, "TIRES", "PACEJKA GRIP", "Maximum Steep Hill Traction"},
-    {Core::ProfileManager::UPGRADE_4WD, "4WD SYSTEM", "TORQUE SPLIT", "Transfers Power To Front Wheels"},
-    {Core::ProfileManager::UPGRADE_BRAKES, "BRAKES", "STOPPING POWER", "Downhill Anti-Roll & Stoppie Lock"},
-    {Core::ProfileManager::UPGRADE_TRANSMISSION, "GEARBOX", "TOP SPEED GEARING", "Higher Max Speed & High-RPM Pull"},
-    {Core::ProfileManager::UPGRADE_CHASSIS, "CHASSIS", "LIGHTWEIGHT ALLOY", "-25% Weight & Crash Resilience"},
-    {Core::ProfileManager::UPGRADE_DOWNFORCE, "AERODYNAMICS", "AIRFOIL WING", "High-Speed Grip & Stunt Flips"}
+    {Core::ProfileManager::UPGRADE_ENGINE, "ENGINE", "POWER & TOP SPEED", "Boosts climbing torque and top speed"},
+    {Core::ProfileManager::UPGRADE_SUSPENSION, "SUSPENSION", "SHOCK STABILITY", "Absorbs bumps and stabilizes hard landings"},
+    {Core::ProfileManager::UPGRADE_TIRES, "TIRES", "GRIP & BRAKING", "Boosts hill traction and stopping power"}
 };
 
 QColor toQColor(uint32_t argb) {
@@ -423,7 +418,8 @@ void drawVectorUpgradeIcon(QPainter& p, qreal cx, qreal cy, qreal sz, Core::Prof
             p.drawEllipse(QPointF(cx, cy + r * 0.82), r * 0.20, r * 0.20);
             break;
         }
-        case Core::ProfileManager::UPGRADE_TIRES: {
+        case Core::ProfileManager::UPGRADE_TIRES:
+        default: {
             p.setPen(QPen(steel, 3.2));
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(QPointF(cx, cy), r * 0.78, r * 0.78);
@@ -434,58 +430,6 @@ void drawVectorUpgradeIcon(QPainter& p, qreal cx, qreal cy, qreal sz, Core::Prof
             }
             p.setBrush(steel);
             p.drawEllipse(QPointF(cx, cy), r * 0.22, r * 0.22);
-            break;
-        }
-        case Core::ProfileManager::UPGRADE_4WD: {
-            p.setPen(QPen(steel, 2.2, Qt::SolidLine, Qt::RoundCap));
-            p.drawLine(QPointF(cx - r * 0.70, cy), QPointF(cx + r * 0.70, cy));
-            p.drawLine(QPointF(cx - r * 0.70, cy - r * 0.55), QPointF(cx - r * 0.70, cy + r * 0.55));
-            p.drawLine(QPointF(cx + r * 0.70, cy - r * 0.55), QPointF(cx + r * 0.70, cy + r * 0.55));
-            p.setPen(Qt::NoPen);
-            p.setBrush(steel);
-            p.drawRoundedRect(QRectF(cx - r * 0.92, cy - r * 0.72, r * 0.44, r * 0.36), 1.5, 1.5);
-            p.drawRoundedRect(QRectF(cx - r * 0.92, cy + r * 0.36, r * 0.44, r * 0.36), 1.5, 1.5);
-            p.drawRoundedRect(QRectF(cx + r * 0.48, cy - r * 0.72, r * 0.44, r * 0.36), 1.5, 1.5);
-            p.drawRoundedRect(QRectF(cx + r * 0.48, cy + r * 0.36, r * 0.44, r * 0.36), 1.5, 1.5);
-            p.drawEllipse(QPointF(cx, cy), r * 0.24, r * 0.24);
-            break;
-        }
-        case Core::ProfileManager::UPGRADE_BRAKES: {
-            p.setPen(QPen(steel, 2.4));
-            p.setBrush(Qt::NoBrush);
-            p.drawEllipse(QPointF(cx, cy), r * 0.72, r * 0.72);
-            p.setBrush(QColor(255, 72, 66));
-            p.setPen(Qt::NoPen);
-            p.drawRoundedRect(QRectF(cx + r * 0.25, cy - r * 0.58, r * 0.56, r * 0.68), 2.5, 2.5);
-            p.setBrush(steel);
-            p.drawEllipse(QPointF(cx, cy), r * 0.22, r * 0.22);
-            break;
-        }
-        case Core::ProfileManager::UPGRADE_TRANSMISSION: {
-            p.setPen(QPen(steel, 2.2));
-            p.setBrush(Qt::NoBrush);
-            p.drawEllipse(QPointF(cx - r * 0.24, cy - r * 0.18), r * 0.44, r * 0.44);
-            p.drawEllipse(QPointF(cx + r * 0.36, cy + r * 0.28), r * 0.34, r * 0.34);
-            break;
-        }
-        case Core::ProfileManager::UPGRADE_CHASSIS: {
-            p.setPen(QPen(steel, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            p.setBrush(Qt::NoBrush);
-            QPolygonF cage;
-            cage << QPointF(cx - r * 0.80, cy + r * 0.55)
-                 << QPointF(cx - r * 0.38, cy - r * 0.55)
-                 << QPointF(cx + r * 0.42, cy - r * 0.55)
-                 << QPointF(cx + r * 0.80, cy + r * 0.55);
-            p.drawPolygon(cage);
-            p.drawLine(QPointF(cx - r * 0.38, cy - r * 0.55), QPointF(cx + r * 0.80, cy + r * 0.55));
-            break;
-        }
-        default: { // Aerodynamics
-            p.setPen(Qt::NoPen);
-            p.setBrush(steel);
-            p.drawRoundedRect(QRectF(cx - r * 0.85, cy - r * 0.48, r * 1.70, r * 0.32), 2.0, 2.0);
-            p.drawRect(QRectF(cx - r * 0.45, cy - r * 0.16, r * 0.22, r * 0.72));
-            p.drawRect(QRectF(cx + r * 0.23, cy - r * 0.16, r * 0.22, r * 0.72));
             break;
         }
     }
@@ -744,33 +688,26 @@ void GarageScreen::setDimensions(int width, int height) {
             m_showW = width - 16;
             m_showH = 250;
 
-            const int tabY = 78;
-            const int tabH = 30;
-            const int tabGap = 6;
-            const int tabW = (width - 16 - tabGap) / 2;
-            m_btnTabPowertrain.setPosition(8, tabY);
-            m_btnTabPowertrain.setSize(tabW, tabH);
-            m_btnTabChassis.setPosition(8 + tabW + tabGap, tabY);
-            m_btnTabChassis.setSize(tabW, tabH);
+            hide(m_btnTabPowertrain);
+            hide(m_btnTabChassis);
 
             m_rightX = 8;
-            m_rightPanelY = 114;
+            m_rightPanelY = 74;
             m_rightW = width - 16;
             m_rightPanelH = height - m_rightPanelY - 8;
 
             const int panelPad = 8;
-            const int rowGap = 8;
-            const int rowH = (m_rightPanelH - 2 * panelPad - 3 * rowGap) / 4;
+            const int rowGap = 6;
+            const int count = Core::ProfileManager::UPGRADE_COUNT;
+            const int rowH = (m_rightPanelH - 2 * panelPad - (count - 1) * rowGap) / count;
             const int upgBtnW = 118;
             const int upgBtnH = 40;
             const int upgBtnX = m_rightX + m_rightW - panelPad - upgBtnW;
-            for (int i = 0; i < 4; ++i) {
+            for (int i = 0; i < count; ++i) {
                 const int rowY = m_rightPanelY + panelPad + i * (rowH + rowGap);
                 const int btnY = rowY + (rowH - upgBtnH) / 2;
                 m_btnUpgrades[i].setPosition(upgBtnX, btnY);
                 m_btnUpgrades[i].setSize(upgBtnW, upgBtnH);
-                m_btnUpgrades[i + 4].setPosition(upgBtnX, btnY);
-                m_btnUpgrades[i + 4].setSize(upgBtnW, upgBtnH);
             }
         }
         m_btnBack.setKeyHint("");
@@ -868,24 +805,23 @@ void GarageScreen::setDimensions(int width, int height) {
     m_btnTabChassis.setPosition(m_rightX + tabW + tabGap, bodyTop);
     m_btnTabChassis.setSize(tabW, tabH);
 
-    m_rightPanelY = bodyTop + tabH - 2;
+    m_rightPanelY = bodyTop;
     m_rightPanelH = (m_showY + m_showH) - m_rightPanelY;
 
-    // 4 Stacked Horizontal Upgrade Rows inside Right Panel
-    const int panelPad = hiRes ? 14 : 10;
-    const int rowGap = hiRes ? 12 : 8;
-    const int rowH = (m_rightPanelH - 2 * panelPad - 3 * rowGap) / 4;
+    // 3 Stacked Horizontal Upgrade Rows inside Right Panel (no tabs needed)
+    const int panelPad = hiRes ? 18 : 12;
+    const int rowGap = hiRes ? 16 : 10;
+    const int count = Core::ProfileManager::UPGRADE_COUNT;
+    const int rowH = (m_rightPanelH - 2 * panelPad - (count - 1) * rowGap) / count;
     const int upgBtnW = hiRes ? 138 : 108;
     const int upgBtnH = hiRes ? 44 : 34;
     const int upgBtnX = m_rightX + m_rightW - panelPad - upgBtnW - (hiRes ? 10 : 8);
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < count; ++i) {
         int rowY = m_rightPanelY + panelPad + i * (rowH + rowGap);
         int btnY = rowY + (rowH - upgBtnH) / 2;
         m_btnUpgrades[i].setPosition(upgBtnX, btnY);
         m_btnUpgrades[i].setSize(upgBtnW, upgBtnH);
-        m_btnUpgrades[i + 4].setPosition(upgBtnX, btnY);
-        m_btnUpgrades[i + 4].setSize(upgBtnW, upgBtnH);
     }
 
     // Bottom Unlock / Active Vehicle CTA below Right Panel
@@ -912,11 +848,8 @@ void GarageScreen::onMouseMove(int px, int py) {
     m_btnUnlockVeh.onMouseMove(px, py);
     m_btnPrevDriver.onMouseMove(px, py);
     m_btnNextDriver.onMouseMove(px, py);
-    m_btnTabPowertrain.onMouseMove(px, py);
-    m_btnTabChassis.onMouseMove(px, py);
 
-    int startIdx = (m_activeTab == 0) ? 0 : 4;
-    for (int i = startIdx; i < startIdx + 4; ++i) {
+    for (int i = 0; i < Core::ProfileManager::UPGRADE_COUNT; ++i) {
         m_btnUpgrades[i].onMouseMove(px, py);
     }
 }
@@ -937,11 +870,7 @@ bool GarageScreen::onMouseDown(int px, int py, Core::ProfileManager& profile) {
     if (m_btnPrevDriver.onMouseDown(px, py)) return true;
     if (m_btnNextDriver.onMouseDown(px, py)) return true;
 
-    if (m_btnTabPowertrain.onMouseDown(px, py)) return true;
-    if (m_btnTabChassis.onMouseDown(px, py)) return true;
-
-    int startIdx = (m_activeTab == 0) ? 0 : 4;
-    for (int i = startIdx; i < startIdx + 4; ++i) {
+    for (int i = 0; i < Core::ProfileManager::UPGRADE_COUNT; ++i) {
         if (m_btnUpgrades[i].onMouseDown(px, py)) return true;
     }
 
@@ -1059,24 +988,8 @@ void GarageScreen::onMouseUp(int px, int py, Core::ProfileManager& profile) {
     }
     m_btnNextDriver.onMouseUp(px, py);
 
-    // Category Tabs
-    if (m_btnTabPowertrain.isPressed() && m_btnTabPowertrain.contains(px, py)) {
-        m_activeTab = 0;
-        m_navSection = 2;
-        if (m_width <= 760) setDimensions(m_width, m_height);
-    }
-    m_btnTabPowertrain.onMouseUp(px, py);
-
-    if (m_btnTabChassis.isPressed() && m_btnTabChassis.contains(px, py)) {
-        m_activeTab = 1;
-        m_navSection = 1;
-        if (m_width <= 760) setDimensions(m_width, m_height);
-    }
-    m_btnTabChassis.onMouseUp(px, py);
-
-    // Upgrade Purchases
-    int startIdx = (m_activeTab == 0) ? 0 : 4;
-    for (int i = startIdx; i < startIdx + 4; ++i) {
+    // Upgrade Purchases (3 core upgrades shown together)
+    for (int i = 0; i < Core::ProfileManager::UPGRADE_COUNT; ++i) {
         if (m_btnUpgrades[i].isPressed() && m_btnUpgrades[i].contains(px, py)) {
             if (profile.isVehicleUnlocked(m_viewedVehicle)) {
                 if (profile.purchaseUpgrade(m_viewedVehicle, s_cards[i].type)) {
@@ -1539,16 +1452,13 @@ void GarageScreen::renderMobile(Graphics::Framebuffer& fb, Core::ProfileManager&
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setRenderHint(QPainter::TextAntialiasing, true);
 
-        drawCategoryTab(p, m_btnTabPowertrain, (m_activeTab == 0), false);
-        drawCategoryTab(p, m_btnTabChassis, (m_activeTab == 1), false);
-
         const int panelPad = 8;
-        const int rowGap = 8;
-        const int rowH = (m_rightPanelH - 2 * panelPad - 3 * rowGap) / 4;
-        const int startIdx = (m_activeTab == 0) ? 0 : 4;
+        const int rowGap = 6;
+        const int count = Core::ProfileManager::UPGRADE_COUNT;
+        const int rowH = (m_rightPanelH - 2 * panelPad - (count - 1) * rowGap) / count;
 
-        for (int i = 0; i < 4; ++i) {
-            const int cardIdx = startIdx + i;
+        for (int i = 0; i < count; ++i) {
+            const int cardIdx = i;
             const auto& meta = s_cards[cardIdx];
             const int rowX = m_rightX + panelPad;
             const int rowY = m_rightPanelY + panelPad + i * (rowH + rowGap);
@@ -1774,11 +1684,7 @@ void GarageScreen::render(Graphics::Framebuffer& fb, Core::ProfileManager& profi
         p.drawText(QRectF(dx + preW, drvR.top(), drvR.right() - (dx + preW) - 6.0, drvR.height()),
                    Qt::AlignLeft | Qt::AlignVCenter, drvName);
 
-        // 6. Right Panel Category Tabs
-        drawCategoryTab(p, m_btnTabPowertrain, (m_activeTab == 0), hiRes);
-        drawCategoryTab(p, m_btnTabChassis, (m_activeTab == 1), hiRes);
-
-        // 7. Right Upgrade Container Frame
+        // 6. Right Upgrade Container Frame (header banner instead of confusing dual tabs)
         const QRectF panelR(m_rightX, m_rightPanelY, m_rightW, m_rightPanelH);
         const qreal pRad = hiRes ? 12.0 : 10.0;
         p.setPen(Qt::NoPen);
@@ -1792,14 +1698,14 @@ void GarageScreen::render(Graphics::Framebuffer& fb, Core::ProfileManager& profi
         p.setPen(QPen(QColor(74, 98, 126, 205), 1.4));
         p.drawRoundedRect(panelR, pRad, pRad);
 
-        // 8. 4 Horizontal Upgrade Rows inside Right Panel
-        const int panelPad = hiRes ? 14 : 10;
-        const int rowGap = hiRes ? 12 : 8;
-        const int rowH = (m_rightPanelH - 2 * panelPad - 3 * rowGap) / 4;
-        const int startIdx = (m_activeTab == 0) ? 0 : 4;
+        // 7. 3 Core Upgrade Rows inside Right Panel
+        const int panelPad = hiRes ? 18 : 12;
+        const int rowGap = hiRes ? 16 : 10;
+        const int count = Core::ProfileManager::UPGRADE_COUNT;
+        const int rowH = (m_rightPanelH - 2 * panelPad - (count - 1) * rowGap) / count;
 
-        for (int i = 0; i < 4; ++i) {
-            const int cardIdx = startIdx + i;
+        for (int i = 0; i < count; ++i) {
+            const int cardIdx = i;
             const auto& meta = s_cards[cardIdx];
             const int rowX = m_rightX + panelPad;
             const int rowY = m_rightPanelY + panelPad + i * (rowH + rowGap);
@@ -1938,11 +1844,12 @@ void GarageScreen::render(Graphics::Framebuffer& fb, Core::ProfileManager& profi
         float t = 1.0f - (m_flashTimer / 0.45f);
         int sparkleCenterX = m_showX + m_showW / 2;
         int sparkleCenterY = m_showY + m_showH / 2 - 20;
-        if (m_flashCardIdx >= 0 && m_flashCardIdx < 8) {
-            const int panelPad = hiRes ? 14 : 10;
-            const int rowGap = hiRes ? 12 : 8;
-            const int rowH = (m_rightPanelH - 2 * panelPad - 3 * rowGap) / 4;
-            int rowIdx = m_flashCardIdx % 4;
+        if (m_flashCardIdx >= 0 && m_flashCardIdx < Core::ProfileManager::UPGRADE_COUNT) {
+            const int panelPad = hiRes ? 18 : 12;
+            const int rowGap = hiRes ? 16 : 10;
+            const int count = Core::ProfileManager::UPGRADE_COUNT;
+            const int rowH = (m_rightPanelH - 2 * panelPad - (count - 1) * rowGap) / count;
+            int rowIdx = m_flashCardIdx;
             sparkleCenterX = m_rightX + m_rightW / 2;
             sparkleCenterY = m_rightPanelY + panelPad + rowIdx * (rowH + rowGap) + rowH / 2;
         }

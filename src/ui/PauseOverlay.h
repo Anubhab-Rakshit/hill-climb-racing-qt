@@ -32,11 +32,13 @@ public:
 
     void update(float dt);
     void render(Graphics::Framebuffer& fb);
+    void setSubtitle(const std::string& sub) { m_subtitle = sub; }
 
 private:
     int m_width;
     int m_height;
     float m_animTime;
+    std::string m_subtitle;
 
     RetroButton m_btnResume;
     RetroButton m_btnRestart;
