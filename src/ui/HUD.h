@@ -75,8 +75,8 @@ public:
 
     bool compactMode() const { return m_width <= 760; }
     int distanceCardX() const { return (m_width - distanceCardWidth()) / 2; }
-    int distanceCardY() const { return compactMode() ? 52 : ((m_height >= 700) ? 42 : 38); }
-    int distanceCardWidth() const { return compactMode() ? 300 : ((m_width >= 1200) ? 380 : 320); }
+    int distanceCardY() const { return compactMode() ? 58 : ((m_height >= 700) ? 42 : 38); }
+    int distanceCardWidth() const { return compactMode() ? 280 : ((m_width >= 1200) ? 380 : 320); }
     int distanceCardHeight() const { return 48; }
 
     void update(float dt);

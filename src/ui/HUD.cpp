@@ -51,6 +51,7 @@ void HUD::setDimensions(int width, int height) {
 
     if (compactMode()) {
         m_fuelBar.setPosition(12, 10);
+        m_fuelBar.setSize(190, 34);
         m_speedometer.setRadius(40);
         m_tachometer.setRadius(40);
         m_speedometer.setCenter(m_width / 2 - 52, m_height - 58);

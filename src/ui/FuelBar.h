@@ -12,6 +12,7 @@ public:
     FuelBar(int x = 20, int y = 20, int w = 180, int h = 24);
 
     void setPosition(int x, int y) { m_x = x; m_y = y; }
+    void setSize(int w, int h) { m_w = w; m_h = h; }
     void setFuel(float fuelPercent); // 0.0f to 100.0f
     void update(float dt);
     void render(Graphics::Framebuffer& fb);
