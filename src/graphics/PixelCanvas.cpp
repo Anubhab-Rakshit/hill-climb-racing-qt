@@ -4,10 +4,12 @@
 
 namespace Graphics {
 
-PixelCanvas::PixelCanvas(Framebuffer& framebuffer, Core::InputController& inputController, QWidget* parent)
+PixelCanvas::PixelCanvas(Framebuffer& framebuffer, Core::InputController& inputController,
+                         std::mutex& uiBufferMutex, QWidget* parent)
     : QWidget(parent)
     , m_framebuffer(framebuffer)
     , m_input(inputController)
+    , m_uiBufferMutex(uiBufferMutex)
 {
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
@@ -40,6 +42,7 @@ void PixelCanvas::paintEvent(QPaintEvent* /*event*/) {
     }
 
     // Blit internal software framebuffer: direct point blit when 1:1, scaled rect otherwise
+    std::lock_guard<std::mutex> lock(m_uiBufferMutex);
     if (destW == virtW && destH == virtH) {
         painter.drawImage(destX, destY, m_framebuffer.getImage());
     } else {

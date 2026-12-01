@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 
 #include "Framebuffer.h"
@@ -33,6 +34,7 @@ public:
                  std::atomic<uint64_t>& uiGeneration,
                  Core::GameStateManager& stateManager,
                  Core::InputController& inputController,
+                 std::function<void()> onGpuUnavailable = {},
                  QWidget* parent = nullptr);
     ~OpenGLCanvas() override;
 
@@ -56,6 +58,7 @@ private:
     Core::GameStateManager& m_stateManager;
     Core::InputController& m_input;
     GpuSceneRenderer m_gpuRenderer;
+    std::function<void()> m_onGpuUnavailable;
     float m_renderAlpha = 1.0f;
 };
 

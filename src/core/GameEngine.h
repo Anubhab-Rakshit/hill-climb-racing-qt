@@ -40,6 +40,7 @@ private:
     void uiWorkerLoop();
     void waitForUiWorkerIdle();
     void dispatchUiWorker(float alpha, bool worldActive);
+    void disableGpuRenderer();
 
     Graphics::Framebuffer m_framebuffer;
     Graphics::Framebuffer m_uiBackBuffer;
@@ -48,7 +49,9 @@ private:
 
     InputController m_input;
     GameStateManager m_stateManager;
-    Graphics::OpenGLCanvas* m_canvas;
+    QWidget* m_canvas = nullptr;
+    Graphics::OpenGLCanvas* m_glCanvas = nullptr;
+    std::atomic<bool> m_useGpuRenderer{true};
 
     // Dedicated background UI/HUD rasterizer thread (runs in parallel with OpenGL paintGL & VSync)
     std::thread m_uiWorkerThread;

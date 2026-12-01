@@ -56,6 +56,11 @@ public:
 
     size_t workerCount() const { return m_workers.size(); }
 
+    void waitIdle() {
+        std::unique_lock<std::mutex> lock(m_mutex);
+        m_idleCv.wait(lock, [this]() { return m_tasks.empty() && m_activeTasks == 0; });
+    }
+
     template <typename F>
     std::future<void> submit(F&& fn) {
         auto task = std::make_shared<std::packaged_task<void()>>(std::forward<F>(fn));
@@ -117,8 +122,16 @@ private:
                 if (m_stopping && m_tasks.empty()) return;
                 job = std::move(m_tasks.front());
                 m_tasks.pop();
+                ++m_activeTasks;
             }
             job();
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                --m_activeTasks;
+                if (m_tasks.empty() && m_activeTasks == 0) {
+                    m_idleCv.notify_all();
+                }
+            }
         }
     }
 
@@ -126,6 +139,8 @@ private:
     std::queue<std::function<void()>> m_tasks;
     std::mutex m_mutex;
     std::condition_variable m_cv;
+    std::condition_variable m_idleCv;
+    size_t m_activeTasks = 0;
     bool m_stopping = false;
 };
 

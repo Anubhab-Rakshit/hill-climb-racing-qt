@@ -230,7 +230,6 @@ static void drawArcadeRacingPedal(Graphics::Framebuffer& fb,
 
     if (!keyHint.empty()) {
         int kw = std::max(22, Graphics::RasterFont::getTextWidth(keyHint, 1) + 8);
-        int kh = 13;
         int kx = x + pw - kw - 7;
         int ky = y + 6;
         Graphics::RasterFont::drawStringCentered(fb, kx + kw / 2, ky + 3, keyHint, UI::Theme::TEXT_WHITE, 1);

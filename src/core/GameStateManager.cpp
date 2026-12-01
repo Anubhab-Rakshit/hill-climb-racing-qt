@@ -2120,13 +2120,10 @@ bool GameStateManager::getGhostRenderState(Network::RemotePlayerState& outState)
     return true;
 }
 
-void GameStateManager::renderUiOverlayOnly(Graphics::Framebuffer& fb, float alpha) {
+void GameStateManager::renderUiOverlayOnly(Graphics::Framebuffer& fb, float /*alpha*/) {
     fb.clearTransparent();
 
     if (isSplitScreenActive()) {
-        m_camera.setRenderAlpha(alpha);
-        m_camera2.setRenderAlpha(alpha);
-
         m_fbP1.clearTransparent();
         m_fbP2.clearTransparent();
 
@@ -2200,7 +2197,6 @@ void GameStateManager::renderUiOverlayOnly(Graphics::Framebuffer& fb, float alph
             Graphics::RasterFont::drawStringCentered(fb, cx, 252, status, Theme::GOLD, 1);
         }
     } else if (m_currentState == StateType::ONLINE_RACE) {
-        m_camera.setRenderAlpha(alpha);
         for (const auto& pair : m_networkOpponents) {
             const auto& opp = pair.second;
             float distDiff = opp.distance - m_physics.distanceReached();
@@ -2218,8 +2214,6 @@ void GameStateManager::renderUiOverlayOnly(Graphics::Framebuffer& fb, float alph
             renderOnlineResultOverlay(fb);
         }
     } else {
-        m_camera.setRenderAlpha(alpha);
-
         // Ghost overhead tag
         Network::RemotePlayerState ghostState;
         if (getGhostRenderState(ghostState)) {

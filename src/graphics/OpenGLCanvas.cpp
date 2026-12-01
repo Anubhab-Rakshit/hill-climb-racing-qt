@@ -2,8 +2,10 @@
 #include "GameStateManager.h"
 #include "NetworkTypes.h"
 
+#include <QPainter>
 #include <QSurfaceFormat>
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace Graphics {
@@ -13,6 +15,7 @@ OpenGLCanvas::OpenGLCanvas(Framebuffer& uiFramebuffer,
                            std::atomic<uint64_t>& uiGeneration,
                            Core::GameStateManager& stateManager,
                            Core::InputController& inputController,
+                           std::function<void()> onGpuUnavailable,
                            QWidget* parent)
     : QOpenGLWidget(parent)
     , m_framebuffer(uiFramebuffer)
@@ -20,6 +23,7 @@ OpenGLCanvas::OpenGLCanvas(Framebuffer& uiFramebuffer,
     , m_uiGeneration(uiGeneration)
     , m_stateManager(stateManager)
     , m_input(inputController)
+    , m_onGpuUnavailable(std::move(onGpuUnavailable))
 {
     QSurfaceFormat fmt;
     fmt.setRenderableType(QSurfaceFormat::OpenGL);
@@ -46,7 +50,9 @@ void OpenGLCanvas::initializeGL() {
     initializeOpenGLFunctions();
     glEnable(GL_MULTISAMPLE);
     glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
-    m_gpuRenderer.initialize();
+    if (!m_gpuRenderer.initialize() && m_onGpuUnavailable) {
+        m_onGpuUnavailable();
+    }
 }
 
 void OpenGLCanvas::resizeGL(int /*w*/, int /*h*/) {
@@ -54,6 +60,13 @@ void OpenGLCanvas::resizeGL(int /*w*/, int /*h*/) {
 }
 
 void OpenGLCanvas::paintGL() {
+    if (!m_gpuRenderer.isInitialized()) {
+        QPainter painter(this);
+        std::lock_guard<std::mutex> lock(m_uiBufferMutex);
+        painter.drawImage(rect(), m_framebuffer.getImage());
+        return;
+    }
+
     const qreal dpr = devicePixelRatioF();
     const int fbW = std::max(1, static_cast<int>(width() * dpr));
     const int fbH = std::max(1, static_cast<int>(height() * dpr));
@@ -74,10 +87,6 @@ void OpenGLCanvas::paintGL() {
     glViewport(0, 0, fbW, fbH);
     glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
-
-    if (!m_gpuRenderer.isInitialized()) {
-        return;
-    }
 
     const bool worldActive = m_stateManager.isWorldSceneActive();
 

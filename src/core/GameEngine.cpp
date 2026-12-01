@@ -1,17 +1,56 @@
 #include "GameEngine.h"
+#include "PixelCanvas.h"
 #include "UITheme.h"
+#include <QGuiApplication>
+#include <QOpenGLContext>
+#include <QSurfaceFormat>
 #include <algorithm>
 
 namespace Core {
+
+namespace {
+
+bool hostSupportsGpuScene() {
+    const QString platform = QGuiApplication::platformName();
+    if (platform == QStringLiteral("offscreen") || platform == QStringLiteral("minimal")) {
+        return false;
+    }
+
+    QSurfaceFormat fmt;
+    fmt.setRenderableType(QSurfaceFormat::OpenGL);
+    fmt.setVersion(3, 3);
+    fmt.setProfile(QSurfaceFormat::CoreProfile);
+    fmt.setSamples(4);
+
+    QOpenGLContext context;
+    context.setFormat(fmt);
+    if (!context.create() || !context.isValid()) {
+        return false;
+    }
+    const QSurfaceFormat actual = context.format();
+    return actual.majorVersion() > 3 || (actual.majorVersion() == 3 && actual.minorVersion() >= 3);
+}
+
+}
 
 GameEngine::GameEngine(QWidget* parent)
     : QMainWindow(parent)
     , m_framebuffer(UI::Theme::VIRTUAL_WIDTH, UI::Theme::VIRTUAL_HEIGHT)
     , m_uiBackBuffer(UI::Theme::VIRTUAL_WIDTH, UI::Theme::VIRTUAL_HEIGHT)
-    , m_canvas(new Graphics::OpenGLCanvas(m_framebuffer, m_uiBufferMutex, m_uiGeneration, m_stateManager, m_input, this))
     , m_accumulator(0.0f)
 {
-    setWindowTitle("Hill Climb Racing (Qt 6 OpenGL + Multithreaded Edition)");
+    const bool useGpu = hostSupportsGpuScene();
+    m_useGpuRenderer.store(useGpu, std::memory_order_release);
+    if (useGpu) {
+        m_glCanvas = new Graphics::OpenGLCanvas(m_framebuffer, m_uiBufferMutex, m_uiGeneration,
+                                                m_stateManager, m_input, [this]() { disableGpuRenderer(); }, this);
+        m_canvas = m_glCanvas;
+    } else {
+        m_canvas = new Graphics::PixelCanvas(m_framebuffer, m_input, m_uiBufferMutex, this);
+    }
+
+    setWindowTitle(useGpu ? "Hill Climb Racing (Qt 6 OpenGL + Multithreaded Edition)"
+                          : "Hill Climb Racing (Qt 6 Software Raster Fallback)");
     resize(UI::Theme::VIRTUAL_WIDTH, UI::Theme::VIRTUAL_HEIGHT);
     setCentralWidget(m_canvas);
 
@@ -51,7 +90,8 @@ void GameEngine::uiWorkerLoop() {
             m_uiJobRunning = true;
         }
 
-        if (worldActive) {
+        const bool gpuActive = m_useGpuRenderer.load(std::memory_order_acquire);
+        if (gpuActive && worldActive) {
             m_stateManager.renderUiOverlayOnly(m_uiBackBuffer, alpha);
         } else {
             m_stateManager.render(m_uiBackBuffer, alpha);
@@ -74,6 +114,10 @@ void GameEngine::uiWorkerLoop() {
 void GameEngine::waitForUiWorkerIdle() {
     std::unique_lock<std::mutex> lock(m_uiJobMutex);
     m_uiDoneCv.wait(lock, [this]() { return !m_uiJobPending && !m_uiJobRunning; });
+}
+
+void GameEngine::disableGpuRenderer() {
+    m_useGpuRenderer.store(false, std::memory_order_release);
 }
 
 void GameEngine::dispatchUiWorker(float alpha, bool worldActive) {
@@ -124,9 +168,12 @@ void GameEngine::onTick() {
     m_stateManager.updateAudio(realDt);
 
     float alpha = m_accumulator / FIXED_DT;
-    m_canvas->setRenderAlpha(alpha);
+    const bool gpuActive = m_useGpuRenderer.load(std::memory_order_acquire);
+    if (gpuActive && m_glCanvas != nullptr) {
+        m_glCanvas->setRenderAlpha(alpha);
+    }
 
-    const bool worldActive = m_stateManager.isWorldSceneActive();
+    const bool worldActive = gpuActive && m_stateManager.isWorldSceneActive();
     const bool modeChanged = (worldActive != m_wasWorldActive);
     m_wasWorldActive = worldActive;
 

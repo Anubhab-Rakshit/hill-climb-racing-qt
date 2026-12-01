@@ -13,8 +13,13 @@ endif()
 
 # Find Qt packages (Supports both Qt 6 and Qt 5 seamlessly)
 find_package(Threads REQUIRED)
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets Multimedia Network)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets Multimedia Network)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network)
+if(QT_VERSION_MAJOR EQUAL 6)
+    set(QT_RENDER_COMPONENTS OpenGL OpenGLWidgets)
+else()
+    set(QT_RENDER_COMPONENTS OpenGL)
+endif()
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets Multimedia Network ${QT_RENDER_COMPONENTS})
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -160,12 +165,16 @@ set(HEADERS
 
 add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
 
+set(QT_RENDER_TARGETS Qt${QT_VERSION_MAJOR}::OpenGL)
+if(QT_VERSION_MAJOR EQUAL 6)
+    list(APPEND QT_RENDER_TARGETS Qt6::OpenGLWidgets)
+endif()
+
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt${QT_VERSION_MAJOR}::Core
     Qt${QT_VERSION_MAJOR}::Gui
     Qt${QT_VERSION_MAJOR}::Widgets
-    Qt${QT_VERSION_MAJOR}::OpenGL
-    Qt${QT_VERSION_MAJOR}::OpenGLWidgets
+    ${QT_RENDER_TARGETS}
     Qt${QT_VERSION_MAJOR}::Multimedia
     Qt${QT_VERSION_MAJOR}::Network
     Box2D

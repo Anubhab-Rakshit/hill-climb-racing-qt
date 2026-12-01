@@ -173,6 +173,7 @@ void AccountManager::save() const {
 }
 
 void AccountManager::flushSaveNow() const {
+    Core::ThreadPool::global().waitIdle();
     m_saveDirty = false;
     m_lastSaveMs = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
