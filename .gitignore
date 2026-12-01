@@ -29,3 +29,7 @@ __pycache__/
 
 opencode_ses.txt
 accounts.json
+
+build/
+build-android/
+android/assets/

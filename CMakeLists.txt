@@ -158,7 +158,15 @@ set(HEADERS
     src/audio/SoundManager.h
 )
 
-add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
+if(QT_VERSION_MAJOR EQUAL 6)
+    qt_add_executable(${PROJECT_NAME}
+        MANUAL_FINALIZATION
+        ${SOURCES}
+        ${HEADERS}
+    )
+else()
+    add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
+endif()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt${QT_VERSION_MAJOR}::Core
@@ -171,5 +179,22 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Box2D
     Threads::Threads
 )
+
+if(ANDROID)
+    # Ensure 16 KB ELF page-size alignment for Google Play Android 15+ / 16 compliance
+    target_link_options(${PROJECT_NAME} PRIVATE "-Wl,-z,max-page-size=16384")
+    set_target_properties(${PROJECT_NAME} PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
+        QT_ANDROID_PACKAGE_NAME "com.hillclimbqt.racing"
+        QT_ANDROID_MIN_SDK_VERSION 24
+        QT_ANDROID_TARGET_SDK_VERSION 36
+        QT_ANDROID_COMPILE_SDK_VERSION 36
+        QT_ANDROID_ABIS "arm64-v8a;armeabi-v7a"
+    )
+endif()
+
+if(QT_VERSION_MAJOR EQUAL 6)
+    qt_finalize_executable(${PROJECT_NAME})
+endif()
 
 # add_subdirectory(tests)
