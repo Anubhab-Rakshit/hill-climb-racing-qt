@@ -1684,6 +1684,22 @@ void GameStateManager::renderCompactHud(Graphics::Framebuffer& fb, const Physics
     std::string nosStr = "NOS " + std::to_string(static_cast<int>(veh.nitro())) + "%" + (veh.isBoosting() ? "  BOOST!" : "");
     Graphics::RasterFont::drawString(fb, 14, 63, nosStr, veh.isBoosting() ? 0xFF00E5FF : 0xBBFFFFFF, 1);
 
+    // Compact fuel bar & percentage so both split-screen players can see low/empty fuel
+    int fuelPct = static_cast<int>(std::round(veh.fuel()));
+    uint32_t fuelCol = (fuelPct <= 0) ? UI::Theme::RED_BRAKE : (fuelPct < 25 ? 0xFFFFB300 : UI::Theme::GREEN_GAS);
+    std::string fuelStr = "FUEL " + std::to_string(fuelPct) + "%";
+    Graphics::RasterFont::drawString(fb, 150, 63, fuelStr, fuelCol, 1);
+    int barX = 228;
+    int barY = 63;
+    int barW = 76;
+    int barH = 9;
+    fb.fillRect(barX, barY, barW, barH, 0xCC090F1A);
+    fb.drawRect(barX, barY, barW, barH, UI::Theme::CARD_BORDER);
+    int fillW = static_cast<int>(std::round((std::clamp(veh.fuel(), 0.0f, 100.0f) / 100.0f) * (barW - 2)));
+    if (fillW > 0) {
+        fb.fillRect(barX + 1, barY + 1, fillW, barH - 2, fuelCol);
+    }
+
     // 2. Speedometer
     int speedKmh = static_cast<int>(veh.getSpeedKmh());
     std::string speedStr = std::to_string(speedKmh) + " KM/H";
@@ -1733,9 +1749,21 @@ void GameStateManager::renderLocalMultiplayerRace(Graphics::Framebuffer& fb, flo
                                       Theme::CARD_BORDER, 0xFF00E5FF, 0, false, true);
         Graphics::RasterFont::drawString(m_fbP1, ix + 7, indY - 5, indStr, 0xFF00E5FF, 1);
     }
+    auto drawStopBanner = [](Graphics::Framebuffer& targetFb, const std::string& reason) {
+        int bw = 240;
+        int bh = 30;
+        int bx = targetFb.width() / 2 - bw / 2;
+        int by = targetFb.height() / 2 - bh / 2;
+        UI::UIComponents::drawArcadePanel(targetFb, bx, by, bw, bh, 0xDD090F1A, UI::Theme::RED_BRAKE, UI::Theme::RED_BRAKE, 2, true, true);
+        Graphics::RasterFont::drawStringCentered(targetFb, targetFb.width() / 2, by + 10, reason, UI::Theme::RED_BRAKE, 1);
+    };
+
     std::string vehName1 = m_physics.vehicle().config().name;
     renderCompactHud(m_fbP1, m_physics.vehicle(), m_physics.distanceReached(),
-                     "P1 - " + vehName1, 0xFFFF3D00, "P1: [W/D] GAS  [S/A] BRK/REV  [SHIFT] NOS");
+                     "P1 - " + vehName1, 0xFFFF3D00, "P1: [W] GAS  [S] BRK/REV  [A/D] TILT  [SHIFT] NOS");
+    if (m_physics.isGameOver()) {
+        drawStopBanner(m_fbP1, m_physics.gameOverReason());
+    }
 
     m_terrainRasterizer.render(m_fbP2, m_camera2, m_physics.terrain(), m_gameTime, &m_physics.itemsCollectedP2());
     m_particleSystem.render(m_fbP2, m_camera2);
@@ -1760,7 +1788,10 @@ void GameStateManager::renderLocalMultiplayerRace(Graphics::Framebuffer& fb, flo
     }
     std::string vehName2 = m_physics.vehicle2().config().name;
     renderCompactHud(m_fbP2, m_physics.vehicle2(), m_physics.distanceReached2(),
-                     "P2 - " + vehName2, 0xFF00E5FF, "P2: [UP/DN] GAS  [LT/RT] BRK/REV  [0] NOS");
+                     "P2 - " + vehName2, 0xFF00E5FF, "P2: [UP] GAS  [DN] BRK/REV  [LT/RT] TILT  [CTRL/0] NOS");
+    if (m_physics.isGameOver2()) {
+        drawStopBanner(m_fbP2, m_physics.gameOverReason2());
+    }
 
     fb.blit(0, 0, m_fbP1);
     fb.blit(0, 274, m_fbP2);

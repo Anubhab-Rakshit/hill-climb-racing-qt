@@ -1094,6 +1094,94 @@ int main(int argc, char *argv[]) {
             if (!nitroOk) allWorldPassed = false;
         }
 
+        std::cout << "\n--- WORLD TEST 6: VERTICAL 90-DEGREE STALL & RECOVERY ---" << std::endl;
+        {
+            Physics::PhysicsWorld world;
+            world.setUseBox2D(true);
+            world.reset("countryside", Physics::VehicleType::SPORTS_COUPE,
+                        Physics::DriverType::BILL, false);
+            const float x = 10.0f;
+            const float y = world.terrain().getHeight(x) + 1.35f;
+            world.vehicle().reset(x, y, 3.14159265f * 0.5f);
+            for (int tick = 0; tick < 600; ++tick) {
+                world.step(DT, profile);
+            }
+            const bool resolvedOrDown = world.isGameOver() ||
+                                        std::cos(world.vehicle().chassisAngle()) > 0.5f;
+            std::cout << "  Vertical no-input cosA=" << std::cos(world.vehicle().chassisAngle())
+                      << ", gameOver=" << (world.isGameOver() ? "YES" : "no")
+                      << " (" << world.gameOverReason() << ")"
+                      << " -> " << (resolvedOrDown ? "PASS" : "FAIL") << std::endl;
+            if (!resolvedOrDown) allWorldPassed = false;
+        }
+
+        std::cout << "\n--- WORLD TEST 7: POST-BOOST GAS RECOVERY ---" << std::endl;
+        {
+            Core::ProfileManager flatProfile;
+            flatProfile.resetUpgradesForTesting();
+            Physics::Terrain flat;
+            flat.setTestIncline(0.0f);
+            Physics::Vehicle veh(Physics::VehicleType::OFFROADER);
+            veh.setUseBox2D(true);
+            const float restY = flat.getHeight(20.0f) + veh.suspRestLength() +
+                                veh.wheelRadius() - veh.rearMountOffset().y;
+            veh.reset(20.0f, restY);
+            for (int tick = 0; tick < 60; ++tick) {
+                veh.step(DT, flat, flatProfile);
+            }
+            // Drain nitro completely with long boost (100 / 28 = 3.57s -> 480 ticks = 4.0s)
+            for (int tick = 0; tick < 480; ++tick) {
+                veh.applyInput(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
+                veh.step(DT, flat, flatProfile);
+            }
+            // Release boost and drive with normal gas only
+            const float postBoostX = veh.chassisPos().x;
+            for (int tick = 0; tick < 240; ++tick) {
+                veh.applyInput(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+                veh.step(DT, flat, flatProfile);
+            }
+            const float postGasTravel = veh.chassisPos().x - postBoostX;
+            const bool postBoostOk = veh.nitro() < 1.0f &&
+                                     !veh.isBoosting() &&
+                                     veh.fuel() > 0.0f &&
+                                     postGasTravel > 5.0f &&
+                                     !veh.isDriverDown();
+            std::cout << "  Post-boost nitro=" << veh.nitro()
+                      << "%, fuel=" << veh.fuel()
+                      << "%, speed=" << veh.getSpeedKmh()
+                      << " km/h, travel=" << postGasTravel << "m"
+                      << ", down=" << (veh.isDriverDown() ? "YES" : "no")
+                      << " -> " << (postBoostOk ? "PASS" : "FAIL") << std::endl;
+            if (!postBoostOk) allWorldPassed = false;
+        }
+
+        std::cout << "\n--- WORLD TEST 8: MULTIPLAYER SURVIVOR PASSES CRASHED PLAYER ---" << std::endl;
+        {
+            Physics::PhysicsWorld world;
+            world.setUseBox2D(true);
+            world.reset("countryside", Physics::VehicleType::OFFROADER,
+                        Physics::DriverType::BILL, true,
+                        Physics::VehicleType::PICKUP_TRUCK,
+                        Physics::DriverType::SARAH);
+            // Flip P1 upside down near start so P1 crashes, while P2 drives past P1
+            const float x1 = world.vehicle().chassisPos().x;
+            const float y1 = world.terrain().getHeight(x1) + 0.9f;
+            world.vehicle().reset(x1, y1, 3.14159265f);
+            for (int tick = 0; tick < 600; ++tick) {
+                world.vehicle2().applyInput(1.0f, 0.0f);
+                world.step(DT, profile);
+            }
+            const bool survivorContinues = world.isGameOver() && !world.isGameOver2() &&
+                                           world.distanceReached2() > world.distanceReached() + 5.0f &&
+                                           world.winner() == 0;
+            std::cout << "  P1 crashed=" << (world.isGameOver() ? "YES" : "no")
+                      << " (" << world.distanceReached() << "m), P2 alive="
+                      << (!world.isGameOver2() ? "YES" : "no")
+                      << " (" << world.distanceReached2() << "m), winner=" << world.winner()
+                      << " -> " << (survivorContinues ? "PASS" : "FAIL") << std::endl;
+            if (!survivorContinues) allWorldPassed = false;
+        }
+
         std::cout << "\n=======================================================" << std::endl;
         std::cout << "  BOX2D WORLD RESULT: "
                   << (allWorldPassed ? "ALL TESTS PASSED!" : "SOME TESTS FAILED!")

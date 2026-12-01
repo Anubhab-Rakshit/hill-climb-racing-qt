@@ -335,11 +335,11 @@ void PhysicsWorld::updateMultiplayerRules() {
         return;
     }
 
-    // P1 eliminated, P2 advancing
+    // P1 eliminated, P2 still alive: let P2 keep driving to maximize distance or reach finish line
     if (m_gameOver && !m_gameOver2) {
         if (m_distance2 > m_distance) {
-            m_winner = 2;
-            m_mpStatusMessage = "PLAYER 2 OVERTAKES & WINS!";
+            int lead = static_cast<int>(m_distance2 - m_distance);
+            m_mpStatusMessage = "P1 STOPPED | P2 LEADS (+" + std::to_string(lead) + "m)";
         } else {
             int toBeat = static_cast<int>(m_distance - m_distance2);
             m_mpStatusMessage = "P1 STOPPED | P2 NEEDS +" + std::to_string(toBeat) + "m";
@@ -347,11 +347,11 @@ void PhysicsWorld::updateMultiplayerRules() {
         return;
     }
 
-    // P2 eliminated, P1 advancing
+    // P2 eliminated, P1 still alive: let P1 keep driving to maximize distance or reach finish line
     if (!m_gameOver && m_gameOver2) {
         if (m_distance > m_distance2) {
-            m_winner = 1;
-            m_mpStatusMessage = "PLAYER 1 OVERTAKES & WINS!";
+            int lead = static_cast<int>(m_distance - m_distance2);
+            m_mpStatusMessage = "P2 STOPPED | P1 LEADS (+" + std::to_string(lead) + "m)";
         } else {
             int toBeat = static_cast<int>(m_distance2 - m_distance);
             m_mpStatusMessage = "P2 STOPPED | P1 NEEDS +" + std::to_string(toBeat) + "m";

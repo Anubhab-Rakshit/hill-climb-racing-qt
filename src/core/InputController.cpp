@@ -57,7 +57,7 @@ void InputController::onKeyPress(QKeyEvent* event) {
         m_state.p2.tiltLeft = true;
     } else if (k == Qt::Key_Right) {
         m_state.p2.tiltRight = true;
-    } else if (k == Qt::Key_Control || k == Qt::Key_0) {
+    } else if (k == Qt::Key_Control || k == Qt::Key_0 || k == Qt::Key_ParenRight) {
         m_state.p2.boost = true;
     }
 
@@ -106,7 +106,7 @@ void InputController::onKeyRelease(QKeyEvent* event) {
         m_state.p2.tiltLeft = false;
     } else if (k == Qt::Key_Right) {
         m_state.p2.tiltRight = false;
-    } else if (k == Qt::Key_Control || k == Qt::Key_0) {
+    } else if (k == Qt::Key_Control || k == Qt::Key_0 || k == Qt::Key_ParenRight) {
         m_state.p2.boost = false;
     }
 

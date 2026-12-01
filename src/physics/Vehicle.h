@@ -211,6 +211,7 @@ private:
     bool m_chassisContact;
     bool m_driverDown;
     float m_crashContactTimer = 0.0f;
+    float m_verticalStallTimer = 0.0f;
 
     float m_rearSlipSpeed = 0.0f;
     float m_frontSlipSpeed = 0.0f;
@@ -246,6 +247,7 @@ private:
     std::unique_ptr<Box2DVehicleSim> m_box2d;
 
     void applyConfig();
+    void updateCrashDetection(float dt, const Terrain& terrain, bool roofOrHeadContact);
     void stepBox2D(float dt, const Terrain& terrain, const Core::ProfileManager& profile);
     void ensureBox2D(const Terrain& terrain);
 };
