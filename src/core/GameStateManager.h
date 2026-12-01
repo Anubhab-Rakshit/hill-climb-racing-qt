@@ -49,7 +49,16 @@ public:
 
     void handleInput(const InputController::State& input);
     void fixedUpdate(float dt);
+    void updateAudio(float dt);
     void render(Graphics::Framebuffer& fb, float alpha);
+    void renderUiOverlayOnly(Graphics::Framebuffer& fb, float alpha);
+
+    bool isWorldSceneActive() const;
+    bool isSplitScreenActive() const;
+    bool getGhostRenderState(Network::RemotePlayerState& outState) const;
+    Graphics::Camera& camera2() { return m_camera2; }
+    const Graphics::Camera& camera2() const { return m_camera2; }
+    const std::map<int, Network::RemotePlayerState>& networkOpponents() const { return m_networkOpponents; }
 
     void onKeyTyped(int key, const std::string& text);
 

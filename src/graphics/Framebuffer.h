@@ -75,6 +75,27 @@ public:
     }
 
     // Standard alpha blending onto opaque 32-bit pixel grid
+    static inline uint32_t blendOverDst(uint32_t dst, uint32_t sr, uint32_t sg, uint32_t sb, uint32_t sa, uint32_t invA) {
+        uint32_t da = (dst >> 24) & 0xFF;
+        if (da >= 255) {
+            return blendOpaqueDst(dst, sr, sg, sb, sa, invA);
+        }
+        if (da == 0) {
+            return (sa << 24) | (sr << 16) | (sg << 8) | sb;
+        }
+        uint32_t outA = sa + ((da * invA + 127) / 255);
+        if (outA == 0) return 0;
+        uint32_t dr = (dst >> 16) & 0xFF;
+        uint32_t dg = (dst >> 8) & 0xFF;
+        uint32_t db = dst & 0xFF;
+        uint32_t daInv = (da * invA + 127) / 255;
+        uint32_t outR = std::min<uint32_t>(255, (sr * sa + dr * daInv) / outA);
+        uint32_t outG = std::min<uint32_t>(255, (sg * sa + dg * daInv) / outA);
+        uint32_t outB = std::min<uint32_t>(255, (sb * sa + db * daInv) / outA);
+        return (outA << 24) | (outR << 16) | (outG << 8) | outB;
+    }
+
+    // Standard alpha blending supporting both opaque framebuffers and transparent OpenGL HUD overlays
     inline void blendPixelFast(int x, int y, uint32_t srcColor) {
         if (x < 0 || x >= m_width || y < 0 || y >= m_height) return;
 
@@ -91,11 +112,12 @@ public:
         uint32_t sb = srcColor & 0xFF;
         uint32_t invA = 255 - sa;
 
-        *pixel = blendOpaqueDst(*pixel, sr, sg, sb, sa, invA);
+        *pixel = blendOverDst(*pixel, sr, sg, sb, sa, invA);
     }
 
     // High performance raster primitives
     void clear(uint32_t color);
+    void clearTransparent();
     void fillRect(int x, int y, int w, int h, uint32_t color);
     void drawRect(int x, int y, int w, int h, uint32_t color);
     void drawLine(int x0, int y0, int x1, int y1, uint32_t color);

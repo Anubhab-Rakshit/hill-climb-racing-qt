@@ -7,7 +7,7 @@ namespace Graphics {
 Framebuffer::Framebuffer(int width, int height)
     : m_width(width)
     , m_height(height)
-    , m_image(width, height, QImage::Format_RGB32)
+    , m_image(width, height, QImage::Format_ARGB32)
 {
     clear(0xFF000000);
 }
@@ -16,12 +16,16 @@ void Framebuffer::resize(int width, int height) {
     if (m_width == width && m_height == height) return;
     m_width = width;
     m_height = height;
-    m_image = QImage(width, height, QImage::Format_RGB32);
+    m_image = QImage(width, height, QImage::Format_ARGB32);
     clear(0xFF000000);
 }
 
 void Framebuffer::clear(uint32_t color) {
     m_image.fill(color);
+}
+
+void Framebuffer::clearTransparent() {
+    m_image.fill(0x00000000);
 }
 
 void Framebuffer::fillRect(int x, int y, int w, int h, uint32_t color) {
@@ -49,7 +53,7 @@ void Framebuffer::fillRect(int x, int y, int w, int h, uint32_t color) {
             std::fill(line + x0, line + x1, opCol);
         } else {
             for (int cx = x0; cx < x1; ++cx) {
-                line[cx] = blendOpaqueDst(line[cx], sr, sg, sb, sa, invA);
+                line[cx] = blendOverDst(line[cx], sr, sg, sb, sa, invA);
             }
         }
     }

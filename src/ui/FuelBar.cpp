@@ -4,6 +4,9 @@
 #include "UIComponents.h"
 #include <algorithm>
 #include <string>
+#include <QPainter>
+#include <QLinearGradient>
+#include <QPen>
 
 namespace UI {
 
@@ -61,36 +64,33 @@ void FuelBar::render(Graphics::Framebuffer& fb) {
     int barStartY = m_y + (m_h - barH) / 2;
     int barW = m_w - 62;
 
-    int totalSegments = 16;
-    int segGap = 2;
-    int segW = (barW - (totalSegments - 1) * segGap) / totalSegments;
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
 
-    int activeSegments = static_cast<int>((m_fuelPercent / 100.0f) * totalSegments + 0.5f);
+        const QRectF trackRect(barStartX, barStartY, barW, barH);
+        p.setBrush(QColor(16, 24, 36, 235));
+        p.setPen(QPen(QColor(42, 58, 78, 200), 1.0));
+        p.drawRoundedRect(trackRect, 5.0, 5.0);
 
-    for (int i = 0; i < totalSegments; ++i) {
-        int sx = barStartX + i * (segW + segGap);
-        int sy = barStartY;
+        const qreal fillW = (barW - 4.0) * (m_fuelPercent / 100.0f);
+        if (fillW > 2.0) {
+            QRectF fillRect(barStartX + 2.0, barStartY + 2.0, fillW, barH - 4.0);
+            QLinearGradient grad(barStartX, barStartY, barStartX + barW, barStartY);
+            grad.setColorAt(0.0, (m_fuelPercent < 25.0f && m_blinkState) ? QColor(255, 50, 80) : QColor(229, 57, 53));
+            grad.setColorAt(0.42, QColor(255, 193, 7));
+            grad.setColorAt(0.82, QColor(0, 230, 118));
+            grad.setColorAt(1.0, QColor(105, 240, 174));
 
-        if (i < activeSegments) {
-            uint32_t segColor;
-            float segFrac = static_cast<float>(i) / totalSegments;
+            p.setPen(Qt::NoPen);
+            p.setBrush(grad);
+            p.drawRoundedRect(fillRect, 3.5, 3.5);
 
-            if (segFrac < 0.25f) {
-                segColor = (m_blinkState) ? 0xFFFF1744 : 0xFFD50000;
-            } else if (segFrac < 0.55f) {
-                segColor = Theme::GOLD;
-            } else {
-                segColor = Theme::GREEN_GAS;
-            }
-
-            fb.fillRect(sx, sy, segW, barH, segColor);
-            // Highlight bar top
-            fb.fillRect(sx, sy, segW, 2, 0x88FFFFFF);
-        } else {
-            // Inactive segment slot
-            fb.fillRect(sx, sy, segW, barH, 0xFF141D28);
+            // Glossy top sheen on fuel bar
+            QRectF gloss(fillRect.left(), fillRect.top(), fillRect.width(), fillRect.height() * 0.45);
+            p.setBrush(QColor(255, 255, 255, 72));
+            p.drawRoundedRect(gloss, 3.0, 3.0);
         }
-        fb.drawRect(sx, sy, segW, barH, 0xFF080C14);
     }
 
     // 4. Low Fuel Alert Warning Banner (docked neatly directly below the fuel capsule)

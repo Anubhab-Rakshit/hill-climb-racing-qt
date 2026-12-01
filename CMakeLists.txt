@@ -12,8 +12,9 @@ else()
 endif()
 
 # Find Qt packages (Supports both Qt 6 and Qt 5 seamlessly)
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets Multimedia Network)
+find_package(Threads REQUIRED)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets Multimedia Network)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets Multimedia Network)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -52,6 +53,8 @@ set(SOURCES
     # Graphics & Software Rasterizer
     src/graphics/Framebuffer.cpp
     src/graphics/PixelCanvas.cpp
+    src/graphics/GpuSceneRenderer.cpp
+    src/graphics/OpenGLCanvas.cpp
     src/graphics/RasterFont.cpp
     src/graphics/Sprite.cpp
     src/graphics/ItemRenderer.cpp
@@ -99,6 +102,7 @@ set(SOURCES
 )
 
 set(HEADERS
+    src/core/ThreadPool.h
     src/core/GameEngine.h
     src/core/GameState.h
     src/core/GameStateManager.h
@@ -112,6 +116,8 @@ set(HEADERS
     src/network/GameClient.h
     src/graphics/Framebuffer.h
     src/graphics/PixelCanvas.h
+    src/graphics/GpuSceneRenderer.h
+    src/graphics/OpenGLCanvas.h
     src/graphics/RasterFont.h
     src/graphics/Sprite.h
     src/graphics/VehicleSprites.h
@@ -158,9 +164,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt${QT_VERSION_MAJOR}::Core
     Qt${QT_VERSION_MAJOR}::Gui
     Qt${QT_VERSION_MAJOR}::Widgets
+    Qt${QT_VERSION_MAJOR}::OpenGL
+    Qt${QT_VERSION_MAJOR}::OpenGLWidgets
     Qt${QT_VERSION_MAJOR}::Multimedia
     Qt${QT_VERSION_MAJOR}::Network
     Box2D
+    Threads::Threads
 )
 
 # add_subdirectory(tests)

@@ -9,6 +9,11 @@
 #include <cmath>
 #include <string>
 #include <algorithm>
+#include <QPainter>
+#include <QLinearGradient>
+#include <QRadialGradient>
+#include <QPainterPath>
+#include <QPen>
 
 namespace UI {
 
@@ -46,9 +51,9 @@ void MainMenuScreen::setDimensions(int width, int height) {
 
     int btnW = (width >= 1200) ? 350 : 320;
     int btnX = width - btnW - (width >= 1200 ? 75 : 60);
-    int startY = (height >= 700) ? 100 : 78;
-    int btnH = (height >= 700) ? 40 : 36;
-    int gap = (height >= 700) ? 42 : 40;
+    int startY = (height >= 700) ? 104 : 90;
+    int btnH = (height >= 700) ? 37 : 30;
+    int gap = (height >= 700) ? 41 : 33;
 
     m_btnStart.setPosition(btnX, startY);
     m_btnStart.setSize(btnW, btnH);
@@ -78,7 +83,7 @@ void MainMenuScreen::setDimensions(int width, int height) {
     m_btnEvaluator.setSize(btnW, btnH);
 
     m_btnQuit.setPosition(btnX, startY + gap * 9);
-    m_btnQuit.setSize(btnW, (height >= 700) ? 38 : 34);
+    m_btnQuit.setSize(btnW, (height >= 700) ? 36 : 30);
 }
 
 void MainMenuScreen::onMouseMove(int px, int py) {
@@ -135,32 +140,39 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
     // 1. Radiant Countryside Sky Gradient (Atmospheric daylight)
     fb.fillVerticalGradient(0, 0, m_width, m_height, 0xFF1976D2, 0xFF90CAF9);
 
-    // 2. Animated Rotating Sun with Corona & Shimmering Rays
-    int sunX = 115;
-    int sunY = 65;
-    for (int a = 0; a < 8; ++a) {
-        float rayAng = a * (3.14159f / 4.0f) + m_animTime * 0.30f;
-        int r1x = static_cast<int>(sunX + std::cos(rayAng) * 22.0f);
-        int r1y = static_cast<int>(sunY + std::sin(rayAng) * 22.0f);
-        int r2x = static_cast<int>(sunX + std::cos(rayAng) * 36.0f);
-        int r2y = static_cast<int>(sunY + std::sin(rayAng) * 36.0f);
-        fb.drawLine(r1x, r1y, r2x, r2y, 0xFFFFE082);
+    // 2. Smooth Antialiased Atmospheric Sun & Soft Drifting Clouds
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        const qreal sunX = 128.0;
+        const qreal sunY = 76.0;
+        QRadialGradient sunGlow(sunX, sunY, 78.0);
+        sunGlow.setColorAt(0.0, QColor(255, 252, 224, 245));
+        sunGlow.setColorAt(0.26, QColor(255, 238, 128, 210));
+        sunGlow.setColorAt(0.55, QColor(255, 215, 95, 75));
+        sunGlow.setColorAt(1.0, QColor(255, 215, 95, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(sunGlow);
+        p.drawEllipse(QPointF(sunX, sunY), 78.0, 78.0);
     }
-    fb.fillCircle(sunX, sunY, 26, 0x44FFF59D); // Soft halo
-    fb.fillCircle(sunX, sunY, 19, 0xFFFFEE58); // Sun disc
-    fb.fillCircle(sunX, sunY, 13, 0xFFFFF9C4); // Core glow
 
-    // 3. Drifting Puffy Pixel Clouds
     auto drawPixelCloud = [&](int cx, int cy, int size) {
-        fb.fillCircle(cx, cy + 3, size + 2, 0xFFB0BEC5);
-        fb.fillCircle(cx + size, cy + 5, (size * 4) / 5 + 2, 0xFFB0BEC5);
-        fb.fillCircle(cx - size, cy + 5, (size * 3) / 5 + 2, 0xFFB0BEC5);
-        fb.fillRect(cx - size, cy + 2, size * 2, size / 2 + 3, 0xFFB0BEC5);
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(180, 205, 226, 95));
+        p.drawEllipse(QPointF(cx, cy + 4), size * 1.15, size * 0.65);
+        p.drawEllipse(QPointF(cx + size * 0.85, cy + 6), size * 0.85, size * 0.52);
+        p.drawEllipse(QPointF(cx - size * 0.85, cy + 6), size * 0.72, size * 0.48);
 
-        fb.fillCircle(cx, cy, size, 0xFFFFFFFF);
-        fb.fillCircle(cx + size, cy + 2, (size * 4) / 5, 0xFFFFFFFF);
-        fb.fillCircle(cx - size, cy + 3, (size * 3) / 5, 0xFFFFFFFF);
-        fb.fillRect(cx - size, cy, size * 2, size / 2, 0xFFFFFFFF);
+        QLinearGradient cGrad(cx, cy - size * 0.7, cx, cy + size * 0.6);
+        cGrad.setColorAt(0.0, QColor(255, 255, 255, 235));
+        cGrad.setColorAt(1.0, QColor(225, 238, 250, 210));
+        p.setBrush(cGrad);
+        p.drawEllipse(QPointF(cx, cy), size * 1.1, size * 0.68);
+        p.drawEllipse(QPointF(cx + size * 0.8, cy + 3), size * 0.82, size * 0.54);
+        p.drawEllipse(QPointF(cx - size * 0.8, cy + 4), size * 0.70, size * 0.48);
     };
 
     float cloud1X = std::fmod(m_animTime * 12.0f, static_cast<float>(m_width + 200)) - 100.0f;
@@ -176,47 +188,68 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
     float foothillBaseY = (m_height >= 700) ? (m_height * 0.62f) : 345.0f;
     float hillBaseY = (m_height >= 700) ? (m_height * 0.72f) : 395.0f;
 
-    for (int x = 0; x < m_width; ++x) {
-        // Layer 1: Distant Alpine Peaks
-        float h0 = std::sin(x * 0.005f + 0.5f) * 45.0f + peakBaseY;
-        int y0 = static_cast<int>(h0);
-        for (int y = y0; y < m_height; ++y) {
-            fb.setPixelFast(x, y, 0xFF455A64);
-        }
-        if (y0 < peakBaseY - 20.0f) {
-            fb.fillRect(x, y0, 1, 5, 0xFFECEFF1); // Snowcaps
-        }
+    // Smooth antialiased multi-layer hills via QPainterPath (zero stair-stepping)
+    {
+        QPainter p(&fb.getImage());
+        p.setRenderHint(QPainter::Antialiasing, true);
 
-        // Layer 2: Mid-ground Pine Foothills
-        float h1 = std::sin(x * 0.008f + m_animTime * 0.10f) * 32.0f + foothillBaseY;
-        int y1 = static_cast<int>(h1);
-        for (int y = y1; y < m_height; ++y) {
-            fb.setPixelFast(x, y, (y - y1 < 4) ? 0xFF388E3C : 0xFF2E7D32);
-        }
-
-        // Layer 3: Foreground Emerald Lawn with Geological Strata
-        float h2 = std::sin(x * 0.011f + 0.8f) * 26.0f + hillBaseY;
-        int y2 = static_cast<int>(h2);
-        for (int y = y2; y < m_height; ++y) {
-            int depth = y - y2;
-            uint32_t col;
-            if (depth == 0) col = 0xFF81C784; // Sunlit crest
-            else if (depth < 6) col = 0xFF4CAF50; // Lush emerald grass
-            else if (depth < 14) col = 0xFF2E7D32; // Root layer
-            else if (depth < 45) {
-                int speck = ((x ^ y) & 7);
-                col = (speck == 0) ? 0xFF6D4C41 : 0xFF795548;
-            } else {
-                col = 0xFF4E342E; // Deep bedrock
+        auto buildWavePath = [&](auto heightFn) {
+            QPainterPath path;
+            path.moveTo(0.0, m_height);
+            for (int x = 0; x <= m_width; x += 6) {
+                path.lineTo(static_cast<qreal>(x), static_cast<qreal>(heightFn(static_cast<float>(x))));
             }
-            fb.setPixelFast(x, y, col);
-        }
+            path.lineTo(m_width, static_cast<qreal>(heightFn(static_cast<float>(m_width))));
+            path.lineTo(m_width, m_height);
+            path.closeSubpath();
+            return path;
+        };
 
-        // Grass blade tufts on foreground ridge
-        if (x % 7 == 0 && y2 > 2 && y2 < m_height) {
-            fb.setPixelFast(x, y2 - 1, 0xFF81C784);
-            fb.setPixelFast(x + 1, y2 - 2, 0xFFA5D6A7);
-        }
+        auto buildRidgeStroke = [&](auto heightFn, float yOffset) {
+            QPainterPath path;
+            path.moveTo(0.0, static_cast<qreal>(heightFn(0.0f) + yOffset));
+            for (int x = 6; x <= m_width; x += 6) {
+                path.lineTo(static_cast<qreal>(x), static_cast<qreal>(heightFn(static_cast<float>(x)) + yOffset));
+            }
+            return path;
+        };
+
+        // Layer 1: Distant Alpine Peaks with aerial haze gradient
+        auto alpineFn = [&](float x) { return std::sin(x * 0.005f + 0.5f) * 45.0f + peakBaseY; };
+        QLinearGradient alpineGrad(0, peakBaseY - 45.0f, 0, m_height);
+        alpineGrad.setColorAt(0.0, QColor(96, 125, 146));
+        alpineGrad.setColorAt(0.45, QColor(69, 90, 100));
+        alpineGrad.setColorAt(1.0, QColor(42, 56, 66));
+        p.setPen(Qt::NoPen);
+        p.setBrush(alpineGrad);
+        p.drawPath(buildWavePath(alpineFn));
+
+        // Layer 2: Mid-ground Emerald Foothills
+        auto midFn = [&](float x) { return std::sin(x * 0.008f + m_animTime * 0.10f) * 32.0f + foothillBaseY; };
+        QLinearGradient midGrad(0, foothillBaseY - 35.0f, 0, m_height);
+        midGrad.setColorAt(0.0, QColor(67, 160, 71));
+        midGrad.setColorAt(0.35, QColor(46, 125, 50));
+        midGrad.setColorAt(1.0, QColor(27, 78, 32));
+        p.setBrush(midGrad);
+        p.drawPath(buildWavePath(midFn));
+
+        // Layer 3: Foreground Soil + Smooth Lush Grass Ribbon
+        auto fgFn = [&](float x) { return std::sin(x * 0.011f + 0.8f) * 26.0f + hillBaseY; };
+        QLinearGradient soilGrad(0, hillBaseY - 25.0f, 0, m_height);
+        soilGrad.setColorAt(0.0, QColor(121, 85, 72));
+        soilGrad.setColorAt(0.55, QColor(93, 64, 55));
+        soilGrad.setColorAt(1.0, QColor(58, 38, 32));
+        p.setBrush(soilGrad);
+        p.drawPath(buildWavePath(fgFn));
+
+        // Soft dark root shadow + lush emerald turf + sunlit crest highlight
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(34, 92, 38), 11.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(buildRidgeStroke(fgFn, 7.0f));
+        p.setPen(QPen(QColor(76, 175, 80), 8.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(buildRidgeStroke(fgFn, 3.0f));
+        p.setPen(QPen(QColor(165, 214, 167), 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(buildRidgeStroke(fgFn, 0.0f));
     }
 
     // 5. ZONE A (LEFT): Hero Vehicle Showcase on Scenic Plateau
@@ -297,15 +330,6 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
     drawMiniStat(cardX + 14 + (chipW + chipGap) * 2, "SUSPENSION", suspLvl, Theme::GREEN_GAS);
 
     // 6. ZONE B (RIGHT): Master Navigation Console & Career Ticker
-    // Breathing pulse halo on START button
-    float pulseAlpha = (std::sin(m_animTime * 4.0f) * 0.5f + 0.5f);
-    uint32_t pulseCol = UI::Theme::blend(0x0000E676, 0x6600E676, pulseAlpha);
-    fb.drawRect(m_btnStart.x() - 1, m_btnStart.y() - 1, m_btnStart.width() + 2, m_btnStart.height() + 2, pulseCol);
-
-    // Dynamic glowing accent on 2P MULTIPLAYER button
-    float mpPulse = (std::sin(m_animTime * 5.0f + 1.2f) * 0.5f + 0.5f);
-    uint32_t mpCol = UI::Theme::blend(0x00FF3D00, 0x88FF7043, mpPulse);
-    fb.drawRect(m_btnMultiplayer.x() - 1, m_btnMultiplayer.y() - 1, m_btnMultiplayer.width() + 2, m_btnMultiplayer.height() + 2, mpCol);
 
     bool isBn = Core::LocalizationManager::instance().isBengali();
     m_btnStart.setText(isBn ? "KHELA SHURU" : "SOLO RACE");
@@ -330,9 +354,9 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
     m_btnEvaluator.render(fb, 2);
     m_btnQuit.render(fb, 2);
 
-    // Active Racer Profile Badge (Top Right above menu, aligned with buttons)
-    int profBadgeW = 220;
-    int profBadgeX = m_btnStart.x() + m_btnStart.width() - profBadgeW;
+    // Active Racer Profile Badge (Clean 8px gap above navigation stack, clear of top-right Coin Badge)
+    int profBadgeW = 196;
+    int profBadgeX = m_btnStart.x();
     int profBadgeY = m_btnStart.y() - 36;
     auto* activeAcc = Core::AccountManager::instance().activeAccount();
     std::string userDisplay = activeAcc ? activeAcc->username : "GuestRacer";
@@ -350,14 +374,14 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
     for (int v = 0; v < static_cast<int>(Physics::VehicleType::COUNT); ++v) {
         if (profile.isVehicleUnlocked(static_cast<Physics::VehicleType>(v))) unlockedCount++;
     }
-    UIComponents::drawArcadePanel(fb, btnX, tickY, m_btnStart.width(), 50, 0xDD0D1624, Theme::CARD_BORDER, Theme::GOLD, 2, false, true);
+    UIComponents::drawArcadePanel(fb, btnX, tickY, m_btnStart.width(), 42, 0xDD0D1624, Theme::CARD_BORDER, Theme::GOLD, 2, false, true);
     std::string collStr = "FLEET: " + std::to_string(unlockedCount) + "/10 VEHICLES UNLOCKED";
-    Graphics::RasterFont::drawString(fb, btnX + 14, tickY + 10, collStr, Theme::GOLD, 1);
+    Graphics::RasterFont::drawString(fb, btnX + 14, tickY + 8, collStr, Theme::GOLD, 1);
 
     // Checkpoints cleared
     int cps = profile.getStageCheckpointProgress("countryside");
     std::string cpStr = "PROGRESS: CHECKPOINT " + std::to_string(cps) + "/5 CLEARED";
-    Graphics::RasterFont::drawString(fb, btnX + 14, tickY + 28, cpStr, Theme::GREEN_GAS, 1);
+    Graphics::RasterFont::drawString(fb, btnX + 14, tickY + 24, cpStr, Theme::GREEN_GAS, 1);
 
     // 7. TOP BAR: Driver Identity + Title Marquee + Master Coin Badge
     // Top-Left: Pilot Profile Pill
