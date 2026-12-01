@@ -8,6 +8,8 @@ android/local.properties
 *.aab
 *.ipa
 *.dSYM.zip
+*.orig
+game.zip
 *.user
 *.user.*
 .DS_Store

@@ -225,45 +225,52 @@ float fbm(vec2 p) {
 void main() {
     float d = max(vDepth, 0.0);
 
-    // Procedural world-space rock/sediment strata & pebble grain
-    float strataWarp = sin(vWorldPos.x * 0.45) * 0.35 + fbm(vWorldPos * 0.4) * 0.65;
-    float strataBand = 0.5 + 0.5 * sin((vWorldPos.y + strataWarp) * 3.8);
-    float pebbles = noise(vWorldPos * 5.5);
-    float microGrain = noise(vWorldPos * 18.0);
+    // Procedural world-space rock/sediment strata, embedded boulders & micro-grain
+    float strataWarp = sin(vWorldPos.x * 0.42) * 0.38 + fbm(vWorldPos * 0.36) * 0.72;
+    float strataBand = 0.5 + 0.5 * sin((vWorldPos.y + strataWarp) * 4.2);
+    float strataRidge = smoothstep(0.72, 0.96, strataBand);
+    float cobbles = noise(vWorldPos * 2.4 + vec2(0.0, strataWarp * 0.5));
+    float pebbles = noise(vWorldPos * 6.2);
+    float microGrain = noise(vWorldPos * 20.0);
 
-    // Subterranean soil-to-bedrock gradient
-    float soilBlend = smoothstep(0.18, 2.2, d);
-    float bedrockBlend = smoothstep(1.8, 6.0, d);
+    // Subterranean soil-to-bedrock gradient with rich geological layering
+    float bedrockBlend = smoothstep(1.5, 5.6, d);
     vec3 subCol = mix(uSoilColor, uBedrockColor, bedrockBlend);
 
-    // Add layered geological strata and stone speckles
-    subCol *= (0.86 + 0.24 * strataBand);
-    subCol = mix(subCol, subCol * 0.72, smoothstep(0.68, 0.88, pebbles) * 0.45);
-    subCol *= (0.94 + 0.12 * microGrain);
+    // Stratified mineral bands + sculpted boulder highlights & crevices
+    subCol *= (0.84 + 0.22 * strataBand + 0.08 * strataRidge);
+    subCol = mix(subCol, subCol * 1.18, smoothstep(0.66, 0.86, cobbles) * 0.38);
+    subCol = mix(subCol, subCol * 0.68, smoothstep(0.70, 0.90, pebbles) * 0.48);
+    subCol *= (0.93 + 0.14 * microGrain);
 
-    // Subsurface depth shadow (AO)
-    float depthAO = mix(1.0, 0.68, smoothstep(0.4, 7.5, d));
+    // Subsurface depth shadow (ambient occlusion)
+    float depthAO = mix(1.0, 0.60, smoothstep(0.35, 7.5, d));
     subCol *= depthAO;
 
-    // Surface turf / snow / sand / asphalt crust thickness with organic wavy edge
-    float edgeWave = (noise(vec2(vWorldPos.x * 2.8, 1.3)) - 0.5) * 0.14;
-    float capThickness = 0.34 + edgeWave;
+    // Organic surface crust thickness with fine grass-root / snow-drift wave
+    float fineBlade = (noise(vec2(vWorldPos.x * 9.5, 3.7)) - 0.5) * 0.06;
+    float edgeWave = (noise(vec2(vWorldPos.x * 2.6, 1.3)) - 0.5) * 0.15 + fineBlade;
+    float capThickness = 0.35 + edgeWave;
 
-    // Wheel-rut tear exposes dark fertile loam on the surface
-    vec3 topCol = mix(uTopColor, uSoilColor * 0.68, clamp(vTear * 0.85, 0.0, 1.0));
-    vec3 bodyCol = mix(uBodyColor, uSoilColor * 0.80, clamp(vTear * 0.6, 0.0, 1.0));
+    // Wheel-rut tear exposes compacted dark subsoil
+    vec3 topCol = mix(uTopColor, uSoilColor * 0.64, clamp(vTear * 0.88, 0.0, 1.0));
+    vec3 bodyCol = mix(uBodyColor, uSoilColor * 0.76, clamp(vTear * 0.65, 0.0, 1.0));
 
-    // Turf-to-soil transition with subtle drop shadow right underneath the overhang
-    float shadowUnderCap = smoothstep(capThickness, capThickness + 0.26, d);
-    subCol *= mix(0.70, 1.0, shadowUnderCap);
+    // Crisp overhang drop shadow & cool subsurface bounce under the cap
+    float shadowUnderCap = smoothstep(capThickness, capThickness + 0.30, d);
+    subCol *= mix(0.62, 1.0, shadowUnderCap);
 
-    vec3 capCol = mix(uCrestColor, topCol, smoothstep(0.0, 0.09, d));
-    capCol = mix(capCol, bodyCol, smoothstep(0.09, capThickness, d));
-    capCol *= (0.92 + 0.16 * microGrain);
+    // Surface-specific micro-texture (vertical turf fibers vs smooth compacted cap)
+    float surfaceFiber = noise(vec2(vWorldPos.x * 16.0, d * 4.5));
+    vec3 capCol = mix(uCrestColor, topCol, smoothstep(0.0, 0.085, d));
+    capCol = mix(capCol, bodyCol, smoothstep(0.085, capThickness, d));
+    capCol *= (0.90 + 0.14 * microGrain + 0.08 * surfaceFiber);
 
-    // Crisp specular rim on the top crest ridge
+    // Crisp rim-lit crest highlight + subtle ice/snow specular sparkle
     float crestHighlight = 1.0 - smoothstep(0.0, 0.045, d);
-    capCol += vec3(0.14, 0.14, 0.11) * crestHighlight * (1.0 - vTear * 0.7);
+    float sparkle = smoothstep(0.86, 0.98, noise(vWorldPos * 14.0)) * (1.0 - smoothstep(0.0, 0.22, d));
+    capCol += vec3(0.16, 0.16, 0.13) * crestHighlight * (1.0 - vTear * 0.75);
+    capCol += vec3(0.10, 0.13, 0.16) * sparkle * step(1.5, vSurfaceType);
 
     float inCap = 1.0 - smoothstep(capThickness - 0.05, capThickness + 0.04, d);
     vec3 finalCol = mix(subCol, capCol, inCap);
@@ -430,14 +437,19 @@ void main() {
     float sharpA = clamp(c.a + (c.a - (n.a + s.a + e.a + w.a) * 0.25) * 0.35, 0.0, 1.0);
     vec4 uiCol = vec4(sharpRgb, sharpA);
 
-    // Subtle cinematic cyan speed edge glow when boosting
+    // Subtle cinematic speed vignette & radial nitro edge streaks when boosting
     vec2 centered = vUv * 2.0 - 1.0;
     float edgeDist = dot(centered, centered);
-    float boostGlow = smoothstep(0.65, 1.55, edgeDist) * uBoostIntensity * 0.28;
-    vec4 effect = vec4(0.0, 0.85, 1.0, boostGlow);
+    float angle = atan(centered.y, centered.x);
+    float streak = 0.65 + 0.35 * sin(angle * 28.0 + uBoostIntensity * 12.0);
+    float boostGlow = smoothstep(0.60, 1.55, edgeDist) * uBoostIntensity * 0.30 * streak;
+    float vignette = smoothstep(1.15, 2.15, edgeDist) * 0.14;
+    vec4 effect = vec4(0.0, 0.88, 1.0, boostGlow);
 
-    vec3 rgb = mix(effect.rgb, uiCol.rgb, uiCol.a);
-    float alpha = clamp(uiCol.a + effect.a * (1.0 - uiCol.a), 0.0, 1.0);
+    vec3 baseRgb = mix(vec3(0.02, 0.03, 0.06), effect.rgb, boostGlow / max(boostGlow + vignette, 0.0001));
+    float effectAlpha = clamp(max(boostGlow, vignette), 0.0, 0.45);
+    vec3 rgb = mix(baseRgb, uiCol.rgb, uiCol.a);
+    float alpha = clamp(uiCol.a + effectAlpha * (1.0 - uiCol.a), 0.0, 1.0);
     FragColor = vec4(rgb, alpha);
 }
 )GLSL";
@@ -813,7 +825,8 @@ void GpuSceneRenderer::renderParallax(const LightingState& lighting, const Physi
 
     beginColorBatch();
 
-    for (const auto& layer : layers) {
+    for (int li = 0; li < 3; ++li) {
+        const auto& layer = layers[li];
         float lr = (mr * layer.shade * ar * lighting.ambientBrightness) * (1.0f - layer.hazeBlend)
                  + hr * layer.hazeBlend;
         float lg = (mg * layer.shade * ag * lighting.ambientBrightness) * (1.0f - layer.hazeBlend)
@@ -821,9 +834,16 @@ void GpuSceneRenderer::renderParallax(const LightingState& lighting, const Physi
         float lb = (mb * layer.shade * ab * lighting.ambientBrightness) * (1.0f - layer.hazeBlend)
                  + hb * layer.hazeBlend;
 
-        float baseR = lr * 0.74f;
-        float baseG = lg * 0.74f;
-        float baseB = lb * 0.78f;
+        // Aerial-perspective valley mist: distant layers fade into horizon haze toward the valley floor
+        const float mistBlend = (li == 0) ? 0.52f : ((li == 1) ? 0.30f : 0.10f);
+        float baseR = lr * (1.0f - mistBlend) + hr * mistBlend;
+        float baseG = lg * (1.0f - mistBlend) + hg * mistBlend;
+        float baseB = lb * (1.0f - mistBlend) + hb * mistBlend;
+
+        // Subtle atmospheric rim highlight along the mountain ridge crest
+        float rimR = std::min(1.0f, lr * 1.12f + hr * 0.10f);
+        float rimG = std::min(1.0f, lg * 1.12f + hg * 0.10f);
+        float rimB = std::min(1.0f, lb * 1.12f + hb * 0.12f);
 
         auto ridgeY = [&](float sx) -> float {
             float wx = sx + cam.x() * cam.zoom() * layer.parallax;
@@ -840,12 +860,12 @@ void GpuSceneRenderer::renderParallax(const LightingState& lighting, const Physi
             float y1 = ridgeY(x1);
             float yb = static_cast<float>(virtH);
 
-            // Gradient quad from crest down to bottom of viewport
-            m_colorBatch.push_back({x0, y0, lr, lg, lb, 1.0f});
-            m_colorBatch.push_back({x1, y1, lr, lg, lb, 1.0f});
+            // Gradient quad from crest down to misty valley floor
+            m_colorBatch.push_back({x0, y0, rimR, rimG, rimB, 1.0f});
+            m_colorBatch.push_back({x1, y1, rimR, rimG, rimB, 1.0f});
             m_colorBatch.push_back({x1, yb, baseR, baseG, baseB, 1.0f});
 
-            m_colorBatch.push_back({x0, y0, lr, lg, lb, 1.0f});
+            m_colorBatch.push_back({x0, y0, rimR, rimG, rimB, 1.0f});
             m_colorBatch.push_back({x1, yb, baseR, baseG, baseB, 1.0f});
             m_colorBatch.push_back({x0, yb, baseR, baseG, baseB, 1.0f});
         }
@@ -1263,31 +1283,53 @@ void GpuSceneRenderer::renderVehicleGpu(const Physics::Vehicle& vehicle, const P
     if (lighting.nightFactor > 0.15f) {
         hasFx = true;
         Physics::Vec2 headPos = cam.worldToScreen(chassisPointToWorld({1.15f, 0.10f}));
-        Physics::Vec2 beamFarTop = cam.worldToScreen(chassisPointToWorld({6.2f, 1.35f}));
-        Physics::Vec2 beamFarBot = cam.worldToScreen(chassisPointToWorld({6.2f, -0.95f}));
-        float beamAlpha = std::clamp(lighting.nightFactor * 0.34f, 0.0f, 0.34f) * opacity;
+        Physics::Vec2 beamWideTop = cam.worldToScreen(chassisPointToWorld({6.8f, 1.65f}));
+        Physics::Vec2 beamWideBot = cam.worldToScreen(chassisPointToWorld({6.8f, -1.15f}));
+        Physics::Vec2 beamCoreTop = cam.worldToScreen(chassisPointToWorld({5.4f, 0.72f}));
+        Physics::Vec2 beamCoreBot = cam.worldToScreen(chassisPointToWorld({5.4f, -0.42f}));
+        float beamAlpha = std::clamp(lighting.nightFactor * 0.36f, 0.0f, 0.36f) * opacity;
 
-        m_colorBatch.push_back({headPos.x, headPos.y, 1.0f, 0.96f, 0.78f, beamAlpha});
-        m_colorBatch.push_back({beamFarTop.x, beamFarTop.y, 1.0f, 0.95f, 0.75f, 0.0f});
-        m_colorBatch.push_back({beamFarBot.x, beamFarBot.y, 1.0f, 0.95f, 0.75f, 0.0f});
-        pushCircle(headPos.x, headPos.y, 10.0f * (zoom / 44.0f), 12,
-                   1.0f, 0.96f, 0.80f, 0.0f, 1.0f, 0.98f, 0.88f, beamAlpha * 1.4f);
+        // Wide soft spill cone + focused high-beam core
+        m_colorBatch.push_back({headPos.x, headPos.y, 1.0f, 0.96f, 0.78f, beamAlpha * 0.55f});
+        m_colorBatch.push_back({beamWideTop.x, beamWideTop.y, 1.0f, 0.94f, 0.72f, 0.0f});
+        m_colorBatch.push_back({beamWideBot.x, beamWideBot.y, 1.0f, 0.94f, 0.72f, 0.0f});
+
+        m_colorBatch.push_back({headPos.x, headPos.y, 1.0f, 0.99f, 0.88f, beamAlpha});
+        m_colorBatch.push_back({beamCoreTop.x, beamCoreTop.y, 1.0f, 0.97f, 0.80f, 0.0f});
+        m_colorBatch.push_back({beamCoreBot.x, beamCoreBot.y, 1.0f, 0.97f, 0.80f, 0.0f});
+
+        pushCircle(headPos.x, headPos.y, 12.0f * (zoom / 44.0f), 14,
+                   1.0f, 0.96f, 0.80f, 0.0f, 1.0f, 0.99f, 0.92f, beamAlpha * 1.5f);
     }
 
     if (vehicle.brakeInput() > 0.1f || vehicle.reverseInput() > 0.1f) {
         hasFx = true;
         Physics::Vec2 tailPos = cam.worldToScreen(chassisPointToWorld({-1.15f, 0.12f}));
-        pushCircle(tailPos.x, tailPos.y, 14.0f * (zoom / 44.0f), 14,
-                   1.0f, 0.10f, 0.08f, 0.0f, 1.0f, 0.22f, 0.15f, 0.65f * opacity);
+        pushCircle(tailPos.x, tailPos.y, 16.0f * (zoom / 44.0f), 14,
+                   1.0f, 0.10f, 0.08f, 0.0f, 1.0f, 0.25f, 0.16f, 0.70f * opacity);
+
+        // Glowing hot brake rotors when braking at speed
+        float speedKmh = vehicle.getSpeedKmh();
+        if (vehicle.brakeInput() > 0.1f && speedKmh > 12.0f) {
+            float rotorHeat = std::clamp((speedKmh - 12.0f) / 60.0f, 0.15f, 0.72f) * opacity;
+            float rotorR = std::max(5.0f, vehicle.wheelRadius() * zoom * 0.55f);
+            pushCircle(rearWheelScr.x, rearWheelScr.y, rotorR, 12,
+                       1.0f, 0.25f, 0.04f, 0.0f, 1.0f, 0.48f, 0.12f, rotorHeat);
+            pushCircle(frontWheelScr.x, frontWheelScr.y, rotorR, 12,
+                       1.0f, 0.25f, 0.04f, 0.0f, 1.0f, 0.48f, 0.12f, rotorHeat);
+        }
     }
 
     if (vehicle.isBoosting()) {
         hasFx = true;
         float flicker = 0.82f + 0.35f * std::sin(gameTime * 68.0f);
         Physics::Vec2 exhaustBase = cam.worldToScreen(chassisPointToWorld({-1.25f, -0.05f}));
-        Physics::Vec2 flameTip = cam.worldToScreen(chassisPointToWorld({-1.25f - 1.45f * flicker, -0.05f}));
-        Physics::Vec2 flameUp = cam.worldToScreen(chassisPointToWorld({-1.45f, 0.22f}));
-        Physics::Vec2 flameDn = cam.worldToScreen(chassisPointToWorld({-1.45f, -0.32f}));
+        Physics::Vec2 flameTip = cam.worldToScreen(chassisPointToWorld({-1.25f - 1.55f * flicker, -0.05f}));
+        Physics::Vec2 flameUp = cam.worldToScreen(chassisPointToWorld({-1.45f, 0.23f}));
+        Physics::Vec2 flameDn = cam.worldToScreen(chassisPointToWorld({-1.45f, -0.33f}));
+        Physics::Vec2 coreTip = cam.worldToScreen(chassisPointToWorld({-1.25f - 0.85f * flicker, -0.05f}));
+        Physics::Vec2 coreUp = cam.worldToScreen(chassisPointToWorld({-1.38f, 0.10f}));
+        Physics::Vec2 coreDn = cam.worldToScreen(chassisPointToWorld({-1.38f, -0.20f}));
 
         // Outer cyan-blue plasma cone
         m_colorBatch.push_back({exhaustBase.x, exhaustBase.y, 0.15f, 0.85f, 1.0f, 0.90f * opacity});
@@ -1297,6 +1339,15 @@ void GpuSceneRenderer::renderVehicleGpu(const Physics::Vehicle& vehicle, const P
         m_colorBatch.push_back({exhaustBase.x, exhaustBase.y, 0.15f, 0.85f, 1.0f, 0.90f * opacity});
         m_colorBatch.push_back({flameTip.x, flameTip.y, 0.0f, 0.35f, 1.0f, 0.0f});
         m_colorBatch.push_back({flameDn.x, flameDn.y, 0.0f, 0.55f, 1.0f, 0.45f * opacity});
+
+        // Inner white-hot plasma jet core
+        m_colorBatch.push_back({exhaustBase.x, exhaustBase.y, 0.95f, 0.99f, 1.0f, 0.95f * opacity});
+        m_colorBatch.push_back({coreUp.x, coreUp.y, 0.55f, 0.92f, 1.0f, 0.55f * opacity});
+        m_colorBatch.push_back({coreTip.x, coreTip.y, 0.35f, 0.85f, 1.0f, 0.0f});
+
+        m_colorBatch.push_back({exhaustBase.x, exhaustBase.y, 0.95f, 0.99f, 1.0f, 0.95f * opacity});
+        m_colorBatch.push_back({coreTip.x, coreTip.y, 0.35f, 0.85f, 1.0f, 0.0f});
+        m_colorBatch.push_back({coreDn.x, coreDn.y, 0.55f, 0.92f, 1.0f, 0.55f * opacity});
 
         // White-hot core glow
         pushCircle(exhaustBase.x, exhaustBase.y, 16.0f * (zoom / 44.0f) * flicker, 14,

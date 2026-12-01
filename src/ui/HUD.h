@@ -69,6 +69,8 @@ public:
     const RetroButton& reversePedal() const { return m_reversePedal; }
     const RetroButton& gasPedal() const { return m_gasPedal; }
     const RetroButton& boostPedal() const { return m_boostPedal; }
+    const RetroButton& tiltLeftButton() const { return m_tiltLeftButton; }
+    const RetroButton& tiltRightButton() const { return m_tiltRightButton; }
     const RetroButton& pauseButton() const { return m_pauseButton; }
 
     int distanceCardX() const { return (m_width - distanceCardWidth()) / 2; }
