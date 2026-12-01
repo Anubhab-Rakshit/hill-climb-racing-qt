@@ -36,6 +36,7 @@ enum class MusicTrack {
     RACE_DESERT,
     RACE_MOUNTAIN,
     RACE_MOON,
+    RACE_NEON,
     GAME_OVER
 };
 
@@ -231,12 +232,23 @@ private:
     std::vector<OneShotVoice> m_oneShots;
     mutable std::mutex m_mixMutex;
 
-    // Software Synth Phase Accumulators (for real-time sample mixing)
+    // Software Synth Phase Accumulators & Persistent Loop Cursors (for glitch-free mixing)
     float m_synthEnginePhase;
     float m_synthWindPhase;
     float m_synthSkidPhase;
     int m_synthMenuMusicPos;
     int m_synthRaceMusicPos;
+    size_t m_synthTyreRollPos = 0;
+    size_t m_synthWindPos = 0;
+    size_t m_synthSkidPos = 0;
+    size_t m_synthEngineTierPos[ENGINE_TIER_COUNT] = {0, 0, 0, 0, 0};
+    float m_engineLpState = 0.0f;
+    float m_engineLpState2 = 0.0f;
+    float m_smoothedEnginePitch = 1.0f;
+    float m_smoothedEngineVol = 0.0f;
+    float m_tyreLpState = 0.0f;
+    float m_skidLpState = 0.0f;
+    float m_windLpState = 0.0f;
 
     std::unique_ptr<QMediaPlayer> m_menuMusicPlayer;
     std::unique_ptr<QMediaPlayer> m_raceMusicPlayer;

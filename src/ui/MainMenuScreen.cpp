@@ -351,18 +351,21 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
     }
 
     // 5. ZONE A (LEFT): Hero Vehicle Showcase on Natural Hill Crest
+    // Note: SpriteRenderer::renderGarageVehicle rests the bottom of both tires at cy + 46.0f,
+    // so setting vy = round(hillY - 46.0f) plants the tires flush on the grass crest while
+    // idleBob gently bounces only the chassis on its suspension.
     int vehX = hiRes ? static_cast<int>(m_width * 0.285f) : 268;
     float hillY = std::sin(vehX * 0.009f + 0.9f) * 18.0f + hillBaseY;
     float idleBob = std::sin(m_animTime * 3.2f) * 1.4f;
-    int vy = static_cast<int>(hillY - 25 + idleBob);
+    int vy = static_cast<int>(std::round(hillY - 46.0f));
 
-    // Soft tire ground contact shadows
+    // Soft tire ground contact shadow right on the turf surface
     {
         QPainter p(&fb.getImage());
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(22, 14, 8, 125));
-        p.drawEllipse(QPointF(vehX, hillY + 4), 72.0, 9.0);
+        p.drawEllipse(QPointF(vehX, hillY + 1.0), 72.0, 7.0);
     }
 
     Graphics::SpriteRenderer::renderGarageVehicle(fb, vehX, vy, idleBob, profile,

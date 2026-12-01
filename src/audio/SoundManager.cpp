@@ -330,7 +330,10 @@ void SoundManager::startPlaybackEngine() {
     format.setSampleFormat(QAudioFormat::Int16);
 
     if (!dev.isFormatSupported(format)) {
-        format = dev.preferredFormat();
+        // Do not feed 22050Hz Mono Int16 PCM into an incompatible device format;
+        // fall back cleanly to QMediaPlayer + QSoundEffect which resample natively.
+        m_playbackRunning = false;
+        return;
     }
 
     try {
@@ -373,6 +376,10 @@ static QString trackAssetPath(MusicTrack track) {
         case MusicTrack::RACE_DESERT: return resolveAsset("music/race_desert.wav");
         case MusicTrack::RACE_MOUNTAIN: return resolveAsset("music/race_mountain.wav");
         case MusicTrack::RACE_MOON: return resolveAsset("music/race_moon.wav");
+        case MusicTrack::RACE_NEON: {
+            QString neon = resolveAsset("music/race_neon.wav");
+            return neon.isEmpty() ? resolveAsset("music/race_music.wav") : neon;
+        }
         case MusicTrack::GAME_OVER: return resolveAsset("music/game_over.wav");
         case MusicTrack::POKEMON_CHIPTUNE: return makeAudioPath("music_pokemon");
         case MusicTrack::SOOTHING_PASTORAL: return makeAudioPath("music_soothing");
@@ -389,6 +396,7 @@ static bool isRaceMusicTrack(MusicTrack track) {
         case MusicTrack::RACE_DESERT:
         case MusicTrack::RACE_MOUNTAIN:
         case MusicTrack::RACE_MOON:
+        case MusicTrack::RACE_NEON:
         case MusicTrack::POKEMON_CHIPTUNE:
         case MusicTrack::SOOTHING_PASTORAL:
         case MusicTrack::EDGY_SYNTHWAVE:
@@ -556,261 +564,164 @@ void SoundManager::initProceduralSounds() {
         }
     }
 
-    // 6. Soft Impact
+    // 6. Soft Impact (warm cushioned suspension thump)
     {
-        QString path = resolveAsset("sfx/impact_soft.wav");
-        uint32_t fileSR = 22050;
-        bool loaded = false;
-        if (!path.isEmpty() && readWavFile(path, m_bankImpactSoft, fileSR)) {
-            attachEffect(m_sndImpactSoft.get(), path, false);
-            loaded = true;
+        QString fbPath = makePath("impact_soft_warm");
+        int count = static_cast<int>(SR * 0.14f);
+        m_bankImpactSoft.resize(count);
+        for (int i = 0; i < count; ++i) {
+            float t = static_cast<float>(i) / SR;
+            float env = std::sin(std::min(1.0f, t / 0.012f) * static_cast<float>(M_PI) * 0.5f) * std::exp(-t * 24.0f);
+            float bump = std::sin(2.0f * static_cast<float>(M_PI) * 78.0f * t) * env;
+            m_bankImpactSoft[i] = static_cast<int16_t>(std::clamp(bump, -1.0f, 1.0f) * 12000.0f);
         }
-        if (!loaded) {
-            QString fbPath = makePath("impact_soft");
-            int count = static_cast<int>(SR * 0.16f);
-            m_bankImpactSoft.resize(count);
-            for (int i = 0; i < count; ++i) {
-                float t = static_cast<float>(i) / SR;
-                float bump = std::sin(2.0f * M_PI * 88.0f * t) * std::exp(-t * 24.0f);
-                float tap = rnd() * 0.3f * std::exp(-t * 40.0f);
-                m_bankImpactSoft[i] = static_cast<int16_t>((bump * 0.85f + tap) * 26000.0f);
-            }
-            writeWavFile(fbPath, m_bankImpactSoft, SR);
-            attachEffect(m_sndImpactSoft.get(), fbPath, false);
-        }
+        writeWavFile(fbPath, m_bankImpactSoft, SR);
+        attachEffect(m_sndImpactSoft.get(), fbPath, false);
     }
 
-    // 7. Hard Impact
+    // 7. Hard Impact (deep damped chassis thud, zero metallic screech)
     {
-        QString path = resolveAsset("sfx/impact_hard.wav");
-        uint32_t fileSR = 22050;
-        bool loaded = false;
-        if (!path.isEmpty() && readWavFile(path, m_bankImpactHard, fileSR)) {
-            attachEffect(m_sndImpactHard.get(), path, false);
-            loaded = true;
+        QString fbPath = makePath("impact_hard_warm");
+        int count = static_cast<int>(SR * 0.22f);
+        m_bankImpactHard.resize(count);
+        for (int i = 0; i < count; ++i) {
+            float t = static_cast<float>(i) / SR;
+            float env = std::sin(std::min(1.0f, t / 0.010f) * static_cast<float>(M_PI) * 0.5f) * std::exp(-t * 16.0f);
+            float thud = (std::sin(2.0f * static_cast<float>(M_PI) * 68.0f * t) * 0.75f
+                        + std::sin(2.0f * static_cast<float>(M_PI) * 136.0f * t) * 0.25f) * env;
+            m_bankImpactHard[i] = static_cast<int16_t>(std::clamp(thud, -1.0f, 1.0f) * 16000.0f);
         }
-        if (!loaded) {
-            QString fbPath = makePath("impact_hard");
-            int count = static_cast<int>(SR * 0.26f);
-            m_bankImpactHard.resize(count);
-            for (int i = 0; i < count; ++i) {
-                float t = static_cast<float>(i) / SR;
-                float clang1 = std::sin(2.0f * M_PI * 195.0f * t) * std::exp(-t * 15.0f);
-                float clang2 = std::sin(2.0f * M_PI * 480.0f * t) * std::exp(-t * 22.0f);
-                float grit = rnd() * 0.45f * std::exp(-t * 18.0f);
-                float s = clang1 * 0.55f + clang2 * 0.35f + grit;
-                m_bankImpactHard[i] = static_cast<int16_t>(std::clamp(s, -1.0f, 1.0f) * 27000.0f);
-            }
-            writeWavFile(fbPath, m_bankImpactHard, SR);
-            attachEffect(m_sndImpactHard.get(), fbPath, false);
-        }
+        writeWavFile(fbPath, m_bankImpactHard, SR);
+        attachEffect(m_sndImpactHard.get(), fbPath, false);
     }
 
-    // 8. Landing Soft
+    // 8. Soft Landing (cushioned tire touchdown)
     {
-        QString path = resolveAsset("sfx/landing_soft.wav");
-        uint32_t fileSR = 22050;
-        bool loaded = false;
-        if (!path.isEmpty() && readWavFile(path, m_bankLandingSoft, fileSR)) {
-            attachEffect(m_sndLandingSoft.get(), path, false);
-            loaded = true;
+        QString fbPath = makePath("landing_soft_warm");
+        int count = static_cast<int>(SR * 0.14f);
+        m_bankLandingSoft.resize(count);
+        for (int i = 0; i < count; ++i) {
+            float t = static_cast<float>(i) / SR;
+            float env = std::sin(std::min(1.0f, t / 0.012f) * static_cast<float>(M_PI) * 0.5f) * std::exp(-t * 22.0f);
+            float thud = std::sin(2.0f * static_cast<float>(M_PI) * (92.0f - 28.0f * (t / 0.14f)) * t) * env;
+            m_bankLandingSoft[i] = static_cast<int16_t>(std::clamp(thud, -1.0f, 1.0f) * 13000.0f);
         }
-        if (!loaded) {
-            QString fbPath = makePath("landing_soft");
-            int count = static_cast<int>(SR * 0.14f);
-            m_bankLandingSoft.resize(count);
-            for (int i = 0; i < count; ++i) {
-                float t = static_cast<float>(i) / SR;
-                float thump = std::sin(2.0f * M_PI * 85.0f * t) * std::exp(-t * 26.0f);
-                float chirpFreq = 620.0f - 380.0f * (t / 0.14f);
-                float chirp = std::sin(2.0f * M_PI * chirpFreq * t) * 0.25f * std::exp(-t * 30.0f);
-                m_bankLandingSoft[i] = static_cast<int16_t>((thump * 0.85f + chirp) * 25000.0f);
-            }
-            writeWavFile(fbPath, m_bankLandingSoft, SR);
-            attachEffect(m_sndLandingSoft.get(), fbPath, false);
-        }
+        writeWavFile(fbPath, m_bankLandingSoft, SR);
+        attachEffect(m_sndLandingSoft.get(), fbPath, false);
     }
 
-    // 9. Landing Hard
+    // 9. Hard Landing (deep soft-damped suspension bottom-out)
     {
-        QString path = resolveAsset("sfx/landing_hard.wav");
-        uint32_t fileSR = 22050;
-        bool loaded = false;
-        if (!path.isEmpty() && readWavFile(path, m_bankLandingHard, fileSR)) {
-            attachEffect(m_sndLandingHard.get(), path, false);
-            loaded = true;
+        QString fbPath = makePath("landing_hard_warm");
+        int count = static_cast<int>(SR * 0.20f);
+        m_bankLandingHard.resize(count);
+        for (int i = 0; i < count; ++i) {
+            float t = static_cast<float>(i) / SR;
+            float env = std::sin(std::min(1.0f, t / 0.010f) * static_cast<float>(M_PI) * 0.5f) * std::exp(-t * 15.0f);
+            float boom = std::sin(2.0f * static_cast<float>(M_PI) * (76.0f - 22.0f * (t / 0.20f)) * t) * env;
+            m_bankLandingHard[i] = static_cast<int16_t>(std::clamp(boom, -1.0f, 1.0f) * 16500.0f);
         }
-        if (!loaded) {
-            QString fbPath = makePath("landing_hard");
-            int count = static_cast<int>(SR * 0.28f);
-            m_bankLandingHard.resize(count);
-            for (int i = 0; i < count; ++i) {
-                float t = static_cast<float>(i) / SR;
-                float boom = std::sin(2.0f * M_PI * 70.0f * t) * std::exp(-t * 14.0f);
-                float slap = std::sin(2.0f * M_PI * 340.0f * t) * std::exp(-t * 28.0f);
-                float grit = rnd() * 0.35f * std::exp(-t * 20.0f);
-                float s = boom * 0.65f + slap * 0.40f + grit;
-                m_bankLandingHard[i] = static_cast<int16_t>(std::clamp(s, -1.0f, 1.0f) * 28000.0f);
-            }
-            writeWavFile(fbPath, m_bankLandingHard, SR);
-            attachEffect(m_sndLandingHard.get(), fbPath, false);
-        }
+        writeWavFile(fbPath, m_bankLandingHard, SR);
+        attachEffect(m_sndLandingHard.get(), fbPath, false);
     }
 
-    // 10. Jump Takeoff
+    // 10. Jump Takeoff (soft, pleasant pneumatic suspension lift)
     {
-        QString path = resolveAsset("sfx/jump.wav");
-        uint32_t fileSR = 22050;
-        bool loaded = false;
-        if (!path.isEmpty() && readWavFile(path, m_bankJump, fileSR)) {
-            attachEffect(m_sndJump.get(), path, false);
-            loaded = true;
+        QString fbPath = makePath("jump_soft");
+        int count = static_cast<int>(SR * 0.11f);
+        m_bankJump.resize(count);
+        float phase = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            float t = static_cast<float>(i) / SR;
+            float frac = t / 0.11f;
+            float freq = 145.0f + 135.0f * frac;
+            phase += freq / static_cast<float>(SR);
+            float env = std::sin(frac * static_cast<float>(M_PI)) * std::exp(-frac * 1.6f);
+            float s = std::sin(2.0f * static_cast<float>(M_PI) * phase) * env;
+            m_bankJump[i] = static_cast<int16_t>(std::clamp(s, -1.0f, 1.0f) * 12000.0f);
         }
-        if (!loaded) {
-            QString fbPath = makePath("jump");
-            int count = static_cast<int>(SR * 0.16f);
-            m_bankJump.resize(count);
-            for (int i = 0; i < count; ++i) {
-                float t = static_cast<float>(i) / SR;
-                float freq = 240.0f - 120.0f * (t / 0.16f);
-                float pop = std::sin(2.0f * M_PI * freq * t) * std::exp(-t * 18.0f);
-                float puff = rnd() * 0.25f * std::exp(-t * 24.0f);
-                m_bankJump[i] = static_cast<int16_t>((pop * 0.75f + puff) * 23000.0f);
-            }
-            writeWavFile(fbPath, m_bankJump, SR);
-            attachEffect(m_sndJump.get(), fbPath, false);
-        }
+        writeWavFile(fbPath, m_bankJump, SR);
+        attachEffect(m_sndJump.get(), fbPath, false);
     }
 
-    // 11. Tyre Rolling Loop
+    // 11. Tyre Rolling Loop (silky low-passed warm road hum, zero harsh static)
     {
-        QString path = resolveAsset("sfx/tyre_roll.wav");
-        uint32_t fileSR = 22050;
-        bool loaded = false;
-        if (!path.isEmpty() && readWavFile(path, m_bankTyreRoll, fileSR)) {
-            attachEffect(m_sndTyreRoll.get(), path, true);
-            loaded = true;
+        QString fbPath = makePath("tyre_roll_warm");
+        int count = static_cast<int>(SR * 1.2f);
+        m_bankTyreRoll.resize(count);
+        float lp1 = 0.0f, lp2 = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            float t = static_cast<float>(i) / SR;
+            float r = rnd();
+            lp1 += (r - lp1) * 0.035f;
+            lp2 += (lp1 - lp2) * 0.035f;
+            float hum = std::sin(2.0f * static_cast<float>(M_PI) * 55.0f * t) * 0.25f;
+            float s = lp2 * 1.1f + hum;
+            m_bankTyreRoll[i] = static_cast<int16_t>(std::clamp(s, -1.0f, 1.0f) * 5500.0f);
         }
-        if (!loaded) {
-            QString fbPath = makePath("tyre_roll");
-            int count = static_cast<int>(SR * 1.2f);
-            m_bankTyreRoll.resize(count);
-            float lp = 0.0f;
-            for (int i = 0; i < count; ++i) {
-                float t = static_cast<float>(i) / SR;
-                float r = rnd();
-                lp += (r - lp) * 0.06f;
-                float hum = std::sin(2.0f * M_PI * 55.0f * t) * 0.35f;
-                float s = lp * 0.85f + hum;
-                m_bankTyreRoll[i] = static_cast<int16_t>(std::clamp(s, -1.0f, 1.0f) * 22000.0f);
-            }
-            writeWavFile(fbPath, m_bankTyreRoll, SR);
-            attachEffect(m_sndTyreRoll.get(), fbPath, true);
-        }
+        writeWavFile(fbPath, m_bankTyreRoll, SR);
+        attachEffect(m_sndTyreRoll.get(), fbPath, true);
     }
 
-    // 12. Tyre Skid Loop
+    // 12. Tyre Skid Loop (soft muffled gravel brush, zero high-pitched screech)
     {
-        QString path = resolveAsset("sfx/skid.wav");
-        uint32_t fileSR = 22050;
-        bool loaded = false;
-        if (!path.isEmpty() && readWavFile(path, m_bankTyreSkidAsphalt, fileSR)) {
-            m_bankTyreSkidDirt = m_bankTyreSkidAsphalt;
-            m_bankTyreSkidSand = m_bankTyreSkidAsphalt;
-            attachEffect(m_sndTyreSkidAsphalt.get(), path, true);
-            attachEffect(m_sndTyreSkidDirt.get(), path, true);
-            attachEffect(m_sndTyreSkidSand.get(), path, true);
-            loaded = true;
+        QString fbPath = makePath("skid_soft");
+        int count = static_cast<int>(SR * 1.2f);
+        m_bankTyreSkidAsphalt.resize(count);
+        float lp1 = 0.0f, lp2 = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            float r = rnd();
+            lp1 += (r - lp1) * 0.055f;
+            lp2 += (lp1 - lp2) * 0.055f;
+            m_bankTyreSkidAsphalt[i] = static_cast<int16_t>(std::clamp(lp2 * 1.3f, -1.0f, 1.0f) * 6000.0f);
         }
-        if (!loaded) {
-            QString fbPath = makePath("skid_asphalt");
-            int count = static_cast<int>(SR * 1.5f);
-            m_bankTyreSkidAsphalt.resize(count);
-            for (int i = 0; i < count; ++i) {
-                float t = static_cast<float>(i) / SR;
-                float f1 = 2200.0f + 140.0f * std::sin(2.0f * M_PI * 18.0f * t);
-                float f2 = 2950.0f + 180.0f * std::cos(2.0f * M_PI * 23.0f * t);
-                float s1 = std::sin(2.0f * M_PI * f1 * t);
-                float s2 = std::sin(2.0f * M_PI * f2 * t);
-                float noise = rnd() * 0.40f;
-                float s = (s1 * 0.45f + s2 * 0.35f + noise) * 0.85f;
-                m_bankTyreSkidAsphalt[i] = static_cast<int16_t>(std::clamp(s, -1.0f, 1.0f) * 24000.0f);
-            }
-            writeWavFile(fbPath, m_bankTyreSkidAsphalt, SR);
-            attachEffect(m_sndTyreSkidAsphalt.get(), fbPath, true);
-            attachEffect(m_sndTyreSkidDirt.get(), fbPath, true);
-            attachEffect(m_sndTyreSkidSand.get(), fbPath, true);
-        }
+        m_bankTyreSkidDirt = m_bankTyreSkidAsphalt;
+        m_bankTyreSkidSand = m_bankTyreSkidAsphalt;
+        writeWavFile(fbPath, m_bankTyreSkidAsphalt, SR);
+        attachEffect(m_sndTyreSkidAsphalt.get(), fbPath, true);
+        attachEffect(m_sndTyreSkidDirt.get(), fbPath, true);
+        attachEffect(m_sndTyreSkidSand.get(), fbPath, true);
     }
 
-    // 13. Environmental Wind Loop
+    // 13. Environmental Wind Loop (gentle soft breeze)
     {
-        QString path = resolveAsset("sfx/wind_loop.wav");
-        uint32_t fileSR = 22050;
-        bool loaded = false;
-        if (!path.isEmpty() && readWavFile(path, m_bankWind, fileSR)) {
-            attachEffect(m_sndWind.get(), path, true);
-            loaded = true;
+        QString fbPath = makePath("wind_soft");
+        int count = static_cast<int>(SR * 2.0f);
+        m_bankWind.resize(count);
+        float lp1 = 0.0f, lp2 = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            float t = static_cast<float>(i) / SR;
+            float r = rnd();
+            float cutoff = 0.045f + 0.015f * std::sin(2.0f * static_cast<float>(M_PI) * 0.5f * t);
+            lp1 += (r - lp1) * cutoff;
+            lp2 += (lp1 - lp2) * cutoff;
+            m_bankWind[i] = static_cast<int16_t>(std::clamp(lp2 * 1.2f, -1.0f, 1.0f) * 5500.0f);
         }
-        if (!loaded) {
-            QString fbPath = makePath("wind");
-            int count = static_cast<int>(SR * 2.0f);
-            m_bankWind.resize(count);
-            float fLp = 0.0f;
-            for (int i = 0; i < count; ++i) {
-                float t = static_cast<float>(i) / SR;
-                float n = rnd();
-                float cutoff = 0.08f + 0.04f * std::sin(2.0f * M_PI * 0.8f * t);
-                fLp += (n - fLp) * cutoff;
-                float s = fLp * 1.2f;
-                m_bankWind[i] = static_cast<int16_t>(std::clamp(s, -1.0f, 1.0f) * 20000.0f);
-            }
-            writeWavFile(fbPath, m_bankWind, SR);
-            attachEffect(m_sndWind.get(), fbPath, true);
-        }
+        writeWavFile(fbPath, m_bankWind, SR);
+        attachEffect(m_sndWind.get(), fbPath, true);
     }
 
-    // 14. Engine Soundbank Tiers (5 Seamless Loops across RPM range)
-    const char* engineAssetNames[ENGINE_TIER_COUNT] = {
-        "engine_idle.wav", "engine_tier1.wav", "engine_tier2.wav", "engine_tier3.wav", "engine_tier4.wav"
-    };
-    const float tierFreqs[ENGINE_TIER_COUNT] = {33.33f, 73.33f, 140.0f, 206.66f, 273.33f};
-    const float tierDurs[ENGINE_TIER_COUNT] = {1.20f, 1.00f, 0.85f, 0.75f, 0.70f};
-
+    // 14. Engine Soundbank Tiers (5 Warm, Mellow, Seamless Purr Loops — replaces harsh 44.1kHz sawtooth buzz)
+    const float tierFreqs[ENGINE_TIER_COUNT] = {48.0f, 66.0f, 88.0f, 112.0f, 138.0f};
     for (int k = 0; k < ENGINE_TIER_COUNT; ++k) {
-        QString path = resolveAsset(QString("sfx/") + engineAssetNames[k]);
-        uint32_t fileSR = 22050;
-        bool loaded = false;
-        if (!path.isEmpty() && readWavFile(path, m_bankEngineTiers[k], fileSR)) {
-            attachEffect(m_sndEngine[k].get(), path, true);
-            loaded = true;
+        QString fbPath = makePath(QString("engine_warm_%1").arg(k).toLatin1().constData());
+        // Exact integer number of cycles for click-free seamless looping
+        int cycles = static_cast<int>(std::round(tierFreqs[k] * 1.0f));
+        int count = static_cast<int>(std::round(static_cast<float>(SR) * cycles / tierFreqs[k]));
+        m_bankEngineTiers[k].resize(count);
+        float lp = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            float phase = static_cast<float>(i) * static_cast<float>(cycles) / static_cast<float>(count);
+            float twoPi = 2.0f * static_cast<float>(M_PI);
+            float p1 = std::sin(twoPi * phase) * 0.65f;
+            float p2 = std::sin(twoPi * 2.0f * phase) * 0.28f;
+            float p3 = std::sin(twoPi * 3.0f * phase) * 0.07f;
+            float raw = p1 + p2 + p3;
+            lp += 0.14f * (raw - lp);
+            m_bankEngineTiers[k][i] = static_cast<int16_t>(std::clamp(lp, -1.0f, 1.0f) * 7500.0f);
         }
-        if (!loaded) {
-            QString fbPath = makePath(QString("engine_tier%1").arg(k).toLatin1().constData());
-            int count = static_cast<int>(SR * tierDurs[k]);
-            m_bankEngineTiers[k].resize(count);
-            float freq = tierFreqs[k];
-
-            for (int i = 0; i < count; ++i) {
-                float t = static_cast<float>(i) / SR;
-                float p1 = std::sin(2.0f * M_PI * freq * t);
-                float p2 = std::sin(4.0f * M_PI * freq * t) * 0.65f;
-                float p3 = std::sin(6.0f * M_PI * freq * t) * 0.35f;
-                float sub = std::sin(M_PI * freq * t) * 0.40f;
-
-                float s = (p1 + p2 + p3 + sub);
-                s = std::tanh(s * 1.35f);
-
-                if (k == 4) {
-                    float stutter = (std::sin(2.0f * M_PI * 26.0f * t) > 0.1f) ? 1.0f : 0.25f;
-                    s *= stutter;
-                }
-
-                m_bankEngineTiers[k][i] = static_cast<int16_t>(s * 25000.0f);
-            }
-            writeWavFile(fbPath, m_bankEngineTiers[k], SR);
-            attachEffect(m_sndEngine[k].get(), fbPath, true);
-        }
+        writeWavFile(fbPath, m_bankEngineTiers[k], SR);
+        attachEffect(m_sndEngine[k].get(), fbPath, true);
     }
 
     // 15. Menu Music (QMediaPlayer & QSoundEffect fallback)
@@ -1090,8 +1001,7 @@ void SoundManager::setSfxVolume(float vol) {
 void SoundManager::applyVolumeScales() {
     if (m_playbackRunning) return;
     // Dynamically adjust active loop volumes (fallback mode only)
-    if (m_sndMenuMusic) m_sndMenuMusic->setVolume(m_masterVolume * m_musicVolume * m_menuMusicVol);
-    if (m_sndRaceMusic) m_sndRaceMusic->setVolume(m_masterVolume * m_musicVolume * m_raceMusicVol);
+    // Music volume is driven solely by QAudioSink (when running) or QMediaPlayer (fallback)
     if (m_menuAudioOut) m_menuAudioOut->setVolume(std::clamp(m_masterVolume * m_musicVolume * m_menuMusicVol, 0.0f, 1.0f));
     if (m_raceAudioOut) m_raceAudioOut->setVolume(std::clamp(m_masterVolume * m_musicVolume * m_raceMusicVol, 0.0f, 1.0f));
 
@@ -1121,16 +1031,12 @@ void SoundManager::setTargetMusic(MusicTrack track) {
         if (loadValidatedWav(path, tempBuf, fileSampleRate)) {
             std::lock_guard<std::mutex> lock(m_mixMutex);
             m_bankMenuMusic.swap(tempBuf);
+            m_synthMenuMusicPos = 0;
         }
-        if (!m_playbackRunning) {
-            if (m_menuMusicPlayer) {
-                m_menuMusicPlayer->setSource(QUrl::fromLocalFile(path));
-                m_menuMusicPlayer->play();
-            }
-            if (m_sndMenuMusic) {
-                m_sndMenuMusic->setSource(QUrl::fromLocalFile(path));
-                m_sndMenuMusic->setLoopCount(QSoundEffect::Infinite);
-            }
+        if (!m_playbackRunning && m_menuMusicPlayer) {
+            m_menuMusicPlayer->stop();
+            m_menuMusicPlayer->setSource(QUrl::fromLocalFile(path));
+            m_menuMusicPlayer->play();
         }
         return;
     }
@@ -1143,16 +1049,12 @@ void SoundManager::setTargetMusic(MusicTrack track) {
     if (loaded) {
         std::lock_guard<std::mutex> lock(m_mixMutex);
         m_bankRaceMusic.swap(tempBuf);
+        m_synthRaceMusicPos = 0;
     }
-    if (!m_playbackRunning) {
-        if (m_raceMusicPlayer) {
-            m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
-            m_raceMusicPlayer->play();
-        }
-        if (loaded && m_sndRaceMusic) {
-            m_sndRaceMusic->setSource(QUrl::fromLocalFile(path));
-            m_sndRaceMusic->setLoopCount(QSoundEffect::Infinite);
-        }
+    if (!m_playbackRunning && m_raceMusicPlayer) {
+        m_raceMusicPlayer->stop();
+        m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
+        m_raceMusicPlayer->play();
     }
 }
 
@@ -1284,7 +1186,7 @@ void SoundManager::updateEngineLoops() {
     for (int k = 0; k < ENGINE_TIER_COUNT; ++k) {
         float desiredVol = targetWeights[k] * m_engineVolume;
         m_engineTierVolumes[k] += (desiredVol - m_engineTierVolumes[k]) * 0.35f;
-        updateLoopSafe(m_sndEngine[k].get(), m_sfxVolume * m_engineTierVolumes[k], m_engineTierVolumes[k] > 0.02f);
+        updateLoopSafe(m_sndEngine[k].get(), m_sfxVolume * m_engineTierVolumes[k] * 0.30f, m_engineTierVolumes[k] > 0.02f);
     }
 }
 
@@ -1299,19 +1201,29 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
 
     m_currentBiome = terrain.getBiome();
 
-    // 2. Music State Automation & Crossfading
+    // 2. Biome-Aware Music State Automation & Smooth Crossfading
     if (state == Core::StateType::GARAGE) {
         setTargetMusic(MusicTrack::GARAGE);
     } else if (state == Core::StateType::MAIN_MENU || state == Core::StateType::STAGE_SELECT) {
         setTargetMusic(MusicTrack::MENU);
     } else if (state == Core::StateType::GAMEPLAY || state == Core::StateType::MULTIPLAYER_RACE ||
                state == Core::StateType::ONLINE_RACE || state == Core::StateType::PAUSED) {
-        setTargetMusic(MusicTrack::RACE);
+        MusicTrack biomeTrack = MusicTrack::RACE;
+        if (m_currentBiome == "desert") {
+            biomeTrack = MusicTrack::RACE_DESERT;
+        } else if (m_currentBiome == "moon" || m_currentBiome == "arctic") {
+            biomeTrack = MusicTrack::RACE_MOON;
+        } else if (m_currentBiome == "mountain" || m_currentBiome == "volcano") {
+            biomeTrack = MusicTrack::RACE_MOUNTAIN;
+        } else if (m_currentBiome == "neon" || m_currentBiome == "highway") {
+            biomeTrack = MusicTrack::RACE_NEON;
+        }
+        setTargetMusic(biomeTrack);
     } else if (state == Core::StateType::GAME_OVER) {
         setTargetMusic(MusicTrack::NONE);
     }
 
-    float crossfadeRate = 4.0f * dt;
+    float crossfadeRate = 2.5f * dt;
     float targetMenuVol = (m_targetMusicTrack == MusicTrack::MENU || m_targetMusicTrack == MusicTrack::GARAGE ||
                            m_targetMusicTrack == MusicTrack::GAME_OVER) ? 1.0f : 0.0f;
     float targetRaceVol = isRaceMusicTrack(m_targetMusicTrack) ? ((state == Core::StateType::PAUSED) ? 0.35f : 1.0f) : 0.0f;
@@ -1323,32 +1235,44 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
                          (m_menuMusicVol > 0.05f) ? MusicTrack::MENU : MusicTrack::NONE;
     m_musicCurrentVol = std::max(m_menuMusicVol, m_raceMusicVol);
 
-    updateLoopSafe(m_sndMenuMusic.get(), m_musicVolume * m_menuMusicVol, m_menuMusicVol > 0.01f);
-    updateLoopSafe(m_sndRaceMusic.get(), m_musicVolume * m_raceMusicVol, m_raceMusicVol > 0.01f);
-
-    float effMenuVol = std::clamp(m_masterVolume * m_musicVolume * m_menuMusicVol, 0.0f, 1.0f);
-    float effRaceVol = std::clamp(m_masterVolume * m_musicVolume * m_raceMusicVol, 0.0f, 1.0f);
-
-    if (m_menuAudioOut) m_menuAudioOut->setVolume(effMenuVol);
-    if (m_raceAudioOut) m_raceAudioOut->setVolume(effRaceVol);
-
-    if (m_menuMusicPlayer) {
-        if (effMenuVol > 0.01f) {
-            if (m_menuMusicPlayer->playbackState() != QMediaPlayer::PlayingState) {
-                m_menuMusicPlayer->play();
-            }
-        } else if (m_menuMusicPlayer->playbackState() == QMediaPlayer::PlayingState && effMenuVol <= 0.005f) {
-            m_menuMusicPlayer->pause();
+    // Single-backend music playback guard:
+    // - When QAudioSink (m_playbackRunning) is active, renderMixedAudio() is the sole music output;
+    //   keep QMediaPlayer and QSoundEffect music loops strictly stopped so tracks NEVER overlap.
+    // - When QAudioSink is unavailable, use ONLY QMediaPlayer (never QSoundEffect simultaneously).
+    if (m_playbackRunning) {
+        if (m_menuMusicPlayer && m_menuMusicPlayer->playbackState() != QMediaPlayer::StoppedState) {
+            m_menuMusicPlayer->stop();
         }
-    }
+        if (m_raceMusicPlayer && m_raceMusicPlayer->playbackState() != QMediaPlayer::StoppedState) {
+            m_raceMusicPlayer->stop();
+        }
+        if (m_sndMenuMusic && m_sndMenuMusic->isPlaying()) m_sndMenuMusic->stop();
+        if (m_sndRaceMusic && m_sndRaceMusic->isPlaying()) m_sndRaceMusic->stop();
+    } else {
+        float effMenuVol = std::clamp(m_masterVolume * m_musicVolume * m_menuMusicVol, 0.0f, 1.0f);
+        float effRaceVol = std::clamp(m_masterVolume * m_musicVolume * m_raceMusicVol, 0.0f, 1.0f);
 
-    if (m_raceMusicPlayer) {
-        if (effRaceVol > 0.01f) {
-            if (m_raceMusicPlayer->playbackState() != QMediaPlayer::PlayingState) {
-                m_raceMusicPlayer->play();
+        if (m_menuAudioOut) m_menuAudioOut->setVolume(effMenuVol);
+        if (m_raceAudioOut) m_raceAudioOut->setVolume(effRaceVol);
+
+        if (m_menuMusicPlayer) {
+            if (effMenuVol > 0.01f) {
+                if (m_menuMusicPlayer->playbackState() != QMediaPlayer::PlayingState) {
+                    m_menuMusicPlayer->play();
+                }
+            } else if (m_menuMusicPlayer->playbackState() == QMediaPlayer::PlayingState && effMenuVol <= 0.005f) {
+                m_menuMusicPlayer->pause();
             }
-        } else if (m_raceMusicPlayer->playbackState() == QMediaPlayer::PlayingState && effRaceVol <= 0.005f) {
-            m_raceMusicPlayer->pause();
+        }
+
+        if (m_raceMusicPlayer) {
+            if (effRaceVol > 0.01f) {
+                if (m_raceMusicPlayer->playbackState() != QMediaPlayer::PlayingState) {
+                    m_raceMusicPlayer->play();
+                }
+            } else if (m_raceMusicPlayer->playbackState() == QMediaPlayer::PlayingState && effRaceVol <= 0.005f) {
+                m_raceMusicPlayer->pause();
+            }
         }
     }
 
@@ -1389,14 +1313,14 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     }
     updateLoopSafe(m_sndTyreRoll.get(), m_sfxVolume * m_tyreRollVolume, m_tyreRollVolume > 0.02f);
 
-    // 5. Tyre Skidding & Traction-Loss
+    // 5. Tyre Skidding & Traction-Loss (only on heavy braking or extreme slip, soft & non-harsh)
     float slip = vehicle.maxSlipSpeed();
-    bool hardBrake = (vehicle.brakeInput() > 0.25f && speedKmh > 10.0f);
-    m_isSkidding = onGround && (slip > 1.25f || hardBrake);
+    bool hardBrake = (vehicle.brakeInput() > 0.45f && speedKmh > 22.0f);
+    m_isSkidding = onGround && (slip > 3.2f || hardBrake);
 
     float targetSkid = 0.0f;
     if (m_isSkidding) {
-        targetSkid = std::clamp((slip - 1.0f) / 3.2f, 0.25f, 1.0f) * 0.80f;
+        targetSkid = std::clamp((slip - 2.6f) / 4.5f, 0.15f, 0.65f) * 0.55f;
     }
     m_tyreSkidVolume += (targetSkid - m_tyreSkidVolume) * std::min(1.0f, 15.0f * dt);
 
@@ -1442,15 +1366,15 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
     }
     m_wasAirborne = m_isAirborne;
 
-    // 9. Collision & Impact Evaluation
+    // 9. Collision & Impact Evaluation (ignore minor terrain bumps while driving smoothly)
     float impactV = vehicle.lastImpactVelocity();
-    if (impactV > 0.8f) {
-        if (impactV >= 7.0f || vehicle.isDriverDown()) {
+    if (impactV > 3.2f) {
+        if (impactV >= 8.5f || vehicle.isDriverDown()) {
             playCrash();
-        } else if (impactV >= 2.5f) {
-            playHardImpact(impactV / 5.5f);
+        } else if (impactV >= 5.2f) {
+            playHardImpact((impactV - 3.0f) / 6.0f);
         } else {
-            playSoftImpact(impactV / 2.5f);
+            playSoftImpact((impactV - 3.0f) / 4.0f);
         }
     }
 }
@@ -1459,53 +1383,88 @@ void SoundManager::renderMixedAudio(int16_t* buffer, int numSamples, int sampleR
     if (!buffer || numSamples <= 0) return;
 
     std::lock_guard<std::mutex> lock(m_mixMutex);
+
+    // Select biome-appropriate skid sample bank
+    const bool isRock = (m_currentBiome == "mountain" || m_currentBiome == "volcano");
+    const bool isSand = (m_currentBiome == "desert" || m_currentBiome == "moon");
+    const std::vector<int16_t>& skidBank = isRock ? m_bankTyreSkidAsphalt
+                                         : (isSand ? m_bankTyreSkidSand : m_bankTyreSkidDirt);
+
     for (int i = 0; i < numSamples; ++i) {
         float sum = 0.0f;
 
-        // A. Music Subsystem Mixing
-        if (m_activeMusicTrack == MusicTrack::MENU && !m_bankMenuMusic.empty()) {
+        // A. Dual-Bus Crossfaded Background Music (clean, prominent headroom)
+        if (m_menuMusicVol > 0.002f && !m_bankMenuMusic.empty()) {
+            if (m_synthMenuMusicPos < 0 || m_synthMenuMusicPos >= static_cast<int>(m_bankMenuMusic.size())) {
+                m_synthMenuMusicPos = 0;
+            }
             float s = static_cast<float>(m_bankMenuMusic[m_synthMenuMusicPos]) / 32767.0f;
-            sum += s * m_musicVolume * m_menuMusicVol * 0.70f;
-            m_synthMenuMusicPos = (m_synthMenuMusicPos + 1) % m_bankMenuMusic.size();
-        } else if (m_activeMusicTrack == MusicTrack::RACE && !m_bankRaceMusic.empty()) {
+            sum += s * m_musicVolume * m_menuMusicVol * 0.68f;
+            m_synthMenuMusicPos = (m_synthMenuMusicPos + 1) % static_cast<int>(m_bankMenuMusic.size());
+        }
+        if (m_raceMusicVol > 0.002f && !m_bankRaceMusic.empty()) {
+            if (m_synthRaceMusicPos < 0 || m_synthRaceMusicPos >= static_cast<int>(m_bankRaceMusic.size())) {
+                m_synthRaceMusicPos = 0;
+            }
             float s = static_cast<float>(m_bankRaceMusic[m_synthRaceMusicPos]) / 32767.0f;
-            sum += s * m_musicVolume * m_raceMusicVol * 0.70f;
-            m_synthRaceMusicPos = (m_synthRaceMusicPos + 1) % m_bankRaceMusic.size();
+            sum += s * m_musicVolume * m_raceMusicVol * 0.68f;
+            m_synthRaceMusicPos = (m_synthRaceMusicPos + 1) % static_cast<int>(m_bankRaceMusic.size());
         }
 
-        // B. Continuous Engine Synthesis
-        if (m_engineVolume > 0.01f) {
-            float freq = 33.33f * m_enginePitch;
-            m_synthEnginePhase += (freq / static_cast<float>(sampleRate));
-            if (m_synthEnginePhase > 1.0f) m_synthEnginePhase -= 1.0f;
+        // B. Warm, Smooth, Pleasant Engine Purr (replaces raspy 44.1kHz buzz loops)
+        m_smoothedEnginePitch += (m_enginePitch - m_smoothedEnginePitch) * 0.0018f;
+        m_smoothedEngineVol += (m_engineVolume - m_smoothedEngineVol) * 0.0015f;
+        if (m_smoothedEngineVol > 0.005f) {
+            const bool isElectric = (m_currentVehicleType == Physics::VehicleType::ELECTRIC_OFFROADER);
+            float baseFreq = isElectric ? (115.0f + 95.0f * m_smoothedEnginePitch)
+                                        : (42.0f + 38.0f * m_smoothedEnginePitch);
+            m_synthEnginePhase += (baseFreq / static_cast<float>(sampleRate));
+            if (m_synthEnginePhase >= 1.0f) m_synthEnginePhase -= 1.0f;
 
-            float p1 = std::sin(2.0f * M_PI * m_synthEnginePhase);
-            float p2 = std::sin(4.0f * M_PI * m_synthEnginePhase) * 0.6f;
-            float engRaw = (p1 + p2);
-            float engShaped = std::tanh(engRaw * (1.2f + 0.6f * m_engineThrottle));
-            sum += engShaped * m_sfxVolume * m_engineVolume * 0.45f;
+            const float twoPi = 2.0f * static_cast<float>(M_PI);
+            float rawPurr = 0.0f;
+            if (isElectric) {
+                // Silky futuristic EV hum (pure sine + gentle fifth shimmer)
+                rawPurr = std::sin(twoPi * m_synthEnginePhase) * 0.72f
+                        + std::sin(twoPi * 1.5f * m_synthEnginePhase) * 0.22f;
+            } else {
+                // Warm mellow 4-stroke purr (fundamental + soft octave + subtle 3rd)
+                rawPurr = std::sin(twoPi * m_synthEnginePhase) * 0.62f
+                        + std::sin(twoPi * 2.0f * m_synthEnginePhase) * 0.28f
+                        + std::sin(twoPi * 3.0f * m_synthEnginePhase) * (0.06f + 0.06f * m_engineThrottle);
+            }
+            // Cascaded 2-pole warm low-pass filter so there is zero harshness or buzz
+            float lpAlpha = isElectric ? 0.14f : (0.09f + 0.06f * m_engineThrottle);
+            m_engineLpState += lpAlpha * (rawPurr - m_engineLpState);
+            m_engineLpState2 += lpAlpha * (m_engineLpState - m_engineLpState2);
+            sum += m_engineLpState2 * m_sfxVolume * m_smoothedEngineVol * 0.15f;
         }
 
-        // C. Tyre Rolling Rumble
+        // C. Soft Low-Passed Road Hum (gentle tyre roll, zero static)
         if (m_tyreRollVolume > 0.01f && !m_bankTyreRoll.empty()) {
-            int idx = (i * 2) % m_bankTyreRoll.size();
-            float s = static_cast<float>(m_bankTyreRoll[idx]) / 32767.0f;
-            sum += s * m_sfxVolume * m_tyreRollVolume * 0.40f;
+            size_t pos = m_synthTyreRollPos % m_bankTyreRoll.size();
+            float s = static_cast<float>(m_bankTyreRoll[pos]) / 32767.0f;
+            m_synthTyreRollPos = (pos + 1) % m_bankTyreRoll.size();
+            m_tyreLpState += 0.08f * (s - m_tyreLpState);
+            sum += m_tyreLpState * m_sfxVolume * m_tyreRollVolume * 0.08f;
         }
 
-        // D. Tyre Skidding Screech
-        if (m_tyreSkidVolume > 0.01f) {
-            m_synthSkidPhase += (2400.0f / static_cast<float>(sampleRate));
-            if (m_synthSkidPhase > 1.0f) m_synthSkidPhase -= 1.0f;
-            float skidS = std::sin(2.0f * M_PI * m_synthSkidPhase);
-            sum += skidS * m_sfxVolume * m_tyreSkidVolume * 0.50f;
+        // D. Soft Muffled Tire Brush on Heavy Brake/Drift (heavily low-passed, zero screech)
+        if (m_tyreSkidVolume > 0.01f && !skidBank.empty()) {
+            size_t pos = m_synthSkidPos % skidBank.size();
+            float s = static_cast<float>(skidBank[pos]) / 32767.0f;
+            m_synthSkidPos = (pos + 1) % skidBank.size();
+            m_skidLpState += 0.07f * (s - m_skidLpState);
+            sum += m_skidLpState * m_sfxVolume * m_tyreSkidVolume * 0.10f;
         }
 
-        // E. Wind Rush
+        // E. Gentle Atmospheric Breeze (soft low-passed wind)
         if (m_windVolume > 0.01f && !m_bankWind.empty()) {
-            int idx = i % m_bankWind.size();
-            float s = static_cast<float>(m_bankWind[idx]) / 32767.0f;
-            sum += s * m_sfxVolume * m_windVolume * 0.35f;
+            size_t pos = m_synthWindPos % m_bankWind.size();
+            float s = static_cast<float>(m_bankWind[pos]) / 32767.0f;
+            m_synthWindPos = (pos + 1) % m_bankWind.size();
+            m_windLpState += 0.10f * (s - m_windLpState);
+            sum += m_windLpState * m_sfxVolume * m_windVolume * 0.10f;
         }
 
         // F. Event One-Shots (polyphonic software mixing)
@@ -1514,16 +1473,16 @@ void SoundManager::renderMixedAudio(int16_t* buffer, int numSamples, int sampleR
                 it = m_oneShots.erase(it);
             } else {
                 float s = static_cast<float>((*it->bank)[it->pos]) / 32767.0f;
-                sum += s * m_sfxVolume * it->volume * 0.65f;
+                sum += s * m_sfxVolume * it->volume * 0.55f;
                 it->pos++;
                 ++it;
             }
         }
 
-        // Master Volume Scaling & Anti-Clipping Limiter (Soft saturation curve)
+        // Master Volume Scaling & Warm Anti-Clipping Soft Limiter
         float masterScaled = sum * m_masterVolume;
-        float limited = std::tanh(masterScaled);
-        buffer[i] = static_cast<int16_t>(limited * 32000.0f);
+        float limited = std::tanh(masterScaled * 0.90f);
+        buffer[i] = static_cast<int16_t>(limited * 31500.0f);
     }
 }
 

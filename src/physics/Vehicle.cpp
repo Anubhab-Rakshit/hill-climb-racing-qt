@@ -118,7 +118,8 @@ struct Vehicle::Box2DVehicleSim {
 
         const float lxMin = -cfg.spriteAnchor.x / 80.25f;
         const float lxMax = (cfg.spriteWidth - cfg.spriteAnchor.x) / 80.25f;
-        const float lyMax = cfg.spriteAnchor.y / 80.25f;
+        // Trim transparent sprite headroom so the Box2D roof matches the visible cabin/rollcage
+        const float lyMax = (cfg.spriteAnchor.y / 80.25f) * 0.72f;
         const float lyMin = -(cfg.spriteHeight - cfg.spriteAnchor.y) / 80.25f;
         const float skidY = std::min(-0.06f, lyMin - 0.04f);
 
@@ -558,14 +559,24 @@ struct Vehicle::Box2DVehicleSim {
             owner.m_spawnGraceTimer = std::max(0.0f, owner.m_spawnGraceTimer - Box2DPhysics::kFixedDt);
         } else if (!owner.m_driverDown) {
             const float cosA = std::cos(owner.m_chassisAngle);
-            const bool overturned = cosA < -0.15f;
+            const float sinA = std::sin(owner.m_chassisAngle);
+            const bool overturned = (cosA < -0.25f); // Inverted past ~104 deg
+
+            // Check actual physical ground contact using the true Box2D roof plane (chassisCenterY + chassisHalfY)
+            // and driver head position so inverted crashes trigger right when the roof/head hits terrain.
             const Vec2 head = owner.driverHeadPos();
             const float headGround = terrain.getHeight(head.x);
-            const bool roofContact = overturned && (owner.m_chassisContact || head.y <= headGround + 0.04f);
-            const bool violentRoofImpact = cosA < 0.20f && owner.m_chassisContact && owner.m_chassisVel.length() > 6.0f;
-            if (roofContact || violentRoofImpact) {
+            const bool headOnGround = (head.y <= headGround + 0.10f);
+
+            const float roofLocalY = chassisCenterY + chassisHalfY;
+            const Vec2 roofWorld(owner.m_chassisPos.x + (chassisCenterX * cosA - roofLocalY * sinA),
+                                 owner.m_chassisPos.y + (chassisCenterX * sinA + roofLocalY * cosA));
+            const float roofGround = terrain.getHeight(roofWorld.x);
+            const bool roofOnGround = (roofWorld.y <= roofGround + 0.12f);
+
+            if (overturned && ((owner.m_chassisContact && roofOnGround) || headOnGround)) {
                 owner.m_crashContactTimer += Box2DPhysics::kFixedDt;
-                if (owner.m_crashContactTimer >= 0.25f) {
+                if (owner.m_crashContactTimer >= 0.20f) {
                     owner.m_driverDown = true;
                 }
             } else {
@@ -1623,9 +1634,8 @@ void Vehicle::step(float dt, const Terrain& terrain, const Core::ProfileManager&
             }
         }
 
-        const bool roofContact = isOverturned && (roofGroundContact || head.y <= headGround + 0.04f);
-        const bool violentRoofImpact = finalCosA < 0.20f && roofGroundContact && m_chassisVel.length() > 6.0f;
-        if (roofContact || violentRoofImpact) {
+        const bool roofContact = (finalCosA < -0.25f) && (roofGroundContact || head.y <= headGround + 0.02f);
+        if (roofContact) {
             m_crashContactTimer += dt;
             if (m_crashContactTimer >= 0.25f) {
                 m_driverDown = true;
