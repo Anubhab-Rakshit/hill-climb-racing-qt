@@ -29,18 +29,19 @@ struct StageCardMeta {
     int difficultyStars;
     std::string unlockRequirement;
     uint32_t stripeColor;
+    uint32_t selectGlowColor;
 };
 
 static const StageCardMeta s_stages[9] = {
-    {"countryside", "COUNTRYSIDE", "Rolling emerald hills & pastoral tranquility", "1.0G", "(Normal)", 0xFF4ADE80, 3, "Starter Stage", Theme::GREEN_GAS},
-    {"desert", "DESERT", "Arid dunes with shifting sands & loose traction", "1.0G", "(Loose)", 0xFFFFB300, 3, "Clear Countryside", Theme::GOLD},
-    {"arctic", "ARCTIC", "Sub-zero ice sheets with minimal tyre grip", "1.0G", "(Ice)", 0xFF38BDF8, 4, "Clear Desert", 0xFF00E5FF},
-    {"mountain", "MOUNTAIN RIDGE", "Craggy rocky escarpments & steep climbs", "1.0G", "(Rocky)", 0xFF90A4AE, 4, "Clear Arctic", 0xFF78909C},
-    {"moon", "THE MOON", "Floaty low-G impact craters & mega air", "0.16G", "(Lunar)", 0xFFE2E8F0, 5, "Clear Mountain", 0xFFECEFF1},
-    {"volcano", "INFERNO PEAKS", "Dense gravity & molten volcanic calderas", "1.17G", "(Heavy)", 0xFFFF5722, 5, "Clear The Moon", 0xFFFF3D00},
-    {"neon", "NEON HIGHWAY", "Cyberpunk synthwave grid & high-speed loops", "1.0G", "(Speed)", 0xFF00E5FF, 4, "Clear Inferno", 0xFF00E5FF},
-    {"super_countryside", "SUPER COUNTRYSIDE", "Roller-coaster mega jumps & steep valleys", "1.0G", "(Extreme)", 0xFF00E676, 5, "Clear Neon", 0xFF00E676},
-    {"seasons", "CHANGING SEASONS", "Dynamic 4-season endurance journey", "1.0G", "(Dynamic)", 0xFFFFB74D, 5, "Clear Super Country", 0xFFFFB74D}
+    {"countryside", "COUNTRYSIDE", "Rolling emerald hills & pastoral tranquility", "1.0G", "(Normal)", 0xFF4ADE80, 3, "Starter Stage", Theme::GREEN_GAS, 0xFFFF9800},
+    {"desert", "DESERT", "Arid dunes with shifting sands & loose traction", "1.0G", "(Loose)", 0xFFFFB300, 3, "Clear Countryside", Theme::GOLD, 0xFFFF9800},
+    {"arctic", "ARCTIC", "Sub-zero ice sheets with minimal tyre grip", "1.0G", "(Ice)", 0xFF38BDF8, 4, "Clear Desert", 0xFF00E5FF, 0xFFFF9800},
+    {"mountain", "MOUNTAIN", "Dangerous 45-degree rock faces & cliff drops", "1.0G", "(Rocky)", 0xFF38BDF8, 3, "Clear Arctic", 0xFF78909C, 0xFFFF9800},
+    {"moon", "MOON", "Extreme low gravity with mammoth crater jumps", "0.16G", "(Lunar)", 0xFF38BDF8, 4, "Clear Mountain", 0xFFECEFF1, 0xFFFF9800},
+    {"volcano", "VOLCANO", "Smoldering basalt peaks and geothermal fissures", "1.17G", "(Heavy)", 0xFFFF5252, 5, "Clear The Moon", 0xFFFF3D00, 0xFFFF9800},
+    {"neon", "NEON HIGHWAY", "Synthetic cyber grid with neon light corridors", "1.0G", "(Speed)", 0xFF38BDF8, 4, "Clear Inferno", 0xFF00E5FF, 0xFFF542FF},
+    {"super_countryside", "SUPER COUNTRYSIDE", "Extreme rollercoaster hills pushing suspension limits", "1.0G", "(Extreme)", 0xFF4ADE80, 4, "Clear Neon", 0xFF00E676, 0xFFFF9800},
+    {"seasons", "CHANGING SEASONS", "Spring thaw, summer heat, autumn fog, winter ice", "1.0G", "(Dynamic)", 0xFFFFB300, 4, "Clear Super Country", 0xFFFFB74D, 0xFFFF9800}
 };
 
 QColor toQColor(uint32_t argb) {
@@ -696,15 +697,46 @@ void StageSelectScreen::drawBackdrop(Graphics::Framebuffer& fb) {
     rightGlow.setColorAt(1.0, QColor(245, 168, 96, 0));
     p.fillRect(0, 0, m_width, m_height, rightGlow);
 
-    // 3. Soft twilight stars in upper sky
+    // 3. Soft twilight stars in upper sky + glowing full moon on Page 2
     p.setPen(Qt::NoPen);
-    for (int s = 0; s < 32; ++s) {
+    for (int s = 0; s < 40; ++s) {
         qreal sx = std::fmod(s * 97.3 + 23.0, static_cast<qreal>(m_width));
         qreal sy = std::fmod(s * 53.7 + 14.0, static_cast<qreal>(m_height * 0.42));
         qreal twinkle = 0.55 + 0.45 * std::sin(m_animTime * 1.8f + s * 0.9f);
-        p.setBrush(QColor(210, 232, 255, static_cast<int>(130 * twinkle)));
+        p.setBrush(QColor(215, 236, 255, static_cast<int>(145 * twinkle)));
         qreal r = (s % 4 == 0) ? 1.8 : 1.1;
         p.drawEllipse(QPointF(sx, sy), r, r);
+    }
+
+    if (m_page == 1) {
+        // Moonlit sky glow & cratered full moon on upper-left margin
+        const qreal moonX = m_width * 0.044;
+        const qreal moonY = m_height * 0.21;
+        const qreal moonR = (m_height >= 700) ? 24.0 : 18.0;
+        QRadialGradient moonHalo(moonX, moonY, moonR * 3.2);
+        moonHalo.setColorAt(0.0, QColor(180, 224, 255, 115));
+        moonHalo.setColorAt(0.45, QColor(120, 182, 240, 40));
+        moonHalo.setColorAt(1.0, QColor(80, 140, 210, 0));
+        p.setBrush(moonHalo);
+        p.drawEllipse(QPointF(moonX, moonY), moonR * 3.2, moonR * 3.2);
+
+        QRadialGradient moonBody(moonX - moonR * 0.25, moonY - moonR * 0.25, moonR * 1.15);
+        moonBody.setColorAt(0.0, QColor(246, 252, 255));
+        moonBody.setColorAt(0.65, QColor(202, 224, 244));
+        moonBody.setColorAt(1.0, QColor(148, 178, 210));
+        p.setBrush(moonBody);
+        p.drawEllipse(QPointF(moonX, moonY), moonR, moonR);
+
+        p.setBrush(QColor(135, 166, 198, 95));
+        p.drawEllipse(QPointF(moonX - moonR * 0.28, moonY - moonR * 0.14), moonR * 0.24, moonR * 0.20);
+        p.drawEllipse(QPointF(moonX + moonR * 0.24, moonY + moonR * 0.22), moonR * 0.30, moonR * 0.24);
+        p.drawEllipse(QPointF(moonX + moonR * 0.16, moonY - moonR * 0.34), moonR * 0.14, moonR * 0.12);
+    } else if (m_page == 2) {
+        // Subtle synthwave violet atmosphere on Page 3
+        QRadialGradient neonGlow(m_width * 0.22, m_height * 0.50, m_width * 0.42);
+        neonGlow.setColorAt(0.0, QColor(186, 48, 242, 48));
+        neonGlow.setColorAt(1.0, QColor(186, 48, 242, 0));
+        p.fillRect(0, 0, m_width, m_height, neonGlow);
     }
 
     // 4. Distant mountain silhouettes framing the left and right edges
@@ -925,52 +957,412 @@ void StageSelectScreen::drawStageThumbnail(Graphics::Framebuffer& fb, int x, int
         ig.setColorAt(1.0, QColor(68, 148, 192));
         p.setBrush(ig);
         p.drawPath(ice);
-    } else {
-        // Other biomes (Mountain, Moon, Volcano, Neon, Super Countryside, Seasons)
-        uint32_t skyTop = 0xFF1A232E, skyBot = 0xFF546E7A, groundCol = 0xFF90A4AE, subCol = 0xFF37474F;
-        float freq = 10.0f, spd = 0.4f, amp = 16.0f, baseFrac = 0.58f;
-        if (stageIdx == 4) { skyTop = 0xFF04070E; skyBot = 0xFF1B263B; groundCol = 0xFFB0BEC5; subCol = 0xFF546E7A; freq = 4.5f; spd = 0.0f; amp = 11.0f; baseFrac = 0.62f; }
-        else if (stageIdx == 5) { skyTop = 0xFF1F0606; skyBot = 0xFF7F1D1D; groundCol = 0xFFFF3D00; subCol = 0xFF4E1111; freq = 9.5f; spd = 1.0f; amp = 18.0f; }
-        else if (stageIdx == 6) { skyTop = 0xFF0D001A; skyBot = 0xFF4A148C; groundCol = 0xFF00E5FF; subCol = 0xFF880E4F; freq = 8.5f; spd = 1.4f; amp = 15.0f; }
-        else if (stageIdx == 7) { skyTop = 0xFF01579B; skyBot = 0xFF4FC3F7; groundCol = 0xFF00E676; subCol = 0xFF00897B; freq = 5.5f; spd = 1.0f; amp = 22.0f; }
-        else if (stageIdx >= 8) { skyTop = 0xFF263238; skyBot = 0xFF78909C; groundCol = 0xFFFFD54F; subCol = 0xFF5D4037; freq = 7.0f; spd = 0.8f; amp = 15.0f; }
+    } else if (stageIdx == 3) {
+        // MOUNTAIN: Bright alpine sky, soft clouds, dramatic snow-capped mountain peak & pine forests
+        QLinearGradient sky(x, y, x, y + h);
+        sky.setColorAt(0.0, QColor(24, 114, 212));
+        sky.setColorAt(0.55, QColor(98, 182, 246));
+        sky.setColorAt(1.0, QColor(196, 232, 255));
+        p.fillRect(r, sky);
 
-        QLinearGradient skyGrad(x, y, x, y + h);
-        skyGrad.setColorAt(0.0, toQColor(skyTop));
-        skyGrad.setColorAt(1.0, toQColor(skyBot));
-        p.fillRect(r, skyGrad);
+        // Soft alpine clouds
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 200));
+        p.drawEllipse(QPointF(x + w * 0.78, y + h * 0.22), w * 0.10, h * 0.08);
+        p.drawEllipse(QPointF(x + w * 0.86, y + h * 0.24), w * 0.08, h * 0.07);
+        p.drawEllipse(QPointF(x + w * 0.14, y + h * 0.20), w * 0.09, h * 0.07);
 
-        if (stageIdx == 4) {
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(30, 136, 229));
-            p.drawEllipse(QPointF(x + w - 34, y + 26), 13.0, 13.0);
-            p.setBrush(QColor(67, 160, 71));
-            p.drawEllipse(QPointF(x + w - 31, y + 23), 6.0, 5.0);
+        // Main faceted snow-capped alpine peak
+        QPolygonF mtnSun;
+        mtnSun << QPointF(x + w * 0.02, y + h * 0.85)
+               << QPointF(x + w * 0.42, y + h * 0.12)
+               << QPointF(x + w * 0.56, y + h * 0.85);
+        p.setBrush(QColor(238, 248, 255));
+        p.drawPolygon(mtnSun);
+
+        QPolygonF mtnShade;
+        mtnShade << QPointF(x + w * 0.42, y + h * 0.12)
+                 << QPointF(x + w * 0.82, y + h * 0.85)
+                 << QPointF(x + w * 0.50, y + h * 0.85);
+        p.setBrush(QColor(72, 126, 178));
+        p.drawPolygon(mtnShade);
+
+        // Secondary right peak
+        QPolygonF mtnRight;
+        mtnRight << QPointF(x + w * 0.62, y + h * 0.88)
+                 << QPointF(x + w * 0.88, y + h * 0.34)
+                 << QPointF(x + w * 1.04, y + h * 0.88);
+        p.setBrush(QColor(112, 162, 206));
+        p.drawPolygon(mtnRight);
+
+        // Foreground rocky snow-dusted slopes
+        QPainterPath slope;
+        slope.moveTo(x, y + h);
+        slope.lineTo(x, y + h * 0.64);
+        slope.cubicTo(x + w * 0.30, y + h * 0.56, x + w * 0.65, y + h * 0.84, x + w, y + h * 0.68);
+        slope.lineTo(x + w, y + h);
+        slope.closeSubpath();
+        QLinearGradient slg(x, y + h * 0.58, x, y + h);
+        slg.setColorAt(0.0, QColor(148, 198, 232));
+        slg.setColorAt(1.0, QColor(42, 74, 108));
+        p.setBrush(slg);
+        p.drawPath(slope);
+
+        // Snow-dusted pine trees framing left and right ridges
+        auto drawAlpinePine = [&](qreal px, qreal py, qreal ph) {
+            p.setBrush(QColor(22, 62, 74));
+            for (int t = 0; t < 3; ++t) {
+                qreal ty = py - ph * (0.28 + t * 0.26);
+                qreal tw = ph * (0.34 - t * 0.07);
+                QPolygonF tri;
+                tri << QPointF(px, ty - ph * 0.32) << QPointF(px + tw, ty + ph * 0.12) << QPointF(px - tw, ty + ph * 0.12);
+                p.drawPolygon(tri);
+            }
+            p.setBrush(QColor(232, 246, 255, 200));
+            QPolygonF cap;
+            cap << QPointF(px, py - ph * 0.86) << QPointF(px + ph * 0.14, py - ph * 0.62) << QPointF(px - ph * 0.14, py - ph * 0.62);
+            p.drawPolygon(cap);
+        };
+        drawAlpinePine(x + w * 0.10, y + h * 0.82, h * 0.38);
+        drawAlpinePine(x + w * 0.18, y + h * 0.85, h * 0.48);
+        drawAlpinePine(x + w * 0.26, y + h * 0.88, h * 0.32);
+        drawAlpinePine(x + w * 0.88, y + h * 0.84, h * 0.42);
+        drawAlpinePine(x + w * 0.95, y + h * 0.82, h * 0.34);
+    } else if (stageIdx == 4) {
+        // MOON: Deep starry space, glowing Earth globe in top-right, cratered lunar ridges
+        QLinearGradient sky(x, y, x, y + h);
+        sky.setColorAt(0.0, QColor(4, 8, 20));
+        sky.setColorAt(0.60, QColor(11, 22, 44));
+        sky.setColorAt(1.0, QColor(24, 42, 70));
+        p.fillRect(r, sky);
+
+        // Twinkling starfield
+        p.setPen(Qt::NoPen);
+        for (int s = 0; s < 24; ++s) {
+            qreal sx = x + std::fmod(s * 41.7 + 11.0, static_cast<qreal>(w - 8));
+            qreal sy = y + std::fmod(s * 23.3 + 7.0, static_cast<qreal>(h * 0.56));
+            p.setBrush(QColor(232, 244, 255, (s % 3 == 0) ? 230 : 140));
+            p.drawEllipse(QPointF(sx, sy), (s % 5 == 0) ? 1.5 : 0.9, (s % 5 == 0) ? 1.5 : 0.9);
         }
 
-        QPainterPath hillPath;
-        QPainterPath ridgePath;
-        hillPath.moveTo(x, y + h);
+        // Glowing Earth globe in top-right sky
+        qreal ex = x + w * 0.84;
+        qreal ey = y + h * 0.28;
+        qreal er = h * 0.19;
+        QRadialGradient eHalo(ex, ey, er * 1.55);
+        eHalo.setColorAt(0.0, QColor(56, 182, 255, 130));
+        eHalo.setColorAt(1.0, QColor(56, 182, 255, 0));
+        p.setBrush(eHalo);
+        p.drawEllipse(QPointF(ex, ey), er * 1.55, er * 1.55);
+
+        QRadialGradient eGrad(ex - er * 0.25, ey - er * 0.25, er * 1.15);
+        eGrad.setColorAt(0.0, QColor(92, 206, 255));
+        eGrad.setColorAt(0.55, QColor(28, 120, 218));
+        eGrad.setColorAt(1.0, QColor(12, 48, 118));
+        p.setBrush(eGrad);
+        p.drawEllipse(QPointF(ex, ey), er, er);
+        // Green continents
+        p.setBrush(QColor(74, 212, 112, 215));
+        p.drawEllipse(QPointF(ex - er * 0.25, ey - er * 0.18), er * 0.42, er * 0.28);
+        p.drawEllipse(QPointF(ex + er * 0.26, ey + er * 0.22), er * 0.34, er * 0.24);
+
+        // Distant craggy lunar horizon
+        QPainterPath farMoon;
+        farMoon.moveTo(x, y + h);
+        farMoon.lineTo(x, y + h * 0.64);
+        farMoon.lineTo(x + w * 0.18, y + h * 0.50);
+        farMoon.lineTo(x + w * 0.38, y + h * 0.66);
+        farMoon.lineTo(x + w * 0.64, y + h * 0.58);
+        farMoon.lineTo(x + w * 0.85, y + h * 0.54);
+        farMoon.lineTo(x + w, y + h * 0.62);
+        farMoon.lineTo(x + w, y + h);
+        farMoon.closeSubpath();
+        p.setBrush(QColor(118, 134, 154));
+        p.drawPath(farMoon);
+
+        // Foreground sunlit lunar regolith surface
+        QPainterPath fgMoon;
+        fgMoon.moveTo(x, y + h);
+        fgMoon.lineTo(x, y + h * 0.72);
+        fgMoon.cubicTo(x + w * 0.32, y + h * 0.62, x + w * 0.68, y + h * 0.78, x + w, y + h * 0.68);
+        fgMoon.lineTo(x + w, y + h);
+        fgMoon.closeSubpath();
+        QLinearGradient mg(x, y + h * 0.62, x, y + h);
+        mg.setColorAt(0.0, QColor(196, 208, 222));
+        mg.setColorAt(0.45, QColor(138, 152, 170));
+        mg.setColorAt(1.0, QColor(74, 86, 102));
+        p.setBrush(mg);
+        p.drawPath(fgMoon);
+
+        // Impact craters with bright rims & dark bowls
+        auto drawCrater = [&](qreal cx0, qreal cy0, qreal rx, qreal ry) {
+            p.setPen(QPen(QColor(224, 234, 246, 185), 1.4));
+            p.setBrush(QColor(46, 56, 70));
+            p.drawEllipse(QPointF(cx0, cy0), rx, ry);
+        };
+        drawCrater(x + w * 0.20, y + h * 0.84, w * 0.085, h * 0.055);
+        drawCrater(x + w * 0.54, y + h * 0.88, w * 0.105, h * 0.060);
+        drawCrater(x + w * 0.82, y + h * 0.79, w * 0.065, h * 0.042);
+    } else if (stageIdx == 5) {
+        // VOLCANO: Fiery smoky sky, erupting basalt cone, glowing crater & molten lava rivers
+        QLinearGradient sky(x, y, x, y + h);
+        sky.setColorAt(0.0, QColor(44, 10, 10));
+        sky.setColorAt(0.45, QColor(138, 30, 14));
+        sky.setColorAt(1.0, QColor(228, 76, 20));
+        p.fillRect(r, sky);
+
+        // Rising ash & smoke plume from caldera
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(68, 26, 22, 180));
+        p.drawEllipse(QPointF(x + w * 0.68, y + h * 0.24), w * 0.12, h * 0.14);
+        p.drawEllipse(QPointF(x + w * 0.76, y + h * 0.14), w * 0.15, h * 0.15);
+        p.drawEllipse(QPointF(x + w * 0.88, y + h * 0.08), w * 0.16, h * 0.14);
+
+        // Left jagged volcanic ridge
+        QPolygonF leftPeak;
+        leftPeak << QPointF(x, y + h * 0.84)
+                 << QPointF(x + w * 0.18, y + h * 0.48)
+                 << QPointF(x + w * 0.36, y + h * 0.68)
+                 << QPointF(x + w * 0.44, y + h * 0.84);
+        p.setBrush(QColor(54, 22, 18));
+        p.drawPolygon(leftPeak);
+
+        // Main basalt volcano cone
+        QPolygonF volcano;
+        volcano << QPointF(x + w * 0.32, y + h * 0.84)
+                << QPointF(x + w * 0.62, y + h * 0.34)
+                << QPointF(x + w * 0.72, y + h * 0.34)
+                << QPointF(x + w * 1.02, y + h * 0.84);
+        QLinearGradient vg(x + w * 0.67, y + h * 0.34, x + w * 0.67, y + h * 0.88);
+        vg.setColorAt(0.0, QColor(78, 28, 22));
+        vg.setColorAt(1.0, QColor(26, 12, 14));
+        p.setBrush(vg);
+        p.drawPolygon(volcano);
+
+        // Glowing molten crater top
+        QRadialGradient craterGlow(x + w * 0.67, y + h * 0.34, w * 0.14);
+        craterGlow.setColorAt(0.0, QColor(255, 242, 136, 255));
+        craterGlow.setColorAt(0.45, QColor(255, 118, 20, 200));
+        craterGlow.setColorAt(1.0, QColor(255, 60, 0, 0));
+        p.setBrush(craterGlow);
+        p.drawEllipse(QPointF(x + w * 0.67, y + h * 0.34), w * 0.14, h * 0.14);
+
+        // Dark obsidian caldera floor
+        p.setBrush(QColor(28, 14, 14));
+        p.drawRect(QRectF(x, y + h * 0.76, w, h * 0.24));
+
+        // Winding glowing lava rivers
+        QPainterPath lava;
+        lava.moveTo(x + w * 0.67, y + h * 0.36);
+        lava.cubicTo(x + w * 0.60, y + h * 0.56, x + w * 0.48, y + h * 0.74, x + w * 0.22, y + h * 0.88);
+        lava.moveTo(x + w * 0.68, y + h * 0.38);
+        lava.cubicTo(x + w * 0.74, y + h * 0.60, x + w * 0.82, y + h * 0.74, x + w * 0.94, y + h * 0.94);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(255, 92, 14, 180), 6.0, Qt::SolidLine, Qt::RoundCap));
+        p.drawPath(lava);
+        p.setPen(QPen(QColor(255, 224, 84, 245), 2.4, Qt::SolidLine, Qt::RoundCap));
+        p.drawPath(lava);
+    } else if (stageIdx == 6) {
+        // NEON HIGHWAY: Synthwave purple sky, cyberpunk skyline, 3D cyan grid, glowing cyan->magenta hill wave
+        QLinearGradient sky(x, y, x, y + h);
+        sky.setColorAt(0.0, QColor(14, 4, 38));
+        sky.setColorAt(0.55, QColor(44, 12, 92));
+        sky.setColorAt(1.0, QColor(78, 16, 118));
+        p.fillRect(r, sky);
+
+        // Cyberpunk city skyline silhouettes on left & right
+        p.setPen(Qt::NoPen);
+        const qreal horizonY = y + h * 0.64;
+        struct Bldg { qreal bx, bw, bh; };
+        const Bldg bldgs[] = {
+            {0.02, 0.06, 0.26}, {0.09, 0.05, 0.38}, {0.15, 0.06, 0.22}, {0.22, 0.05, 0.44},
+            {0.28, 0.06, 0.32}, {0.35, 0.04, 0.20}, {0.66, 0.05, 0.26}, {0.72, 0.06, 0.40},
+            {0.79, 0.05, 0.30}, {0.86, 0.06, 0.22}, {0.93, 0.06, 0.28}
+        };
+        for (const auto& b : bldgs) {
+            QRectF br(x + w * b.bx, horizonY - h * b.bh, w * b.bw, h * b.bh);
+            p.setBrush(QColor(24, 10, 56, 235));
+            p.drawRect(br);
+            // Tiny lit cyan/magenta neon windows
+            p.setBrush(QColor(0, 229, 255, 165));
+            for (int wy = 4; wy < static_cast<int>(br.height()) - 6; wy += 7) {
+                p.drawRect(QRectF(br.left() + 3.0, br.top() + wy, br.width() - 6.0, 2.0));
+            }
+        }
+
+        // Dark cyber grid floor
+        p.setBrush(QColor(18, 6, 44));
+        p.drawRect(QRectF(x, horizonY, w, y + h - horizonY));
+
+        // Perspective neon cyan wireframe grid
+        p.setPen(QPen(QColor(0, 224, 255, 115), 1.0));
+        for (int row = 1; row <= 5; ++row) {
+            qreal gy = horizonY + (y + h - horizonY) * (row * row) / 25.0;
+            p.drawLine(QPointF(x, gy), QPointF(x + w, gy));
+        }
+        for (int col = -6; col <= 6; ++col) {
+            qreal topX = x + w * 0.5 + col * (w * 0.07);
+            qreal botX = x + w * 0.5 + col * (w * 0.20);
+            p.drawLine(QPointF(topX, horizonY), QPointF(botX, y + h));
+        }
+
+        // Glowing dual-tone neon hill wave (cyan -> magenta -> cyan)
+        QPainterPath wave;
         for (int px = 0; px <= w; px += 4) {
             float t = static_cast<float>(px) / static_cast<float>(w);
-            qreal hy = y + std::sin(t * freq + m_animTime * spd) * amp + h * baseFrac;
-            hillPath.lineTo(x + px, hy);
-            if (px == 0) ridgePath.moveTo(x + px, hy);
-            else ridgePath.lineTo(x + px, hy);
+            qreal hy = y + h * 0.64 - std::sin(t * 6.28318f - 1.5708f) * (h * 0.16);
+            if (px == 0) wave.moveTo(x + px, hy);
+            else wave.lineTo(x + px, hy);
         }
-        hillPath.lineTo(x + w, y + h);
-        hillPath.closeSubpath();
-
-        QLinearGradient groundGrad(x, y + h * 0.45, x, y + h);
-        groundGrad.setColorAt(0.0, toQColor(subCol));
-        groundGrad.setColorAt(1.0, toQColor(subCol).darker(150));
-        p.setPen(Qt::NoPen);
-        p.setBrush(groundGrad);
-        p.drawPath(hillPath);
+        QLinearGradient neonGrad(x, y, x + w, y);
+        neonGrad.setColorAt(0.0, QColor(0, 240, 255));
+        neonGrad.setColorAt(0.45, QColor(0, 240, 255));
+        neonGrad.setColorAt(0.68, QColor(255, 58, 244));
+        neonGrad.setColorAt(1.0, QColor(0, 240, 255));
 
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(toQColor(groundCol), 5.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.drawPath(ridgePath);
+        p.setPen(QPen(QBrush(neonGrad), 9.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setOpacity(0.32);
+        p.drawPath(wave);
+        p.setOpacity(1.0);
+        p.setPen(QPen(QBrush(neonGrad), 4.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(wave);
+        p.setPen(QPen(QColor(235, 252, 255, 220), 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(wave);
+    } else if (stageIdx == 7) {
+        // SUPER COUNTRYSIDE: Vivid azure sky, fluffy clouds, pine forests, emerald rollercoaster hill with luminous lime crest
+        QLinearGradient sky(x, y, x, y + h);
+        sky.setColorAt(0.0, QColor(18, 130, 232));
+        sky.setColorAt(0.58, QColor(92, 196, 252));
+        sky.setColorAt(1.0, QColor(184, 236, 255));
+        p.fillRect(r, sky);
+
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 220));
+        p.drawEllipse(QPointF(x + w * 0.10, y + h * 0.22), w * 0.10, h * 0.08);
+        p.drawEllipse(QPointF(x + w * 0.88, y + h * 0.22), w * 0.11, h * 0.09);
+
+        // Background pine ridges on left & right
+        auto drawGreenPine = [&](qreal px, qreal py, qreal ph) {
+            p.setBrush(QColor(24, 118, 56));
+            QPolygonF tri;
+            tri << QPointF(px, py - ph) << QPointF(px + ph * 0.34, py) << QPointF(px - ph * 0.34, py);
+            p.drawPolygon(tri);
+        };
+        for (int t = 0; t < 5; ++t) {
+            drawGreenPine(x + w * (0.04 + t * 0.05), y + h * 0.78, h * (0.36 - (t % 2) * 0.08));
+            drawGreenPine(x + w * (0.76 + t * 0.055), y + h * 0.78, h * (0.30 + (t % 2) * 0.10));
+        }
+
+        // Sweeping emerald rollercoaster hill
+        QPainterPath hill;
+        QPainterPath crest;
+        hill.moveTo(x, y + h);
+        for (int px = 0; px <= w; px += 4) {
+            float t = static_cast<float>(px) / static_cast<float>(w);
+            qreal hy = y + h * 0.62 - std::sin(t * 6.28318f - 1.5708f) * (h * 0.18);
+            hill.lineTo(x + px, hy);
+            if (px == 0) crest.moveTo(x + px, hy);
+            else crest.lineTo(x + px, hy);
+        }
+        hill.lineTo(x + w, y + h);
+        hill.closeSubpath();
+
+        QLinearGradient hg(x, y + h * 0.42, x, y + h);
+        hg.setColorAt(0.0, QColor(118, 206, 46));
+        hg.setColorAt(0.55, QColor(52, 148, 42));
+        hg.setColorAt(1.0, QColor(24, 92, 30));
+        p.setBrush(hg);
+        p.drawPath(hill);
+
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(206, 255, 62, 235), 4.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(crest);
+    } else {
+        // CHANGING SEASONS (8): 4 vertical seasonal panels bridged by one continuous rolling hill
+        const qreal qw = w / 4.0;
+        const QColor skyTops[4] = {QColor(54, 158, 240), QColor(22, 134, 224), QColor(186, 108, 44), QColor(68, 108, 152)};
+        const QColor skyBots[4] = {QColor(178, 226, 255), QColor(118, 212, 252), QColor(248, 196, 122), QColor(178, 208, 232)};
+        const QColor hillTops[4] = {QColor(112, 196, 62), QColor(58, 156, 48), QColor(196, 124, 34), QColor(228, 240, 252)};
+        const QColor hillBots[4] = {QColor(46, 120, 34), QColor(28, 92, 34), QColor(112, 58, 18), QColor(138, 166, 196)};
+        const QColor crestCols[4] = {QColor(186, 242, 74), QColor(198, 248, 68), QColor(255, 206, 62), QColor(248, 252, 255)};
+
+        for (int q = 0; q < 4; ++q) {
+            QRectF qr(x + q * qw, y, qw + 0.5, h);
+            p.save();
+            p.setClipRect(qr, Qt::IntersectClip);
+
+            // Seasonal sky
+            QLinearGradient sk(qr.topLeft(), qr.bottomLeft());
+            sk.setColorAt(0.0, skyTops[q]);
+            sk.setColorAt(1.0, skyBots[q]);
+            p.fillRect(qr, sk);
+
+            // Seasonal trees behind the hill
+            p.setPen(Qt::NoPen);
+            qreal tx1 = qr.left() + qw * 0.30;
+            qreal tx2 = qr.left() + qw * 0.72;
+            qreal baseY = y + h * 0.68;
+            if (q == 0) { // Spring cherry blossoms
+                p.setBrush(QColor(96, 58, 44));
+                p.drawRect(QRectF(tx1 - 2.5, baseY - h * 0.24, 5.0, h * 0.24));
+                p.drawRect(QRectF(tx2 - 2.0, baseY - h * 0.18, 4.0, h * 0.18));
+                p.setBrush(QColor(255, 138, 188));
+                p.drawEllipse(QPointF(tx1, baseY - h * 0.28), qw * 0.26, h * 0.16);
+                p.setBrush(QColor(255, 174, 212));
+                p.drawEllipse(QPointF(tx2, baseY - h * 0.21), qw * 0.22, h * 0.13);
+            } else if (q == 1) { // Summer lush green oaks
+                p.setBrush(QColor(84, 56, 36));
+                p.drawRect(QRectF(tx1 - 2.5, baseY - h * 0.26, 5.0, h * 0.26));
+                p.setBrush(QColor(46, 152, 48));
+                p.drawEllipse(QPointF(tx1, baseY - h * 0.30), qw * 0.26, h * 0.17);
+                p.setBrush(QColor(82, 188, 62));
+                p.drawEllipse(QPointF(tx2, baseY - h * 0.22), qw * 0.24, h * 0.14);
+            } else if (q == 2) { // Autumn fiery orange & crimson trees
+                p.setBrush(QColor(82, 46, 28));
+                p.drawRect(QRectF(tx2 - 2.5, baseY - h * 0.25, 5.0, h * 0.25));
+                p.setBrush(QColor(232, 92, 22));
+                p.drawEllipse(QPointF(tx2, baseY - h * 0.29), qw * 0.28, h * 0.17);
+                p.setBrush(QColor(248, 158, 36));
+                p.drawEllipse(QPointF(tx1, baseY - h * 0.21), qw * 0.22, h * 0.14);
+            } else { // Winter frosted trees + snowflakes
+                p.setPen(QPen(QColor(54, 66, 82), 2.0));
+                p.drawLine(QPointF(tx2, baseY), QPointF(tx2, baseY - h * 0.32));
+                p.drawLine(QPointF(tx2, baseY - h * 0.18), QPointF(tx2 - 8.0, baseY - h * 0.28));
+                p.drawLine(QPointF(tx2, baseY - h * 0.22), QPointF(tx2 + 8.0, baseY - h * 0.30));
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(240, 248, 255, 220));
+                for (int s = 0; s < 10; ++s) {
+                    p.drawEllipse(QPointF(qr.left() + std::fmod(s * 19.3, qw), y + std::fmod(s * 13.7, h * 0.65)), 1.3, 1.3);
+                }
+            }
+
+            // Continuous hill clipped to this seasonal quarter
+            QPainterPath hill;
+            QPainterPath crest;
+            hill.moveTo(x, y + h);
+            for (int px = 0; px <= w; px += 4) {
+                float t = static_cast<float>(px) / static_cast<float>(w);
+                qreal hy = y + h * 0.64 - std::sin(t * 6.28318f - 1.5708f) * (h * 0.15);
+                hill.lineTo(x + px, hy);
+                if (px == 0) crest.moveTo(x + px, hy);
+                else crest.lineTo(x + px, hy);
+            }
+            hill.lineTo(x + w, y + h);
+            hill.closeSubpath();
+
+            QLinearGradient hg(x, y + h * 0.48, x, y + h);
+            hg.setColorAt(0.0, hillTops[q]);
+            hg.setColorAt(1.0, hillBots[q]);
+            p.setPen(Qt::NoPen);
+            p.setBrush(hg);
+            p.drawPath(hill);
+
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(crestCols[q], 4.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.drawPath(crest);
+            p.restore();
+        }
     }
 
     // Crisp inner border around thumbnail
@@ -1032,10 +1424,28 @@ void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileMan
         p.setPen(QColor(214, 226, 240));
         p.drawText(QRectF(cx - sw * 0.5 - 6.0, subY, sw + 12.0, 18.0), Qt::AlignCenter, subStr);
 
-        const qreal ruleLen = hiRes ? 88.0 : 60.0;
-        p.setPen(QPen(QColor(125, 152, 182, 165), 1.4));
-        p.drawLine(QPointF(cx - sw * 0.5 - 12.0 - ruleLen, subY + 9.0), QPointF(cx - sw * 0.5 - 12.0, subY + 9.0));
-        p.drawLine(QPointF(cx + sw * 0.5 + 12.0, subY + 9.0), QPointF(cx + sw * 0.5 + 12.0 + ruleLen, subY + 9.0));
+        const qreal ruleLen = hiRes ? 94.0 : 62.0;
+        const qreal ruleMidY = subY + 9.0;
+        p.setPen(Qt::NoPen);
+        QPolygonF leftWedge;
+        leftWedge << QPointF(cx - sw * 0.5 - 12.0, ruleMidY - 2.2)
+                  << QPointF(cx - sw * 0.5 - 12.0, ruleMidY + 2.2)
+                  << QPointF(cx - sw * 0.5 - 12.0 - ruleLen, ruleMidY);
+        QLinearGradient lwGrad(cx - sw * 0.5 - 12.0 - ruleLen, ruleMidY, cx - sw * 0.5 - 12.0, ruleMidY);
+        lwGrad.setColorAt(0.0, QColor(255, 152, 0, 30));
+        lwGrad.setColorAt(1.0, QColor(255, 178, 24, 240));
+        p.setBrush(lwGrad);
+        p.drawPolygon(leftWedge);
+
+        QPolygonF rightWedge;
+        rightWedge << QPointF(cx + sw * 0.5 + 12.0, ruleMidY - 2.2)
+                   << QPointF(cx + sw * 0.5 + 12.0, ruleMidY + 2.2)
+                   << QPointF(cx + sw * 0.5 + 12.0 + ruleLen, ruleMidY);
+        QLinearGradient rwGrad(cx + sw * 0.5 + 12.0, ruleMidY, cx + sw * 0.5 + 12.0 + ruleLen, ruleMidY);
+        rwGrad.setColorAt(0.0, QColor(255, 178, 24, 240));
+        rwGrad.setColorAt(1.0, QColor(255, 152, 0, 30));
+        p.setBrush(rwGrad);
+        p.drawPolygon(rightWedge);
 
         // Right Coin Pill with '+' cap
         const qreal coinW = hiRes ? 196.0 : 158.0;
@@ -1118,10 +1528,13 @@ void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileMan
             const QRectF cardRect(x, y, m_cardW, m_cardH);
             const qreal rad = hiRes ? 15.0 : 12.0;
 
-            // Drop shadow or warm orange selection aura
+            // Drop shadow or biome-adaptive glowing selection aura (magenta for Neon Highway, orange for others)
+            const QColor glowBase = toQColor(stage.selectGlowColor);
             if (isSelected) {
                 for (int g = 3; g >= 1; --g) {
-                    p.setPen(QPen(QColor(255, 145, 0, 32 * (4 - g)), g * 3.0));
+                    QColor gc = glowBase;
+                    gc.setAlpha(36 * (4 - g));
+                    p.setPen(QPen(gc, g * 3.2));
                     p.setBrush(Qt::NoBrush);
                     p.drawRoundedRect(cardRect.adjusted(-g, -g, g, g), rad + g, rad + g);
                 }
@@ -1138,7 +1551,7 @@ void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileMan
             cardBg.setColorAt(1.0, QColor(12, 18, 28, 246));
             p.setBrush(cardBg);
 
-            QColor borderCol = isSelected ? QColor(255, 166, 24, 250)
+            QColor borderCol = isSelected ? glowBase.lighter(115)
                              : (isHovered ? QColor(115, 150, 186, 230) : QColor(68, 88, 112, 200));
             p.setPen(QPen(borderCol, isSelected ? 2.4 : 1.5));
             p.drawRoundedRect(cardRect, rad, rad);
@@ -1156,7 +1569,7 @@ void StageSelectScreen::render(Graphics::Framebuffer& fb, const Core::ProfileMan
 
             std::string locName = Core::LocalizationManager::instance().getStageName(stage.id);
             QString qTitle = QString::fromStdString(locName).toUpper();
-            QFont titleF = makeUiFont(hiRes ? 18 : 14, true, false);
+            QFont titleF = makeUiFont(hiRes ? 18 : 14, true, true);
             qreal availTitleW = m_cardW - padX * 2 - iconSz - 10.0 - (isSelected ? (hiRes ? 88.0 : 72.0) : 0.0);
             while (titleF.pixelSize() > 10 && QFontMetrics(titleF).horizontalAdvance(qTitle) > availTitleW) {
                 titleF.setPixelSize(titleF.pixelSize() - 1);
