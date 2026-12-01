@@ -419,30 +419,30 @@ void Terrain::spawnItems() {
     // 4. Biome-Specific Dynamic Hazards (starting cleanly past spawn / smoke-test zones >= 160m)
     auto nearFuelOrCp = [&](float hx) {
         for (const auto& it : m_items) {
-            if (it.type == ItemType::FUEL_CANISTER && std::abs(it.position.x - hx) < 10.0f) return true;
+            if (it.type == ItemType::FUEL_CANISTER && std::abs(it.position.x - hx) < 6.5f) return true;
         }
         for (const auto& cp : m_spec.checkpoints) {
-            if (std::abs(cp.distance - hx) < 14.0f) return true;
+            if (std::abs(cp.distance - hx) < 9.5f) return true;
         }
         return false;
     };
 
     if (m_biomeId == "volcano") {
-        // Periodic vertical magma eruptions that char vehicles
-        float vx = 175.0f;
+        // Frequent vertical volcano cones erupting molten lava geysers high into the sky
+        float vx = 38.0f;
         int idx = 0;
         while (vx < 4920.0f) {
             if (!nearFuelOrCp(vx)) {
                 TerrainHazard h;
                 h.type = HazardType::VOLCANO_ERUPTION;
                 h.x = vx;
-                h.width = 2.6f;
-                h.height = 5.5f;
-                h.cyclePeriod = 4.6f + static_cast<float>(idx % 3) * 0.65f;
-                h.phaseOffset = static_cast<float>((idx * 17) % 10) * 0.45f;
+                h.width = 2.8f;
+                h.height = 7.2f;
+                h.cyclePeriod = 3.4f + static_cast<float>(idx % 3) * 0.45f;
+                h.phaseOffset = (idx == 0) ? 1.08f : static_cast<float>((idx * 17) % 10) * 0.36f;
                 m_hazards.push_back(h);
             }
-            vx += 145.0f + static_cast<float>((idx * 37) % 55);
+            vx += 58.0f + static_cast<float>((idx * 23) % 32);
             ++idx;
         }
     } else if (m_biomeId == "neon") {
@@ -467,15 +467,15 @@ void Terrain::spawnItems() {
         }
     } else if (m_biomeId == "lanka") {
         // Concatenated Lanka zones: Volcano eruptions (1200..1600m) + Cyber Citadel hazards (1600..1980m)
-        for (float x = 1240.0f; x < 1580.0f; x += 135.0f) {
+        for (float x = 1225.0f; x < 1585.0f; x += 72.0f) {
             if (!nearFuelOrCp(x)) {
                 TerrainHazard h;
                 h.type = HazardType::VOLCANO_ERUPTION;
                 h.x = x;
-                h.width = 2.6f;
-                h.height = 5.5f;
-                h.cyclePeriod = 4.8f;
-                h.phaseOffset = std::fmod(x * 0.01f, 3.0f);
+                h.width = 2.8f;
+                h.height = 7.2f;
+                h.cyclePeriod = 3.6f;
+                h.phaseOffset = std::fmod(x * 0.01f, 2.4f);
                 m_hazards.push_back(h);
             }
         }

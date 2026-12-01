@@ -1420,14 +1420,15 @@ void EnvironmentRenderer::renderForegroundScenery(Framebuffer& fb, const Camera&
                 drawLunarBoulder(fb, sx, sy, r, lighting);
             }
         } else if (biomeId == "volcano") {
-            if (typeSelector < 5) {
+            if (typeSelector < 6) {
                 int colH = 70 + (seed % 45);
                 drawBasaltColumn(fb, sx, sy, colH, lighting);
-            } else if (typeSelector < 8) {
+            } else if (typeSelector < 10) {
                 int treeH = 115 + (seed % 40);
                 drawDeadTree(fb, sx, sy, treeH, lighting);
-            } else if (typeSelector < 12) {
-                drawMagmaVent(fb, sx, sy, gameTime, lighting);
+            } else if (typeSelector < 13) {
+                int colH = 38 + (seed % 26);
+                drawBasaltColumn(fb, sx, sy, colH, lighting);
             }
         }
     }

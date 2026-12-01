@@ -34,16 +34,22 @@ struct TerrainHazard {
             intensity = 1.0f;
             return;
         }
-        float period = (cyclePeriod > 0.2f) ? cyclePeriod : 5.0f;
+        float period = (cyclePeriod > 0.2f) ? cyclePeriod : 3.8f;
         float t = std::fmod(std::max(0.0f, simTime + phaseOffset), period);
         if (type == HazardType::VOLCANO_ERUPTION) {
-            if (t >= 1.8f && t < 3.2f) {
+            if (t >= 1.05f && t < 2.65f) {
                 active = true;
-                float u = (t - 1.8f) / 1.4f;
-                intensity = std::sin(std::clamp(u, 0.0f, 1.0f) * 3.14159265f);
-            } else if (t >= 0.7f && t < 1.8f) {
+                float u = (t - 1.05f) / 1.60f;
+                if (u < 0.16f) {
+                    intensity = u / 0.16f;
+                } else if (u > 0.84f) {
+                    intensity = (1.0f - u) / 0.16f;
+                } else {
+                    intensity = 0.86f + 0.14f * std::sin((u - 0.16f) * 18.0f);
+                }
+            } else if (t >= 0.35f && t < 1.05f) {
                 warning = true;
-                intensity = (t - 0.7f) / 1.1f;
+                intensity = (t - 0.35f) / 0.70f;
             }
         } else if (type == HazardType::NEON_THUNDER) {
             if (t >= 2.5f && t < 2.9f) {

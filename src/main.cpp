@@ -3100,7 +3100,7 @@ int main(int argc, char *argv[]) {
             engine.stateManager().startRace("volcano");
 
             auto& p = engine.stateManager().physics();
-            float startX = 60.0f;
+            float startX = 30.0f;
             float startY = p.terrain().getHeight(startX) + 1.2f;
             p.vehicle().reset(startX, startY);
             engine.stateManager().camera().reset({startX, startY});
@@ -3137,6 +3137,20 @@ int main(int argc, char *argv[]) {
             sm.render(engine.framebuffer(), 1.0f);
             engine.framebuffer().getImage().save("scratch/game_over_captured.png");
             std::cout << "[SMOKE TEST] Saved scratch/game_over_captured.png (authentic crash resting state)" << std::endl;
+
+            // 13. Ramayana Storyboard 3-act animation capture
+            sm.changeState(Core::StateType::RAMAYANA_STORY);
+            sm.fixedUpdate(2.1f);
+            sm.render(engine.framebuffer(), 1.0f);
+            engine.framebuffer().getImage().save("scratch/ramayana_act1.png");
+            sm.fixedUpdate(3.8f);
+            sm.render(engine.framebuffer(), 1.0f);
+            engine.framebuffer().getImage().save("scratch/ramayana_act2.png");
+            sm.fixedUpdate(3.8f);
+            sm.render(engine.framebuffer(), 1.0f);
+            engine.framebuffer().getImage().save("scratch/ramayana_act3.png");
+            std::cout << "[SMOKE TEST] Saved scratch/ramayana_act{1,2,3}.png" << std::endl;
+
             std::cout << "\n=======================================================" << std::endl;
             std::cout << "  [SMOKE TEST] ALL 10 VEHICLES & PHYSICS VERIFIED & PASSING!" << std::endl;
             std::cout << "=======================================================\n" << std::endl;

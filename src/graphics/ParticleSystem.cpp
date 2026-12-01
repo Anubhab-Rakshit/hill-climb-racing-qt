@@ -229,6 +229,47 @@ void ParticleSystem::emitCrashExplosion(const Physics::Vec2& worldPos, int count
     }
 }
 
+void ParticleSystem::emitVolcanoEruption(const Physics::Vec2& craterWorldPos, float plumeHeight, bool active, float intensity) {
+    if (m_particles.size() >= MAX_PARTICLES - 12) return;
+
+    if (!active) {
+        // Warning rumble: glowing vertical sparks + dark rising crater steam
+        if (randomFloat() < 0.45f) {
+            Particle p;
+            p.pos = craterWorldPos + Physics::Vec2((randomFloat() - 0.5f) * 0.9f, 0.25f);
+            p.vel = {(randomFloat() - 0.5f) * 0.8f, 3.8f + randomFloat() * 3.5f * std::max(0.4f, intensity)};
+            p.life = 0.0f;
+            p.maxLife = 0.35f + randomFloat() * 0.25f;
+            p.size = 1.6f + randomFloat() * 1.1f;
+            p.color = (randomFloat() < 0.55f) ? 0xFFFF9100 : 0xAA3E2723;
+            p.type = (p.color == 0xFFFF9100) ? ParticleType::LAVA_PLUME : ParticleType::SMOKE;
+            m_particles.push_back(p);
+        }
+        return;
+    }
+
+    // Active vertical volcanic magma fountain: glowing globules + rising smoke crown
+    const float jetVel = std::clamp(plumeHeight * 1.85f, 9.0f, 16.5f) * std::max(0.55f, intensity);
+    for (int i = 0; i < 3; ++i) {
+        if (m_particles.size() >= MAX_PARTICLES) break;
+        Particle p;
+        p.pos = craterWorldPos + Physics::Vec2((randomFloat() - 0.5f) * 0.85f, 0.35f);
+        p.vel = {(randomFloat() - 0.5f) * 1.45f, jetVel * (0.72f + randomFloat() * 0.48f)};
+        p.life = 0.0f;
+        p.maxLife = 0.52f + randomFloat() * 0.38f;
+        p.size = (i == 0) ? 3.2f : (2.2f + randomFloat() * 1.2f);
+        if (i < 2) {
+            p.type = ParticleType::LAVA_PLUME;
+            p.color = (i == 0) ? 0xFFFFD54F : 0xFFFF3D00;
+        } else {
+            p.type = ParticleType::SMOKE;
+            p.color = 0xAA212121;
+            p.vel.y *= 0.68f;
+        }
+        m_particles.push_back(p);
+    }
+}
+
 void ParticleSystem::update(float dt) {
     const size_t count = m_particles.size();
     if (count == 0) return;
@@ -270,6 +311,11 @@ void ParticleSystem::update(float dt) {
                 case ParticleType::DEBRIS:
                     p.vel.y -= 26.0f * dt;
                     p.vel.x *= 0.95f;
+                    break;
+                case ParticleType::LAVA_PLUME:
+                    // Ballistic vertical volcanic fountain: upward launch with gravity deceleration
+                    p.vel.y -= 11.5f * dt;
+                    p.vel.x *= std::pow(0.85f, dt * 60.0f);
                     break;
             }
             p.pos += p.vel * dt;
@@ -362,6 +408,17 @@ void ParticleSystem::render(Framebuffer& fb, const Camera& cam) {
             for (int dx = 0; dx <= sz; ++dx) {
                 fb.blendPixelFast(sx + dx, sy, col);
             }
+        } else if (p.type == ParticleType::LAVA_PLUME) {
+            // Blazing molten magma bomb shooting vertically
+            int r = std::clamp(static_cast<int>(p.size * (zoom / 52.0f)), 2, 5);
+            for (int dy = -r; dy <= r; ++dy) {
+                for (int dx = -r; dx <= r; ++dx) {
+                    if (dx * dx + dy * dy <= r * r) {
+                        fb.blendPixelFast(sx + dx, sy + dy, col);
+                    }
+                }
+            }
+            fb.blendPixelFast(sx, sy, 0xFFFFF59D);
         } else {
             // Sparkling star glint
             fb.blendPixelFast(sx, sy, col);
