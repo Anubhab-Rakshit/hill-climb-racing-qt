@@ -1036,6 +1036,7 @@ void GameStateManager::handleInput(const InputController::State& input) {
         m_hud.setBrakeVirtualPressed(brakeActive);
         m_hud.setReverseVirtualPressed(reverseActive);
         m_hud.setBoostVirtualPressed(boostActive);
+        m_hud.setTiltVirtualPressed(input.p1.tiltLeft, input.p1.tiltRight);
 
         m_physics.vehicle().applyInput(gasActive ? 1.0f : 0.0f,
                                        brakeActive ? 1.0f : 0.0f,
@@ -1103,6 +1104,7 @@ void GameStateManager::handleInput(const InputController::State& input) {
         m_hud.setBrakeVirtualPressed(brakeActive);
         m_hud.setReverseVirtualPressed(reverseActive);
         m_hud.setBoostVirtualPressed(boostActive);
+        m_hud.setTiltVirtualPressed(input.p1.tiltLeft, input.p1.tiltRight);
 
         m_physics.vehicle().applyInput(gasActive ? 1.0f : 0.0f,
                                        brakeActive ? 1.0f : 0.0f,

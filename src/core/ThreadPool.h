@@ -10,6 +10,7 @@
 #include <queue>
 #include <thread>
 #include <vector>
+#include <QtGlobal>
 
 namespace Core {
 
@@ -27,7 +28,11 @@ public:
             unsigned int hw = std::thread::hardware_concurrency();
             threadCount = (hw > 1) ? static_cast<size_t>(hw - 1) : 2;
         }
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+        threadCount = std::clamp<size_t>(threadCount, 2, 4);
+#else
         threadCount = std::clamp<size_t>(threadCount, 2, 16);
+#endif
 
         m_workers.reserve(threadCount);
         for (size_t i = 0; i < threadCount; ++i) {

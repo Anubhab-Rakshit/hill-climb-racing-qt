@@ -24,6 +24,8 @@ HUD::HUD()
     , m_reversePedal(148, 445, 115, 80, "REVERSE", 0xFFFF6D00)
     , m_gasPedal(821, 445, 115, 80, "GAS", Theme::GREEN_GAS)
     , m_boostPedal(821, 385, 115, 54, "BOOST", 0xFF00E5FF)
+    , m_tiltLeftButton(24, 385, 115, 54, "TILT L", 0xFF64B5F6)
+    , m_tiltRightButton(148, 385, 115, 54, "TILT R", 0xFF64B5F6)
     , m_pauseButton(902, 12, 42, 36, "||", 0xFF2A3644)
     , m_distance(0.0f)
     , m_recordDistance(500.0f)
@@ -33,10 +35,12 @@ HUD::HUD()
     , m_nextCheckpointName("THE FOOTHILLS")
     , m_nextCheckpointDist(250.0f)
 {
-    m_brakePedal.setKeyHint("[A]");
+    m_brakePedal.setKeyHint("[S]");
     m_reversePedal.setKeyHint("[S]");
-    m_gasPedal.setKeyHint("[D]");
+    m_gasPedal.setKeyHint("[W]");
     m_boostPedal.setKeyHint("SHIFT");
+    m_tiltLeftButton.setKeyHint("[A]");
+    m_tiltRightButton.setKeyHint("[D]");
     m_pauseButton.setKeyHint("ESC");
     setDimensions(m_width, m_height);
 }
@@ -54,6 +58,10 @@ void HUD::setDimensions(int width, int height) {
     m_gasPedal.setPosition(m_width - 139, m_height - 95);
     m_boostPedal.setPosition(m_width - 139, m_height - 156);
     m_boostPedal.setSize(115, 54);
+    m_tiltLeftButton.setPosition(24, m_height - 156);
+    m_tiltLeftButton.setSize(115, 54);
+    m_tiltRightButton.setPosition(148, m_height - 156);
+    m_tiltRightButton.setSize(115, 54);
     m_pauseButton.setPosition(m_width - 16 - 42, 12);
     m_pauseButton.setSize(42, 36);
 }
@@ -74,6 +82,11 @@ void HUD::setBoostVirtualPressed(bool pressed) {
     m_boostPedal.setPressed(pressed);
 }
 
+void HUD::setTiltVirtualPressed(bool left, bool right) {
+    m_tiltLeftButton.setPressed(left);
+    m_tiltRightButton.setPressed(right);
+}
+
 void HUD::addFloatingText(const std::string& text, float x, float y, uint32_t color) {
     FloatingText ft;
     ft.text = text;
@@ -90,12 +103,16 @@ void HUD::onMouseMove(int px, int py) {
     m_reversePedal.onMouseMove(px, py);
     m_gasPedal.onMouseMove(px, py);
     m_boostPedal.onMouseMove(px, py);
+    m_tiltLeftButton.onMouseMove(px, py);
+    m_tiltRightButton.onMouseMove(px, py);
     m_pauseButton.onMouseMove(px, py);
 }
 
 bool HUD::onMouseDown(int px, int py) {
     if (m_pauseButton.onMouseDown(px, py)) return true;
     if (m_boostPedal.onMouseDown(px, py)) return true;
+    if (m_tiltLeftButton.onMouseDown(px, py)) return true;
+    if (m_tiltRightButton.onMouseDown(px, py)) return true;
     if (m_brakePedal.onMouseDown(px, py)) return true;
     if (m_reversePedal.onMouseDown(px, py)) return true;
     if (m_gasPedal.onMouseDown(px, py)) return true;
@@ -108,6 +125,8 @@ void HUD::onMouseUp(int px, int py) {
     m_reversePedal.onMouseUp(px, py);
     m_gasPedal.onMouseUp(px, py);
     m_boostPedal.onMouseUp(px, py);
+    m_tiltLeftButton.onMouseUp(px, py);
+    m_tiltRightButton.onMouseUp(px, py);
 }
 
 void HUD::update(float dt) {
@@ -386,23 +405,32 @@ void HUD::render(Graphics::Framebuffer& fb) {
     std::string gasText = isBn ? "CHALAO" : "GAS";
 
     drawArcadeRacingPedal(fb, 24, m_height - 95, 115, 80,
-                         brakeText, "[A]", Theme::RED_BRAKE,
-                         m_brakePedal.isPressed(), m_brakePedal.isHovered(), 0);
+                          brakeText, "[S]", Theme::RED_BRAKE,
+                          m_brakePedal.isPressed(), m_brakePedal.isHovered(), 0);
 
     drawArcadeRacingPedal(fb, 148, m_height - 95, 115, 80,
                          revText, "[S]", 0xFFFF6D00,
                          m_reversePedal.isPressed(), m_reversePedal.isHovered(), 1);
 
     drawArcadeRacingPedal(fb, m_width - 139, m_height - 95, 115, 80,
-                         gasText, "[D]", Theme::GREEN_GAS,
-                         m_gasPedal.isPressed(), m_gasPedal.isHovered(), 2);
+                          gasText, "[W]", Theme::GREEN_GAS,
+                          m_gasPedal.isPressed(), m_gasPedal.isHovered(), 2);
 
     // Boost Pedal (Mounted directly above the Gas Pedal)
     drawArcadeRacingPedal(fb, m_width - 139, m_height - 156, 115, 54,
-                         "BOOST", "SHIFT", 0xFF00E5FF,
-                         m_boostPedal.isPressed() || m_isBoosting, m_boostPedal.isHovered(), 2);
+                          "BOOST", "SHIFT", 0xFF00E5FF,
+                          m_boostPedal.isPressed() || m_isBoosting, m_boostPedal.isHovered(), 2);
+
+    drawArcadeRacingPedal(fb, 24, m_height - 156, 115, 54,
+                          "TILT L", "[A]", 0xFF64B5F6,
+                          m_tiltLeftButton.isPressed(), m_tiltLeftButton.isHovered(), 0);
+
+    drawArcadeRacingPedal(fb, 148, m_height - 156, 115, 54,
+                          "TILT R", "[D]", 0xFF64B5F6,
+                          m_tiltRightButton.isPressed(), m_tiltRightButton.isHovered(), 1);
 
     // 7b. In-Run Active Bounty Challenge Card (Top Right, underneath Coins/Pause)
+
     if (!m_bountyTitle.empty()) {
         int bW = 210;
         int bH = 34;

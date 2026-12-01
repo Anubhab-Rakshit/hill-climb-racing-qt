@@ -3,7 +3,7 @@
 ## Project
 Qt 6 / C++20 Hill Climb Racing clone with a software scanline rasterizer.
 All gameplay and UI pixels are written into a 32-bit ARGB `Framebuffer` and blitted with `QImage::scanLine`.
-Anubhab branch note: this branch adds an optional OpenGL 3.3 GPU scene renderer with a software raster fallback; `main` remains the pure software-raster reference.
+Anubhab branch note: this branch adds an optional OpenGL 3.3 GPU scene renderer enabled with `--gpu`; the default launch uses the software raster fallback, and `main` remains the pure software-raster reference.
 
 ## Current Architecture
 - `src/core/GameStateManager.*` owns menus, race flow, input, camera, HUD, audio, and `PhysicsWorld`.

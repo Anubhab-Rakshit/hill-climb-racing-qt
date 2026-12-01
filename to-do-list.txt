@@ -58,3 +58,21 @@ Phase 10 — Content, balance, multiplayer, performance, release
 - Final QA, screenshots, docs, packaging, and release.
 Recommended order
 Do Phase 4 + Phase 5 together as one “Terrain & Surface Realism Sprint.” They depend on each other: the material system must be designed into the generator and collider, not bolted on afterward.
+
+
+
+Changes list (all local, no commit/push):
+- Shreyak fbd9edf merged into Anubhab with --no-commit.
+- Android Gradle replaced with official Qt 6.11.1 template: AGP/Kotlin plugins, Qt variables, AndroidX, NDK, resource/lint setup.
+- Android manifest fixed: Qt version placeholders, no deprecated package attr, GLES optional, extractNativeLibs=false, Qt metadata.
+- CMake fixed: Qt6-only, Qt6 executable/finalization, min SDK 28, SDK 36, 16 KB page flags, legacy packaging off, iOS bundle settings.
+- Audio fixed: canonical SFX/music bundled with qrc, resource/app-data path resolution, correct media URLs for all platforms.
+- Account saves moved to app-writable data location with legacy desktop fallback; saves flush on app suspension.
+- Mobile GPU blacklisted; software rendering is default; GPU remains desktop opt-in via --gpu.
+- Multi-touch input adapter added; both canvases will accept touch; on-screen TILT L / TILT R buttons added.
+- HUD key hints corrected to W gas, S brake/reverse, A/D tilt.
+- .gitignore cleaned for build/Android/iOS artifacts.
+- Verification: clean build, 13 headless tests, XML/shell/diff checks; APK/IPA artifacts still need Android/iOS toolchains.
+
+
+Hello

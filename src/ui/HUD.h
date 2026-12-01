@@ -51,11 +51,14 @@ public:
     bool isReversePressed() const { return m_reversePedal.isPressed(); }
     bool isGasPressed() const { return m_gasPedal.isPressed(); }
     bool isBoostPressed() const { return m_boostPedal.isPressed(); }
+    bool isTiltLeftPressed() const { return m_tiltLeftButton.isPressed(); }
+    bool isTiltRightPressed() const { return m_tiltRightButton.isPressed(); }
 
     void setBrakeVirtualPressed(bool pressed);
     void setReverseVirtualPressed(bool pressed);
     void setGasVirtualPressed(bool pressed);
     void setBoostVirtualPressed(bool pressed);
+    void setTiltVirtualPressed(bool left, bool right);
 
     void setOnPauseClicked(std::function<void()> cb) { m_pauseButton.setOnClick(cb); }
     void setButtonSound(std::function<void()> cb) { m_pauseButton.setOnSound(cb); }
@@ -90,6 +93,8 @@ private:
     RetroButton m_reversePedal;
     RetroButton m_gasPedal;
     RetroButton m_boostPedal;
+    RetroButton m_tiltLeftButton;
+    RetroButton m_tiltRightButton;
     RetroButton m_pauseButton;
 
     float m_distance;

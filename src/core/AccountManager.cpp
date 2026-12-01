@@ -7,10 +7,34 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QDir>
+#include <QStandardPaths>
 #include <algorithm>
+#include <cctype>
 #include <random>
 
 namespace Core {
+
+namespace {
+
+QString accountStoragePath() {
+    QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dir.isEmpty()) dir = QDir::currentPath();
+    QDir().mkpath(dir);
+    return QDir(dir).filePath(QStringLiteral("accounts.json"));
+}
+
+QString accountLegacyPath() {
+    return QDir::current().filePath(QStringLiteral("accounts.json"));
+}
+
+bool openAccountFileForRead(QFile& file) {
+    file.setFileName(accountStoragePath());
+    if (file.open(QIODevice::ReadOnly)) return true;
+    file.setFileName(accountLegacyPath());
+    return file.open(QIODevice::ReadOnly);
+}
+
+}
 
 AccountManager& AccountManager::instance() {
     static AccountManager s_mgr;
@@ -36,8 +60,8 @@ AccountManager::~AccountManager() {
 }
 
 void AccountManager::load() {
-    QFile file("accounts.json");
-    if (!file.open(QIODevice::ReadOnly)) {
+    QFile file;
+    if (!openAccountFileForRead(file)) {
         return;
     }
 
@@ -164,7 +188,7 @@ void AccountManager::save() const {
     Core::ThreadPool::global().submit([payload = std::move(payload)]() {
         static std::mutex s_fileMutex;
         std::lock_guard<std::mutex> lock(s_fileMutex);
-        QFile file("accounts.json");
+        QFile file(accountStoragePath());
         if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
             file.write(payload);
             file.close();
@@ -208,7 +232,7 @@ void AccountManager::flushSaveNow() const {
     root["accounts"] = accountsObj;
     root["lastUser"] = QString::fromStdString(m_activeUsername);
 
-    QFile file("accounts.json");
+    QFile file(accountStoragePath());
     if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
         file.close();
@@ -257,7 +281,7 @@ bool AccountManager::registerAccount(const std::string& username, const std::str
                                      std::string& outError, std::vector<std::string>& outSuggestions) {
     outSuggestions.clear();
     std::string trimmed = username;
-    trimmed.erase(std::remove_if(trimmed.begin(), trimmed.end(), ::isspace), trimmed.end());
+    trimmed.erase(std::remove_if(trimmed.begin(), trimmed.end(), [](unsigned char c) { return std::isspace(c) != 0; }), trimmed.end());
 
     if (trimmed.length() < 3) {
         outError = "USERNAME MUST BE AT LEAST 3 CHARACTERS!";

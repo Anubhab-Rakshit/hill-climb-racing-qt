@@ -15,6 +15,7 @@ PixelCanvas::PixelCanvas(Framebuffer& framebuffer, Core::InputController& inputC
     setMouseTracking(true);
     setAttribute(Qt::WA_OpaquePaintEvent);
     setAttribute(Qt::WA_NoSystemBackground);
+    setAttribute(Qt::WA_AcceptTouchEvents);
 }
 
 void PixelCanvas::paintEvent(QPaintEvent* /*event*/) {
@@ -68,6 +69,20 @@ void PixelCanvas::mousePressEvent(QMouseEvent* event) {
 
 void PixelCanvas::mouseReleaseEvent(QMouseEvent* event) {
     m_input.onMouseRelease(event, m_framebuffer.width(), m_framebuffer.height(), width(), height());
+}
+
+bool PixelCanvas::event(QEvent* event) {
+    switch (event->type()) {
+    case QEvent::TouchBegin:
+    case QEvent::TouchUpdate:
+    case QEvent::TouchEnd:
+    case QEvent::TouchCancel:
+        m_input.onTouchEvent(static_cast<QTouchEvent*>(event), m_framebuffer.width(), m_framebuffer.height(), width(), height());
+        event->accept();
+        return true;
+    default:
+        return QWidget::event(event);
+    }
 }
 
 } // namespace Graphics

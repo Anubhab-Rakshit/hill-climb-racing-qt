@@ -1,0 +1,32 @@
+<RCC>
+    <qresource prefix="/audio">
+        <file alias="sfx/crash.wav">audio/sfx/crash.wav</file>
+        <file alias="sfx/impact_soft.wav">audio/sfx/impact_soft.wav</file>
+        <file alias="sfx/wind_loop.wav">audio/sfx/wind_loop.wav</file>
+        <file alias="sfx/click.wav">audio/sfx/click.wav</file>
+        <file alias="sfx/engine_tier3.wav">audio/sfx/engine_tier3.wav</file>
+        <file alias="sfx/coin.wav">audio/sfx/coin.wav</file>
+        <file alias="sfx/engine_tier2.wav">audio/sfx/engine_tier2.wav</file>
+        <file alias="sfx/stunt.wav">audio/sfx/stunt.wav</file>
+        <file alias="sfx/engine_tier1.wav">audio/sfx/engine_tier1.wav</file>
+        <file alias="sfx/engine_tier5.wav">audio/sfx/engine_tier5.wav</file>
+        <file alias="sfx/engine_tier4.wav">audio/sfx/engine_tier4.wav</file>
+        <file alias="sfx/impact_hard.wav">audio/sfx/impact_hard.wav</file>
+        <file alias="sfx/tyre_roll.wav">audio/sfx/tyre_roll.wav</file>
+        <file alias="sfx/engine_motorcycle.wav">audio/sfx/engine_motorcycle.wav</file>
+        <file alias="sfx/landing_hard.wav">audio/sfx/landing_hard.wav</file>
+        <file alias="sfx/jump.wav">audio/sfx/jump.wav</file>
+        <file alias="sfx/skid.wav">audio/sfx/skid.wav</file>
+        <file alias="sfx/engine_kenney.wav">audio/sfx/engine_kenney.wav</file>
+        <file alias="sfx/fuel.wav">audio/sfx/fuel.wav</file>
+        <file alias="sfx/landing_soft.wav">audio/sfx/landing_soft.wav</file>
+        <file alias="sfx/engine_idle.wav">audio/sfx/engine_idle.wav</file>
+        <file alias="music/garage_music.wav">audio/music/garage_music.wav</file>
+        <file alias="music/race_moon.wav">audio/music/race_moon.wav</file>
+        <file alias="music/game_over.wav">audio/music/game_over.wav</file>
+        <file alias="music/race_music.wav">audio/music/race_music.wav</file>
+        <file alias="music/race_desert.wav">audio/music/race_desert.wav</file>
+        <file alias="music/menu_music.wav">audio/music/menu_music.wav</file>
+        <file alias="music/race_mountain.wav">audio/music/race_mountain.wav</file>
+    </qresource>
+</RCC>

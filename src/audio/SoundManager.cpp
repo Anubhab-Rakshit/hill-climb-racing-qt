@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QDir>
+#include <QDirIterator>
 #include <QCoreApplication>
 #include <QMediaPlayer>
 #include <QAudioOutput>
@@ -128,10 +129,42 @@ public:
 
 protected:
     qint64 readData(char* data, qint64 maxlen) override {
-        if (!m_owner || maxlen < 2) return 0;
-        int samples = static_cast<int>(maxlen / 2);
-        m_owner->renderMixedAudio(reinterpret_cast<int16_t*>(data), samples, 22050);
-        return static_cast<qint64>(samples * 2);
+        if (!m_owner || maxlen <= 0) return 0;
+
+        const QAudioFormat format = m_owner->m_outputFormat;
+        const int outRate = format.sampleRate() > 0 ? format.sampleRate() : 22050;
+        const int channels = std::max(1, format.channelCount());
+        const int bytesPerSample = format.sampleFormat() == QAudioFormat::Float ? 4
+                                 : format.sampleFormat() == QAudioFormat::UInt8 ? 1
+                                                                               : 2;
+        const int frameBytes = channels * bytesPerSample;
+        const int frames = static_cast<int>(maxlen / frameBytes);
+        if (frames <= 0) return 0;
+
+        const int sourceFrames = std::max(1, static_cast<int>(std::ceil(static_cast<double>(frames * 22050) / outRate)) + 1);
+        std::vector<int16_t> source(static_cast<size_t>(sourceFrames));
+        m_owner->renderMixedAudio(source.data(), sourceFrames, 22050);
+
+        for (int i = 0; i < frames; ++i) {
+            const int src = std::min(sourceFrames - 1, static_cast<int>(static_cast<double>(i * 22050) / outRate));
+            const double normalized = static_cast<double>(source[src]) / 32768.0;
+            char* dst = data + static_cast<qint64>(i) * frameBytes;
+            for (int ch = 0; ch < channels; ++ch) {
+                char* sample = dst + static_cast<qint64>(ch) * bytesPerSample;
+                if (format.sampleFormat() == QAudioFormat::Float) {
+                    const float value = static_cast<float>(normalized);
+                    std::memcpy(sample, &value, sizeof(value));
+                } else if (format.sampleFormat() == QAudioFormat::UInt8) {
+                    const quint8 value = static_cast<quint8>(std::lround((normalized + 1.0) * 127.5));
+                    std::memcpy(sample, &value, sizeof(value));
+                } else {
+                    const qint16 value = static_cast<qint16>(std::lround(normalized * 32767.0));
+                    std::memcpy(sample, &value, sizeof(value));
+                }
+            }
+        }
+
+        return static_cast<qint64>(frames * frameBytes);
     }
     qint64 writeData(const char*, qint64) override { return 0; }
 
@@ -144,6 +177,12 @@ static QStringList audioSearchRoots() {
     auto add = [&](const QString& p) {
         if (!p.isEmpty() && !candidates.contains(p)) candidates.push_back(p);
     };
+    add(QStringLiteral(":/audio"));
+    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (!appData.isEmpty()) add(appData + "/audio");
+#if defined(Q_OS_ANDROID)
+    add(QStringLiteral("assets:/audio"));
+#endif
     add(QDir::currentPath() + "/assets/audio");
     add(QCoreApplication::applicationDirPath() + "/assets/audio");
     add(QCoreApplication::applicationDirPath() + "/../assets/audio");
@@ -158,9 +197,22 @@ static QStringList audioSearchRoots() {
     return candidates;
 }
 
+static QString normalizeAssetPath(const QString& path) {
+    if (path.startsWith(QLatin1String(":/")) || path.startsWith(QLatin1String("assets:/"))) return path;
+    const QFileInfo info(path);
+    const QString canonical = info.canonicalFilePath();
+    return canonical.isEmpty() ? info.absoluteFilePath() : canonical;
+}
+
+static QUrl mediaUrl(const QString& path) {
+    if (path.startsWith(QLatin1String(":/"))) return QUrl(QLatin1String("qrc:") + path.mid(1));
+    if (path.startsWith(QLatin1String("assets:/"))) return QUrl(path);
+    return QUrl::fromLocalFile(path);
+}
+
 static QString resolveAsset(const QString& relPath) {
     if (QFile::exists(relPath)) {
-        return QFileInfo(relPath).canonicalFilePath();
+        return normalizeAssetPath(relPath);
     }
 
     QString fileName = relPath;
@@ -174,24 +226,24 @@ static QString resolveAsset(const QString& relPath) {
 
         QString exactPath = root + "/" + relPath;
         if (QFile::exists(exactPath)) {
-            return QFileInfo(exactPath).canonicalFilePath();
+            return normalizeAssetPath(exactPath);
         }
 
         if (relPath.startsWith("sfx/") || relPath.startsWith("vehicle/") || relPath.startsWith("impacts/") ||
             relPath.startsWith("engine/") || relPath.startsWith("environment/")) {
             QString sfxPath = root + "/sfx/" + fileName;
-            if (QFile::exists(sfxPath)) return QFileInfo(sfxPath).canonicalFilePath();
+            if (QFile::exists(sfxPath)) return normalizeAssetPath(sfxPath);
         }
         if (relPath.startsWith("music/")) {
             QString musPath = root + "/music/" + fileName;
-            if (QFile::exists(musPath)) return QFileInfo(musPath).canonicalFilePath();
+            if (QFile::exists(musPath)) return normalizeAssetPath(musPath);
         }
 
         QStringList subdirs = {"sfx", "music", "vehicle", "impacts", "engine", "environment", ""};
         for (const auto& sub : subdirs) {
             QString cand = sub.isEmpty() ? (root + "/" + fileName) : (root + "/" + sub + "/" + fileName);
             if (QFile::exists(cand)) {
-                return QFileInfo(cand).canonicalFilePath();
+                return normalizeAssetPath(cand);
             }
         }
     }
@@ -270,7 +322,7 @@ SoundManager::SoundManager(QObject* parent)
 QString SoundManager::resolveAssetBase() const {
     for (const auto& root : audioSearchRoots()) {
         if (QDir(root).exists()) {
-            return QDir(root).canonicalPath();
+            return root;
         }
     }
     return QString();
@@ -283,7 +335,7 @@ bool SoundManager::loadValidatedWav(const QString& path, std::vector<int16_t>& o
 void SoundManager::attachEffect(QSoundEffect* effect, const QString& path, bool loop) {
     if (!effect) return;
     if (!path.isEmpty() && QFile::exists(path)) {
-        effect->setSource(QUrl::fromLocalFile(path));
+        effect->setSource(mediaUrl(path));
         effect->setLoopCount(loop ? QSoundEffect::Infinite : 1);
         m_loadedAssetCount++;
         connect(effect, &QSoundEffect::statusChanged, this, [effect, path]() {
@@ -332,6 +384,7 @@ void SoundManager::startPlaybackEngine() {
     if (!dev.isFormatSupported(format)) {
         format = dev.preferredFormat();
     }
+    m_outputFormat = format;
 
     try {
         m_audioSink = std::make_unique<QAudioSink>(dev, format, this);
@@ -860,7 +913,7 @@ void SoundManager::initProceduralSounds() {
             menuPath = fbPath;
         }
         if (m_menuMusicPlayer && !menuPath.isEmpty()) {
-            m_menuMusicPlayer->setSource(QUrl::fromLocalFile(menuPath));
+            m_menuMusicPlayer->setSource(mediaUrl(menuPath));
         }
     }
 
@@ -910,7 +963,7 @@ void SoundManager::initProceduralSounds() {
             racePath = fbPath;
         }
         if (m_raceMusicPlayer && !racePath.isEmpty()) {
-            m_raceMusicPlayer->setSource(QUrl::fromLocalFile(racePath));
+            m_raceMusicPlayer->setSource(mediaUrl(racePath));
         }
     }
 
@@ -1124,11 +1177,11 @@ void SoundManager::setTargetMusic(MusicTrack track) {
         }
         if (!m_playbackRunning) {
             if (m_menuMusicPlayer) {
-                m_menuMusicPlayer->setSource(QUrl::fromLocalFile(path));
+                m_menuMusicPlayer->setSource(mediaUrl(path));
                 m_menuMusicPlayer->play();
             }
             if (m_sndMenuMusic) {
-                m_sndMenuMusic->setSource(QUrl::fromLocalFile(path));
+                m_sndMenuMusic->setSource(mediaUrl(path));
                 m_sndMenuMusic->setLoopCount(QSoundEffect::Infinite);
             }
         }
@@ -1146,11 +1199,11 @@ void SoundManager::setTargetMusic(MusicTrack track) {
     }
     if (!m_playbackRunning) {
         if (m_raceMusicPlayer) {
-            m_raceMusicPlayer->setSource(QUrl::fromLocalFile(path));
+            m_raceMusicPlayer->setSource(mediaUrl(path));
             m_raceMusicPlayer->play();
         }
         if (loaded && m_sndRaceMusic) {
-            m_sndRaceMusic->setSource(QUrl::fromLocalFile(path));
+            m_sndRaceMusic->setSource(mediaUrl(path));
             m_sndRaceMusic->setLoopCount(QSoundEffect::Infinite);
         }
     }

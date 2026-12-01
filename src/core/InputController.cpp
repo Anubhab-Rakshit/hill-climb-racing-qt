@@ -3,8 +3,29 @@
 
 namespace Core {
 
-InputController::InputController() {
+namespace {
+
+bool inRect(const QPointF& p, int x, int y, int w, int h) {
+    return p.x() >= static_cast<qreal>(x) && p.x() <= static_cast<qreal>(x + w) &&
+           p.y() >= static_cast<qreal>(y) && p.y() <= static_cast<qreal>(y + h);
 }
+
+QPointF mapTouchCoords(const QPointF& raw, int virtW, int virtH, int widgetW, int widgetH) {
+    if (widgetW <= 0 || widgetH <= 0) return raw;
+    const float scaleX = static_cast<float>(widgetW) / virtW;
+    const float scaleY = static_cast<float>(widgetH) / virtH;
+    float scale = std::min(scaleX, scaleY);
+    if (scale <= 0.0001f) scale = 1.0f;
+    const int viewportW = static_cast<int>(virtW * scale);
+    const int viewportH = static_cast<int>(virtH * scale);
+    const int offsetX = (widgetW - viewportW) / 2;
+    const int offsetY = (widgetH - viewportH) / 2;
+    return QPointF((raw.x() - offsetX) / scale, (raw.y() - offsetY) / scale);
+}
+
+}
+
+InputController::InputController() = default;
 
 void InputController::resetTransientActions() {
     m_state.pause = false;
@@ -18,10 +39,33 @@ void InputController::resetTransientActions() {
 }
 
 void InputController::updateCombinedInputs() {
+    m_state.p1.gas = m_keyP1.gas || m_touchControls.gas;
+    m_state.p1.brake = m_keyP1.brake || m_touchControls.brake;
+    m_state.p1.reverse = m_keyP1.reverse || m_touchControls.reverse;
+    m_state.p1.tiltLeft = m_keyP1.tiltLeft || m_touchControls.tiltLeft;
+    m_state.p1.tiltRight = m_keyP1.tiltRight || m_touchControls.tiltRight;
+    m_state.p1.boost = m_keyP1.boost || m_touchControls.boost;
+
+    m_state.p2 = m_keyP2;
+
     m_state.gas = m_state.p1.gas || m_state.p2.gas;
     m_state.brake = m_state.p1.brake || m_state.p2.brake;
     m_state.reverse = m_state.p1.reverse || m_state.p2.reverse;
     m_state.boost = m_state.p1.boost || m_state.p2.boost;
+}
+
+void InputController::updateTouchControls() {
+    m_touchControls = PlayerControls();
+    for (const auto& entry : m_touchPoints) {
+        const QPointF& p = entry.second;
+        if (inRect(p, 24, 445, 115, 80)) m_touchControls.brake = true;
+        if (inRect(p, 148, 445, 115, 80)) m_touchControls.reverse = true;
+        if (inRect(p, 821, 445, 115, 80)) m_touchControls.gas = true;
+        if (inRect(p, 821, 385, 115, 54)) m_touchControls.boost = true;
+        if (inRect(p, 24, 385, 115, 54)) m_touchControls.tiltLeft = true;
+        if (inRect(p, 148, 385, 115, 54)) m_touchControls.tiltRight = true;
+    }
+    updateCombinedInputs();
 }
 
 void InputController::onKeyPress(QKeyEvent* event) {
@@ -31,37 +75,34 @@ void InputController::onKeyPress(QKeyEvent* event) {
 
     if (event->isAutoRepeat()) return;
 
-    int k = event->key();
+    const int k = event->key();
 
-    // Player 1 (WASD + Shift for Boost)
     if (k == Qt::Key_W) {
-        m_state.p1.gas = true;
+        m_keyP1.gas = true;
     } else if (k == Qt::Key_S) {
-        m_state.p1.brake = true;
-        m_state.p1.reverse = true;
+        m_keyP1.brake = true;
+        m_keyP1.reverse = true;
     } else if (k == Qt::Key_A) {
-        m_state.p1.tiltLeft = true;
+        m_keyP1.tiltLeft = true;
     } else if (k == Qt::Key_D) {
-        m_state.p1.tiltRight = true;
+        m_keyP1.tiltRight = true;
     } else if (k == Qt::Key_Shift) {
-        m_state.p1.boost = true;
+        m_keyP1.boost = true;
     }
 
-    // Player 2 (Arrow Keys + Control/0 for Boost)
     if (k == Qt::Key_Up) {
-        m_state.p2.gas = true;
+        m_keyP2.gas = true;
     } else if (k == Qt::Key_Down) {
-        m_state.p2.brake = true;
-        m_state.p2.reverse = true;
+        m_keyP2.brake = true;
+        m_keyP2.reverse = true;
     } else if (k == Qt::Key_Left) {
-        m_state.p2.tiltLeft = true;
+        m_keyP2.tiltLeft = true;
     } else if (k == Qt::Key_Right) {
-        m_state.p2.tiltRight = true;
+        m_keyP2.tiltRight = true;
     } else if (k == Qt::Key_Control || k == Qt::Key_0) {
-        m_state.p2.boost = true;
+        m_keyP2.boost = true;
     }
 
-    // Navigation / Global Shortcuts
     if (k == Qt::Key_Escape || k == Qt::Key_P) {
         m_state.pause = true;
     } else if (k == Qt::Key_R) {
@@ -80,58 +121,41 @@ void InputController::onKeyPress(QKeyEvent* event) {
 void InputController::onKeyRelease(QKeyEvent* event) {
     if (event->isAutoRepeat()) return;
 
-    int k = event->key();
+    const int k = event->key();
 
-    // Player 1 (WASD)
     if (k == Qt::Key_W) {
-        m_state.p1.gas = false;
+        m_keyP1.gas = false;
     } else if (k == Qt::Key_S) {
-        m_state.p1.brake = false;
-        m_state.p1.reverse = false;
+        m_keyP1.brake = false;
+        m_keyP1.reverse = false;
     } else if (k == Qt::Key_A) {
-        m_state.p1.tiltLeft = false;
+        m_keyP1.tiltLeft = false;
     } else if (k == Qt::Key_D) {
-        m_state.p1.tiltRight = false;
+        m_keyP1.tiltRight = false;
     } else if (k == Qt::Key_Shift) {
-        m_state.p1.boost = false;
+        m_keyP1.boost = false;
     }
 
-    // Player 2 (Arrow Keys)
     if (k == Qt::Key_Up) {
-        m_state.p2.gas = false;
+        m_keyP2.gas = false;
     } else if (k == Qt::Key_Down) {
-        m_state.p2.brake = false;
-        m_state.p2.reverse = false;
+        m_keyP2.brake = false;
+        m_keyP2.reverse = false;
     } else if (k == Qt::Key_Left) {
-        m_state.p2.tiltLeft = false;
+        m_keyP2.tiltLeft = false;
     } else if (k == Qt::Key_Right) {
-        m_state.p2.tiltRight = false;
+        m_keyP2.tiltRight = false;
     } else if (k == Qt::Key_Control || k == Qt::Key_0) {
-        m_state.p2.boost = false;
+        m_keyP2.boost = false;
     }
 
     updateCombinedInputs();
 }
 
 static void mapMouseCoords(int rawX, int rawY, int virtW, int virtH, int widW, int widH, int& outX, int& outY) {
-    if (widW <= 0 || widH <= 0) {
-        outX = rawX;
-        outY = rawY;
-        return;
-    }
-    // Calculate aspect ratio scaling
-    float scaleX = static_cast<float>(widW) / virtW;
-    float scaleY = static_cast<float>(widH) / virtH;
-    float scale = std::min(scaleX, scaleY);
-    if (scale <= 0.0001f) scale = 1.0f;
-
-    int viewportW = static_cast<int>(virtW * scale);
-    int viewportH = static_cast<int>(virtH * scale);
-    int offsetX = (widW - viewportW) / 2;
-    int offsetY = (widH - viewportH) / 2;
-
-    outX = static_cast<int>((rawX - offsetX) / scale);
-    outY = static_cast<int>((rawY - offsetY) / scale);
+    const QPointF mapped = mapTouchCoords(QPointF(rawX, rawY), virtW, virtH, widW, widH);
+    outX = static_cast<int>(mapped.x());
+    outY = static_cast<int>(mapped.y());
 }
 
 void InputController::onMouseMove(QMouseEvent* event, int virtualW, int virtualH, int widgetW, int widgetH) {
@@ -153,6 +177,65 @@ void InputController::onMouseRelease(QMouseEvent* event, int virtualW, int virtu
         m_state.mouseJustReleased = true;
         mapMouseCoords(event->pos().x(), event->pos().y(), virtualW, virtualH, widgetW, widgetH, m_state.mouseX, m_state.mouseY);
     }
+}
+
+void InputController::onTouchEvent(QTouchEvent* event, int virtualW, int virtualH, int widgetW, int widgetH) {
+    const auto& points = event->points();
+    bool hasTap = false;
+    QPointF tapPoint;
+
+    for (const auto& point : points) {
+        const int id = point.id();
+        const QPointF mapped = mapTouchCoords(point.position(), virtualW, virtualH, widgetW, widgetH);
+
+        if (point.state() == QEventPoint::Pressed) {
+            m_touchPoints[id] = mapped;
+            m_touchStartPoints[id] = mapped;
+            if (inRect(mapped, 902, 12, 42, 36)) {
+                m_state.pause = true;
+            }
+        } else if (point.state() == QEventPoint::Released) {
+            const auto startIt = m_touchStartPoints.find(id);
+            if (startIt != m_touchStartPoints.end() && (mapped - startIt->second).manhattanLength() <= 24) {
+                hasTap = true;
+                tapPoint = mapped;
+            }
+            m_touchPoints.erase(id);
+            m_touchStartPoints.erase(id);
+        } else {
+            m_touchPoints[id] = mapped;
+        }
+    }
+
+    if (event->type() == QEvent::TouchCancel) {
+        m_touchPoints.clear();
+        m_touchStartPoints.clear();
+    }
+
+    if (!m_touchPoints.empty()) {
+        const QPointF primary = m_touchPoints.begin()->second;
+        m_state.mouseX = static_cast<int>(primary.x());
+        m_state.mouseY = static_cast<int>(primary.y());
+        m_state.mouseDown = true;
+    } else {
+        m_state.mouseDown = false;
+    }
+
+    if (event->type() == QEvent::TouchBegin) {
+        m_state.mouseJustPressed = true;
+    } else if (event->type() == QEvent::TouchEnd || event->type() == QEvent::TouchCancel) {
+        m_state.mouseJustReleased = true;
+    }
+    m_state.mouseMoved = event->type() == QEvent::TouchUpdate;
+
+    if (hasTap) {
+        m_state.mouseX = static_cast<int>(tapPoint.x());
+        m_state.mouseY = static_cast<int>(tapPoint.y());
+        m_state.mouseJustPressed = true;
+        m_state.mouseJustReleased = true;
+    }
+
+    updateTouchControls();
 }
 
 } // namespace Core

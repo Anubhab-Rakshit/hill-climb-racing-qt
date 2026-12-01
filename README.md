@@ -1,6 +1,6 @@
 # Hill Climb Racing (Qt C++ Raster Edition) 🏎️⛰️
 > **A High-Performance, Pixel-Perfect 2D Physics Racing Game Built with Qt 6 & Modern C++20**
-> **Anubhab branch note:** This branch integrates an optional OpenGL 3.3 GPU scene renderer with a software raster fallback; `main` remains the pure software-raster reference.
+> **Anubhab branch note:** This branch includes an optional OpenGL 3.3 GPU scene renderer enabled with `--gpu`; the default launch uses the software raster fallback, and `main` remains the pure software-raster reference.
 
 ---
 

@@ -2,14 +2,17 @@
 #include "PixelCanvas.h"
 #include "UITheme.h"
 #include <QGuiApplication>
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
 #include <QOpenGLContext>
 #include <QSurfaceFormat>
+#endif
 #include <algorithm>
 
 namespace Core {
 
 namespace {
 
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
 bool hostSupportsGpuScene() {
     const QString platform = QGuiApplication::platformName();
     if (platform == QStringLiteral("offscreen") || platform == QStringLiteral("minimal")) {
@@ -30,16 +33,23 @@ bool hostSupportsGpuScene() {
     const QSurfaceFormat actual = context.format();
     return actual.majorVersion() > 3 || (actual.majorVersion() == 3 && actual.minorVersion() >= 3);
 }
+#endif
 
 }
 
-GameEngine::GameEngine(QWidget* parent)
+GameEngine::GameEngine(QWidget* parent, bool preferGpu)
     : QMainWindow(parent)
     , m_framebuffer(UI::Theme::VIRTUAL_WIDTH, UI::Theme::VIRTUAL_HEIGHT)
     , m_uiBackBuffer(UI::Theme::VIRTUAL_WIDTH, UI::Theme::VIRTUAL_HEIGHT)
     , m_accumulator(0.0f)
 {
-    const bool useGpu = hostSupportsGpuScene();
+#if defined(Q_OS_IOS) || defined(Q_OS_ANDROID)
+    Q_UNUSED(preferGpu);
+    const bool useGpu = false;
+    m_useGpuRenderer.store(false, std::memory_order_release);
+    m_canvas = new Graphics::PixelCanvas(m_framebuffer, m_input, m_uiBufferMutex, this);
+#else
+    const bool useGpu = preferGpu && hostSupportsGpuScene();
     m_useGpuRenderer.store(useGpu, std::memory_order_release);
     if (useGpu) {
         m_glCanvas = new Graphics::OpenGLCanvas(m_framebuffer, m_uiBufferMutex, m_uiGeneration,
@@ -48,6 +58,7 @@ GameEngine::GameEngine(QWidget* parent)
     } else {
         m_canvas = new Graphics::PixelCanvas(m_framebuffer, m_input, m_uiBufferMutex, this);
     }
+#endif
 
     setWindowTitle(useGpu ? "Hill Climb Racing (Qt 6 OpenGL + Multithreaded Edition)"
                           : "Hill Climb Racing (Qt 6 Software Raster Fallback)");
@@ -169,9 +180,11 @@ void GameEngine::onTick() {
 
     float alpha = m_accumulator / FIXED_DT;
     const bool gpuActive = m_useGpuRenderer.load(std::memory_order_acquire);
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
     if (gpuActive && m_glCanvas != nullptr) {
         m_glCanvas->setRenderAlpha(alpha);
     }
+#endif
 
     const bool worldActive = gpuActive && m_stateManager.isWorldSceneActive();
     const bool modeChanged = (worldActive != m_wasWorldActive);

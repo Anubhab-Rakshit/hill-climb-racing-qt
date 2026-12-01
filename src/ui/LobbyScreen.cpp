@@ -7,6 +7,7 @@
 #include <QKeyEvent>
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 
 namespace UI {
 
@@ -277,7 +278,7 @@ void LobbyScreen::onKeyPress(int key, const std::string& text) {
             m_hostIpInput.pop_back();
             return;
         }
-        if (!text.empty() && (std::isdigit(text[0]) || text[0] == '.' || text[0] == ':')) {
+        if (!text.empty() && (std::isdigit(static_cast<unsigned char>(text[0])) || text[0] == '.' || text[0] == ':')) {
             if (m_hostIpInput.length() < 24) {
                 m_hostIpInput += text[0];
             }

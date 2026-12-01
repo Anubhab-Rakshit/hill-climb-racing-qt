@@ -35,6 +35,7 @@ OpenGLCanvas::OpenGLCanvas(Framebuffer& uiFramebuffer,
 
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
+    setAttribute(Qt::WA_AcceptTouchEvents);
     setUpdateBehavior(QOpenGLWidget::NoPartialUpdate);
 }
 
@@ -214,6 +215,20 @@ void OpenGLCanvas::mousePressEvent(QMouseEvent* event) {
 
 void OpenGLCanvas::mouseReleaseEvent(QMouseEvent* event) {
     m_input.onMouseRelease(event, m_framebuffer.width(), m_framebuffer.height(), width(), height());
+}
+
+bool OpenGLCanvas::event(QEvent* event) {
+    switch (event->type()) {
+    case QEvent::TouchBegin:
+    case QEvent::TouchUpdate:
+    case QEvent::TouchEnd:
+    case QEvent::TouchCancel:
+        m_input.onTouchEvent(static_cast<QTouchEvent*>(event), m_framebuffer.width(), m_framebuffer.height(), width(), height());
+        event->accept();
+        return true;
+    default:
+        return QOpenGLWidget::event(event);
+    }
 }
 
 } // namespace Graphics

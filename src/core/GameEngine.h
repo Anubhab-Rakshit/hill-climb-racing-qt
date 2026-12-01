@@ -11,7 +11,9 @@
 #include <thread>
 
 #include "Framebuffer.h"
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
 #include "OpenGLCanvas.h"
+#endif
 #include "InputController.h"
 #include "GameStateManager.h"
 
@@ -23,7 +25,7 @@ namespace Core {
 class GameEngine : public QMainWindow {
     Q_OBJECT
 public:
-    explicit GameEngine(QWidget* parent = nullptr);
+    explicit GameEngine(QWidget* parent = nullptr, bool preferGpu = false);
     ~GameEngine() override;
 
     void start();
@@ -50,7 +52,9 @@ private:
     InputController m_input;
     GameStateManager m_stateManager;
     QWidget* m_canvas = nullptr;
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
     Graphics::OpenGLCanvas* m_glCanvas = nullptr;
+#endif
     std::atomic<bool> m_useGpuRenderer{true};
 
     // Dedicated background UI/HUD rasterizer thread (runs in parallel with OpenGL paintGL & VSync)
