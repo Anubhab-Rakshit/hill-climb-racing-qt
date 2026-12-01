@@ -1498,44 +1498,19 @@ void SoundManager::update(float dt, const Physics::Vehicle& vehicle, const Physi
         m_engineVolume *= 0.85f;
     }
 
-    // 4. Tyre Rolling Audio
-    bool onGround = vehicle.isRearOnGround() || vehicle.isFrontOnGround();
+    // 4-6. Tyre Rolling, Skidding & Wind Rush muted to eliminate harsh static/struggle noise
     float speedKmh = vehicle.getSpeedKmh();
+    m_tyreRollVolume = 0.0f;
+    m_tyreSkidVolume = 0.0f;
+    m_windVolume = 0.0f;
+    m_isSkidding = false;
+    updateLoopSafe(m_sndTyreRoll.get(), 0.0f, false);
+    updateLoopSafe(m_sndTyreSkidAsphalt.get(), 0.0f, false);
+    updateLoopSafe(m_sndTyreSkidSand.get(), 0.0f, false);
+    updateLoopSafe(m_sndTyreSkidDirt.get(), 0.0f, false);
+    updateLoopSafe(m_sndWind.get(), 0.0f, false);
 
-    if (onGround) {
-        float targetRoll = std::clamp(speedKmh / 50.0f, 0.0f, 1.0f) * 0.10f;
-        m_tyreRollVolume += (targetRoll - m_tyreRollVolume) * std::min(1.0f, 12.0f * dt);
-    } else {
-        m_tyreRollVolume += (0.0f - m_tyreRollVolume) * std::min(1.0f, 18.0f * dt);
-    }
-    updateLoopSafe(m_sndTyreRoll.get(), m_sfxVolume * m_tyreRollVolume, m_tyreRollVolume > 0.02f);
-
-    // 5. Tyre Skidding & Traction-Loss
-    float slip = vehicle.maxSlipSpeed();
-    bool hardBrake = (vehicle.brakeInput() > 0.25f && speedKmh > 10.0f);
-    m_isSkidding = onGround && (slip > 1.25f || hardBrake);
-
-    float targetSkid = 0.0f;
-    if (m_isSkidding) {
-        targetSkid = std::clamp((slip - 1.0f) / 3.2f, 0.25f, 1.0f) * 0.15f;
-    }
-    m_tyreSkidVolume += (targetSkid - m_tyreSkidVolume) * std::min(1.0f, 15.0f * dt);
-
-    // Route to biome material
-    bool isRock = (m_currentBiome == "mountain" || m_currentBiome == "volcano");
-    bool isSand = (m_currentBiome == "desert" || m_currentBiome == "moon");
-    bool isDirt = (!isRock && !isSand);
-
-    updateLoopSafe(m_sndTyreSkidAsphalt.get(), m_sfxVolume * m_tyreSkidVolume, m_isSkidding && isRock);
-    updateLoopSafe(m_sndTyreSkidSand.get(), m_sfxVolume * m_tyreSkidVolume, m_isSkidding && isSand);
-    updateLoopSafe(m_sndTyreSkidDirt.get(), m_sfxVolume * m_tyreSkidVolume, m_isSkidding && isDirt);
-
-    // 6. Environmental Wind Rush (Silent in lunar vacuum)
     m_isAirborne = vehicle.isAirborne();
-    float targetWind = (m_currentBiome == "moon") ? 0.0f :
-                       (std::clamp((speedKmh - 25.0f) / 75.0f, 0.0f, 1.0f) * (m_isAirborne ? 0.28f : 0.18f));
-    m_windVolume += (targetWind - m_windVolume) * std::min(1.0f, 8.0f * dt);
-    updateLoopSafe(m_sndWind.get(), m_sfxVolume * m_windVolume, m_windVolume > 0.02f);
 
     // 7. Jump Liftoff & Airborne Unweighting
     if (!m_wasAirborne && m_isAirborne) {

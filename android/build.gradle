@@ -4,8 +4,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.0.0'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.0"
+        classpath 'com.android.tools.build:gradle:8.3.0'
     }
 }
 
@@ -14,24 +13,22 @@ repositories {
     mavenCentral()
 }
 
-apply plugin: qtGradlePluginType
+apply plugin: 'com.android.application'
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
-    implementation 'androidx.core:core:1.17.0'
 }
 
 android {
-    namespace = androidPackageName
-    compileSdkVersion androidCompileSdkVersion
+    namespace 'org.qtproject.hillclimbracing'
+    compileSdkVersion androidCompileSdkVersion.toInteger()
     buildToolsVersion androidBuildToolsVersion
-    ndkVersion = androidNdkVersion
+    ndkVersion androidNdkVersion
 
     sourceSets {
         main {
             manifest.srcFile 'AndroidManifest.xml'
             java.srcDirs = [qtAndroidDir + '/src', 'src', 'java']
-            kotlin.srcDirs = [qtAndroidDir + '/src', 'src', 'kotlin']
             aidl.srcDirs = [qtAndroidDir + '/src', 'src', 'aidl']
             res.srcDirs = [qtAndroidDir + '/res', 'res']
             resources.srcDirs = ['resources']
@@ -41,9 +38,11 @@ android {
         }
     }
 
-    tasks.withType(JavaCompile) {
-        options.incremental = true
-        options.compilerArgs += ['-Xlint:all']
+    defaultConfig {
+        resConfig "en"
+        minSdkVersion qtMinSdkVersion
+        targetSdkVersion qtTargetSdkVersion
+        ndk.abiFilters = qtTargetAbiList.split(",")
     }
 
     compileOptions {
@@ -51,24 +50,9 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    lintOptions {
-        abortOnError = false
-    }
-
-    aaptOptions {
-        noCompress 'wav', 'ogg', 'mp3', 'rcc'
-    }
-
     packagingOptions {
         jniLibs {
-            useLegacyPackaging = legacyPackaging
+            useLegacyPackaging true
         }
-    }
-
-    defaultConfig {
-        resConfig "en"
-        minSdkVersion qtMinSdkVersion
-        targetSdkVersion qtTargetSdkVersion
-        ndk.abiFilters = qtTargetAbiList.split(",")
     }
 }

@@ -1429,9 +1429,12 @@ void GameStateManager::startRamayanaEvent() {
 void GameStateManager::startRamayanaRace() {
     startRace("lanka", 0);
     m_isRamayanaEvent = true;
+    m_ramayanaStage = 0;
+    m_ramayanaPursuerX = -12.0f;
+    m_ramayanaPursuerY = m_physics.terrain().getHeight(0.0f) + 4.5f;
     m_physics.setFinishDistance(2000.0f);
     m_minimapRadar.setCourseLength(2000.0f);
-    m_hud.triggerStunt("QUEST FOR GOLDEN LANKA - 2000m!", 0);
+    m_hud.triggerStunt("STAGE 1: PANCHAVATI FOREST", 0);
 }
 
 void GameStateManager::startEvaluatorMode() {
@@ -1662,7 +1665,9 @@ void GameStateManager::handleInput(const InputController::State& input) {
             return;
         }
         if (input.restart) {
-            if (m_isAiMultiplayer) {
+            if (m_isRamayanaEvent) {
+                startRamayanaRace();
+            } else if (m_isAiMultiplayer) {
                 startAiRound(m_selectedBiome);
             } else if (m_isSoloProgression) {
                 startSoloLevel(m_soloLevel);
@@ -1947,6 +1952,24 @@ void GameStateManager::fixedUpdate(float dt) {
 
         // Update Bounties
         updateRunBounties(effectiveDt);
+
+        // Update Ramayana Pursuer (Ravan's Pushpaka Vimana) & 3-Stage Transitions
+        if (m_isRamayanaEvent) {
+            float playerX = car.chassisPos().x;
+            float targetPursuerX = std::max(m_ramayanaPursuerX + 13.5f * effectiveDt, playerX - 6.2f);
+            targetPursuerX = std::clamp(targetPursuerX, playerX - 8.5f, playerX - 4.5f);
+            m_ramayanaPursuerX += (targetPursuerX - m_ramayanaPursuerX) * std::min(1.0f, 4.0f * effectiveDt);
+            float targetPursuerY = m_physics.terrain().getHeight(m_ramayanaPursuerX) + 3.2f;
+            m_ramayanaPursuerY += (targetPursuerY - m_ramayanaPursuerY) * std::min(1.0f, 5.0f * effectiveDt);
+
+            if (m_ramayanaStage == 0 && playerX >= 700.0f) {
+                m_ramayanaStage = 1;
+                m_hud.triggerStunt("STAGE 2: RAMA SETU OCEAN", 0, 0xFF40C4FF);
+            } else if (m_ramayanaStage == 1 && playerX >= 1400.0f) {
+                m_ramayanaStage = 2;
+                m_hud.triggerStunt("STAGE 3: GOLDEN LANKA CITADEL", 0, 0xFFFFD54F);
+            }
+        }
 
         // Sample Ghost Frame every 0.08s
         m_ghostSampleTimer += effectiveDt;
@@ -2654,7 +2677,9 @@ void GameStateManager::render(Graphics::Framebuffer& fb, float alpha) {
                 }
             }
 
-            if (m_isAiMultiplayer) {
+            if (m_isRamayanaEvent) {
+                racers.push_back({"RAVAN", std::max(0.0f, m_ramayanaPursuerX), 0xFFE53935, false, false});
+            } else if (m_isAiMultiplayer) {
                 racers.push_back({"APEX-BOT [AI]", m_physics.distanceReached2(), 0xFF00E5FF, false, m_physics.isGameOver2()});
             } else if (m_isGrandPrix) {
                 for (size_t i = 1; i < m_gpStandings.size(); ++i) {

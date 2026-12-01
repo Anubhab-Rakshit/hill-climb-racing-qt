@@ -152,3 +152,11 @@ HEADERS += \
 RESOURCES += \
     assets/vehicles.qrc \
     assets/audio.qrc
+
+android {
+    ANDROID_PACKAGE_SOURCE_DIR = $$PWD/android
+    ANDROID_ABIS = arm64-v8a armeabi-v7a
+    DISTFILES += \
+        android/AndroidManifest.xml \
+        android/build.gradle
+}

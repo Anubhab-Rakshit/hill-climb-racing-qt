@@ -69,6 +69,9 @@ public:
     bool isWorldSceneActive() const;
     bool isSplitScreenActive() const;
     bool isAiMultiplayerActive() const;
+    bool isRamayanaEvent() const { return m_isRamayanaEvent; }
+    float ramayanaPursuerX() const { return m_ramayanaPursuerX; }
+    float ramayanaPursuerY() const { return m_ramayanaPursuerY; }
     bool getGhostRenderState(Network::RemotePlayerState& outState) const;
     Graphics::Camera& camera2() { return m_camera2; }
     const Graphics::Camera& camera2() const { return m_camera2; }
@@ -204,6 +207,9 @@ private:
     bool m_showDevOverlay = false;
     bool m_isAiMultiplayer = false;
     bool m_isRamayanaEvent = false;
+    float m_ramayanaPursuerX = -14.0f;
+    float m_ramayanaPursuerY = 4.5f;
+    int m_ramayanaStage = 0;
     bool m_introPending = false;
     bool m_applyingRemotePause = false;
     float m_readyBannerTimer = 0.0f;

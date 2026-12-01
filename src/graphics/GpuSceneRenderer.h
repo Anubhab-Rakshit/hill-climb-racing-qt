@@ -1,6 +1,6 @@
 #pragma once
 
-#include <QOpenGLFunctions_3_3_Core>
+#include <QOpenGLExtraFunctions>
 #include <QOpenGLShaderProgram>
 #include <QImage>
 #include <cstdint>
@@ -30,7 +30,7 @@ namespace Graphics {
  *  - Soft radial alpha/additive GPU particle system
  *  - Transparent HUD / UI framebuffer compositor
  */
-class GpuSceneRenderer : protected QOpenGLFunctions_3_3_Core {
+class GpuSceneRenderer : protected QOpenGLExtraFunctions {
 public:
     GpuSceneRenderer();
     ~GpuSceneRenderer();
@@ -58,6 +58,9 @@ public:
         float alpha = 1.0f;
         int virtualWidth = 960;
         int virtualHeight = 540;
+        bool hasPursuer = false;
+        float pursuerX = 0.0f;
+        float pursuerY = 0.0f;
     };
 
     void renderWorld(const WorldRenderParams& params);
@@ -118,6 +121,8 @@ private:
                                 float opacity, int virtW, int virtH);
     void renderParticlesGpu(const ParticleSystem& particles, const Camera& cam,
                             int virtW, int virtH);
+    void renderRamayanaEntities(const Physics::Terrain& terrain, const WorldRenderParams& params,
+                                const Camera& cam, int virtW, int virtH);
 
     // Immediate-mode batched GPU helpers (screen-space virtual coords -> NDC)
     void beginColorBatch();

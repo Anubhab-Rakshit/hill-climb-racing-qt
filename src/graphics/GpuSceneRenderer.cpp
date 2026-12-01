@@ -4,6 +4,7 @@
 #include "UITheme.h"
 
 #include <QDebug>
+#include <QOpenGLContext>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -83,9 +84,9 @@ void main() {
     // Rich non-linear atmospheric sky gradient
     vec3 sky = mix(uSkyBottom, uSkyTop, pow(h, 0.72));
 
-    // Warm horizon Mie band
-    float horizonBand = exp(-abs(h - 0.14) * 5.8);
-    sky = mix(sky, uHorizonGlow, horizonBand * 0.42);
+    // Warm horizon Mie band (tighter & cleaner for crisp sky contrast)
+    float horizonBand = exp(-abs(h - 0.12) * 7.2);
+    sky = mix(sky, uHorizonGlow, horizonBand * 0.22);
 
     // Subtle twinkling stars at night
     if (uStarsOpacity > 0.01 && h > 0.22) {
@@ -111,22 +112,22 @@ void main() {
         sky += auroraCol * band * curtain * uAuroraOpacity * 0.75;
     }
 
-    // Soft drifting volumetric clouds
-    if (h > 0.25) {
+    // Soft drifting volumetric clouds (crisper silhouette, less washout)
+    if (h > 0.28) {
         vec2 cloudUv = vec2(vUv.x * 3.2 + uCamX * 0.0025 + uTime * 0.008, h * 2.4);
         float c = fbm(cloudUv);
-        float cloudMask = smoothstep(0.56, 0.78, c) * smoothstep(0.25, 0.48, h) * smoothstep(0.98, 0.72, h);
-        vec3 cloudCol = mix(uHorizonGlow * 0.9 + vec3(0.15), vec3(1.0), 0.55) * (1.0 - uStarsOpacity * 0.65);
-        sky = mix(sky, cloudCol, cloudMask * 0.38);
+        float cloudMask = smoothstep(0.58, 0.74, c) * smoothstep(0.28, 0.48, h) * smoothstep(0.98, 0.72, h);
+        vec3 cloudCol = mix(uHorizonGlow * 0.8 + vec3(0.18), vec3(1.0), 0.65) * (1.0 - uStarsOpacity * 0.65);
+        sky = mix(sky, cloudCol, cloudMask * 0.22);
     }
 
-    // Sun disc + Mie scattering halo
+    // Sun disc + crisp Mie scattering halo
     if (uSunOpacity > 0.01) {
         vec2 dSun = (vUv - uSunUv) * vec2(uAspect, 1.0);
         float rSun = length(dSun);
-        float disc = smoothstep(0.052, 0.042, rSun);
-        float innerHalo = exp(-rSun * 7.5) * 0.65;
-        float outerHalo = exp(-rSun * 2.4) * 0.28;
+        float disc = smoothstep(0.050, 0.042, rSun);
+        float innerHalo = exp(-rSun * 9.5) * 0.42;
+        float outerHalo = exp(-rSun * 3.4) * 0.12;
         sky += uSunColor * (disc * 1.15 + innerHalo + outerHalo) * uSunOpacity;
     }
 
@@ -269,7 +270,7 @@ void main() {
     // Crisp rim-lit crest highlight + subtle ice/snow specular sparkle
     float crestHighlight = 1.0 - smoothstep(0.0, 0.045, d);
     float sparkle = smoothstep(0.86, 0.98, noise(vWorldPos * 14.0)) * (1.0 - smoothstep(0.0, 0.22, d));
-    capCol += vec3(0.16, 0.16, 0.13) * crestHighlight * (1.0 - vTear * 0.75);
+    capCol += vec3(0.22, 0.22, 0.18) * crestHighlight * (1.0 - vTear * 0.75);
     capCol += vec3(0.10, 0.13, 0.16) * sparkle * step(1.5, vSurfaceType);
 
     float inCap = 1.0 - smoothstep(capThickness - 0.05, capThickness + 0.04, d);
@@ -437,17 +438,16 @@ void main() {
     float sharpA = clamp(c.a + (c.a - (n.a + s.a + e.a + w.a) * 0.25) * 0.35, 0.0, 1.0);
     vec4 uiCol = vec4(sharpRgb, sharpA);
 
-    // Subtle cinematic speed vignette & radial nitro edge streaks when boosting
+    // Radial nitro edge streaks when boosting (no dark muddy vignette when cruising)
     vec2 centered = vUv * 2.0 - 1.0;
     float edgeDist = dot(centered, centered);
     float angle = atan(centered.y, centered.x);
     float streak = 0.65 + 0.35 * sin(angle * 28.0 + uBoostIntensity * 12.0);
     float boostGlow = smoothstep(0.60, 1.55, edgeDist) * uBoostIntensity * 0.30 * streak;
-    float vignette = smoothstep(1.15, 2.15, edgeDist) * 0.14;
     vec4 effect = vec4(0.0, 0.88, 1.0, boostGlow);
 
-    vec3 baseRgb = mix(vec3(0.02, 0.03, 0.06), effect.rgb, boostGlow / max(boostGlow + vignette, 0.0001));
-    float effectAlpha = clamp(max(boostGlow, vignette), 0.0, 0.45);
+    vec3 baseRgb = effect.rgb;
+    float effectAlpha = clamp(boostGlow, 0.0, 0.45);
     vec3 rgb = mix(baseRgb, uiCol.rgb, uiCol.a);
     float alpha = clamp(uiCol.a + effectAlpha * (1.0 - uiCol.a), 0.0, 1.0);
     FragColor = vec4(rgb, alpha);
@@ -466,10 +466,7 @@ GpuSceneRenderer::~GpuSceneRenderer() = default;
 
 bool GpuSceneRenderer::initialize() {
     if (m_initialized) return true;
-    if (!initializeOpenGLFunctions()) {
-        qWarning("GpuSceneRenderer: Failed to initialize OpenGL 3.3 Core functions.");
-        return false;
-    }
+    initializeOpenGLFunctions();
 
     if (!compileShaders()) {
         return false;
@@ -523,13 +520,22 @@ void GpuSceneRenderer::shutdown() {
 }
 
 bool GpuSceneRenderer::compileShaders() {
-    auto buildProg = [](const char* vs, const char* fs, const char* name) -> std::unique_ptr<QOpenGLShaderProgram> {
+    const bool isES = QOpenGLContext::currentContext() && QOpenGLContext::currentContext()->isOpenGLES();
+    auto adaptShader = [isES](const char* src) -> QByteArray {
+        QByteArray out(src);
+        if (isES) {
+            out.replace("#version 330 core", "#version 300 es\nprecision highp float;\n");
+        }
+        return out;
+    };
+
+    auto buildProg = [&](const char* vs, const char* fs, const char* name) -> std::unique_ptr<QOpenGLShaderProgram> {
         auto prog = std::make_unique<QOpenGLShaderProgram>();
-        if (!prog->addShaderFromSourceCode(QOpenGLShader::Vertex, vs)) {
+        if (!prog->addShaderFromSourceCode(QOpenGLShader::Vertex, adaptShader(vs))) {
             qWarning("GpuSceneRenderer [%s] vertex shader error: %s", name, qPrintable(prog->log()));
             return nullptr;
         }
-        if (!prog->addShaderFromSourceCode(QOpenGLShader::Fragment, fs)) {
+        if (!prog->addShaderFromSourceCode(QOpenGLShader::Fragment, adaptShader(fs))) {
             qWarning("GpuSceneRenderer [%s] fragment shader error: %s", name, qPrintable(prog->log()));
             return nullptr;
         }
@@ -745,6 +751,11 @@ void GpuSceneRenderer::renderWorld(const WorldRenderParams& params) {
     if (params.particles) {
         renderParticlesGpu(*params.particles, cam, virtW, virtH);
     }
+
+    // 9. Ramayana Special Event Entities (Ravan's Pushpaka Vimana Pursuer & Jatayu)
+    if (biome.id == "lanka") {
+        renderRamayanaEntities(terrain, params, cam, virtW, virtH);
+    }
 }
 
 // ============================================================================
@@ -816,10 +827,32 @@ void GpuSceneRenderer::renderParallax(const LightingState& lighting, const Physi
     };
 
     const RidgeLayer layers[3] = {
-        {0.08f, 0.56f, 92.0f, 0.0036f, 0.0085f, 0.58f, 1.05f, 0.0f},
-        {0.18f, 0.64f, 68.0f, 0.0052f, 0.0130f, 0.34f, 0.85f, 2.1f},
-        {0.34f, 0.73f, 44.0f, 0.0078f, 0.0195f, 0.14f, 0.68f, 4.4f}
+        {0.08f, 0.56f, 92.0f, 0.0036f, 0.0085f, 0.24f, 1.05f, 0.0f},
+        {0.18f, 0.64f, 68.0f, 0.0052f, 0.0130f, 0.12f, 0.85f, 2.1f},
+        {0.34f, 0.73f, 44.0f, 0.0078f, 0.0195f, 0.04f, 0.68f, 4.4f}
     };
+
+    const bool isLanka = (biome.id == "lanka");
+    float lankaStage12 = 0.0f;
+    float lankaStage23 = 0.0f;
+    if (isLanka) {
+        auto smooth01 = [](float v) {
+            v = std::clamp(v, 0.0f, 1.0f);
+            return v * v * (3.0f - 2.0f * v);
+        };
+        lankaStage12 = smooth01((cam.x() - 660.0f) / 80.0f);
+        lankaStage23 = smooth01((cam.x() - 1360.0f) / 80.0f);
+        // Tint mountain ridge base color per Ramayana stage
+        float r1 = 0.14f, g1 = 0.22f, b1 = 0.14f; // Panchavati deep forest
+        float r2 = 0.10f, g2 = 0.24f, b2 = 0.38f; // Southern Ocean deep indigo
+        float r3 = 0.48f, g3 = 0.28f, b3 = 0.10f; // Golden Lanka warm bronze
+        float r12 = r1 + (r2 - r1) * lankaStage12;
+        float g12 = g1 + (g2 - g1) * lankaStage12;
+        float b12 = b1 + (b2 - b1) * lankaStage12;
+        mr = r12 + (r3 - r12) * lankaStage23;
+        mg = g12 + (g3 - g12) * lankaStage23;
+        mb = b12 + (b3 - b12) * lankaStage23;
+    }
 
     const int slices = 96;
     const float dx = static_cast<float>(virtW) / static_cast<float>(slices);
@@ -836,8 +869,8 @@ void GpuSceneRenderer::renderParallax(const LightingState& lighting, const Physi
         float lb = (mb * layer.shade * ab * lighting.ambientBrightness) * (1.0f - layer.hazeBlend)
                  + hb * layer.hazeBlend;
 
-        // Aerial-perspective valley mist: distant layers fade into horizon haze toward the valley floor
-        const float mistBlend = (li == 0) ? 0.52f : ((li == 1) ? 0.30f : 0.10f);
+        // Subtle aerial-perspective valley mist (kept low so ridges stay crisp and clear)
+        const float mistBlend = (li == 0) ? 0.18f : ((li == 1) ? 0.08f : 0.02f);
         float baseR = lr * (1.0f - mistBlend) + hr * mistBlend;
         float baseG = lg * (1.0f - mistBlend) + hg * mistBlend;
         float baseB = lb * (1.0f - mistBlend) + hb * mistBlend;
@@ -870,6 +903,97 @@ void GpuSceneRenderer::renderParallax(const LightingState& lighting, const Physi
             m_colorBatch.push_back({x0, y0, rimR, rimG, rimB, 1.0f});
             m_colorBatch.push_back({x1, yb, baseR, baseG, baseB, 1.0f});
             m_colorBatch.push_back({x0, yb, baseR, baseG, baseB, 1.0f});
+        }
+    }
+
+    // Ramayana Era Midground Landmarks across the 3 Stages
+    if (isLanka) {
+        const float horizonY = virtH * 0.74f + camShiftY * 0.25f;
+        const float stage1Alpha = 1.0f - lankaStage12;
+        const float stage2Alpha = lankaStage12 * (1.0f - lankaStage23);
+        const float stage3Alpha = lankaStage23;
+
+        // Stage 1 (0..700m): Panchavati Forest Trees & Ancient Ashram Torana Arches
+        if (stage1Alpha > 0.02f) {
+            const float scroll = cam.x() * cam.zoom() * 0.28f;
+            const int spacing = 140;
+            const int startIdx = static_cast<int>(std::floor(scroll / spacing)) - 1;
+            for (int k = 0; k < 10; ++k) {
+                int idx = startIdx + k;
+                float sx = idx * spacing - scroll;
+                float ty = horizonY + std::sin(idx * 1.7f) * 14.0f;
+                if (idx % 3 == 0) {
+                    // Ancient Carved Torana Temple Gate
+                    float pH = 72.0f;
+                    pushQuad(sx - 22.0f, ty - pH, sx - 14.0f, ty - pH, sx - 14.0f, virtH, sx - 22.0f, virtH,
+                             0.16f, 0.08f, 0.08f, 0.92f * stage1Alpha);
+                    pushQuad(sx + 14.0f, ty - pH, sx + 22.0f, ty - pH, sx + 22.0f, virtH, sx + 14.0f, virtH,
+                             0.16f, 0.08f, 0.08f, 0.92f * stage1Alpha);
+                    pushQuad(sx - 30.0f, ty - pH - 12.0f, sx + 30.0f, ty - pH - 12.0f,
+                             sx + 24.0f, ty - pH, sx - 24.0f, ty - pH,
+                             0.24f, 0.11f, 0.07f, 0.94f * stage1Alpha);
+                    pushTri(sx - 18.0f, ty - pH - 12.0f, sx, ty - pH - 28.0f, sx + 18.0f, ty - pH - 12.0f,
+                            0.42f, 0.18f, 0.06f, 0.94f * stage1Alpha);
+                } else {
+                    // Panchavati Banyan / Palm Silhouette
+                    float h = 58.0f + (std::abs(idx) % 3) * 18.0f;
+                    pushQuad(sx - 5.0f, ty - h, sx + 5.0f, ty - h, sx + 7.0f, virtH, sx - 7.0f, virtH,
+                             0.07f, 0.10f, 0.06f, 0.92f * stage1Alpha);
+                    pushCircle(sx, ty - h, 28.0f, 12, 0.06f, 0.13f, 0.07f, 0.90f * stage1Alpha);
+                    pushCircle(sx - 18.0f, ty - h + 8.0f, 19.0f, 10, 0.08f, 0.15f, 0.08f, 0.88f * stage1Alpha);
+                    pushCircle(sx + 18.0f, ty - h + 8.0f, 19.0f, 10, 0.08f, 0.15f, 0.08f, 0.88f * stage1Alpha);
+                }
+            }
+        }
+
+        // Stage 2 (700..1400m): Moonlit Southern Ocean & Rama Setu Floating Stone Bridge
+        if (stage2Alpha > 0.02f) {
+            pushQuad(0.0f, horizonY - 8.0f, static_cast<float>(virtW), horizonY - 8.0f,
+                     static_cast<float>(virtW), static_cast<float>(virtH), 0.0f, static_cast<float>(virtH),
+                     0.06f, 0.18f, 0.34f, 0.90f * stage2Alpha);
+            // Moonlit shimmer band
+            pushQuad(0.0f, horizonY - 8.0f, static_cast<float>(virtW), horizonY - 8.0f,
+                     static_cast<float>(virtW), horizonY + 8.0f, 0.0f, horizonY + 8.0f,
+                     0.35f, 0.62f, 0.84f, 0.38f * stage2Alpha);
+
+            const float scroll = cam.x() * cam.zoom() * 0.30f;
+            const int spacing = 110;
+            const int startIdx = static_cast<int>(std::floor(scroll / spacing)) - 1;
+            for (int k = 0; k < 12; ++k) {
+                int idx = startIdx + k;
+                float sx = idx * spacing - scroll;
+                float bridgeY = horizonY + 2.0f;
+                // Setu stone arch & pillars
+                pushQuad(sx - 12.0f, bridgeY, sx + 12.0f, bridgeY, sx + 16.0f, virtH, sx - 16.0f, virtH,
+                         0.16f, 0.24f, 0.34f, 0.92f * stage2Alpha);
+                pushQuad(sx, bridgeY - 6.0f, sx + spacing, bridgeY - 6.0f,
+                         sx + spacing, bridgeY + 4.0f, sx, bridgeY + 4.0f,
+                         0.22f, 0.32f, 0.42f, 0.90f * stage2Alpha);
+            }
+        }
+
+        // Stage 3 (1400..2000m): Golden Citadel of Lanka Palaces & Gopuram Spires
+        if (stage3Alpha > 0.02f) {
+            const float scroll = cam.x() * cam.zoom() * 0.24f;
+            const int spacing = 155;
+            const int startIdx = static_cast<int>(std::floor(scroll / spacing)) - 1;
+            for (int k = 0; k < 10; ++k) {
+                int idx = startIdx + k;
+                float sx = idx * spacing - scroll;
+                float baseY = horizonY + 6.0f;
+                float spireH = 84.0f + (std::abs(idx) % 3) * 26.0f;
+                // Golden palace base
+                pushQuad(sx - 38.0f, baseY - 38.0f, sx + 38.0f, baseY - 38.0f,
+                         sx + 44.0f, virtH, sx - 44.0f, virtH,
+                         0.72f, 0.46f, 0.08f, 0.92f * stage3Alpha);
+                // Tiered Golden Gopuram / Shikhara spire
+                pushTri(sx - 26.0f, baseY - 38.0f, sx, baseY - 38.0f - spireH, sx + 26.0f, baseY - 38.0f,
+                        0.96f, 0.72f, 0.16f, 0.95f * stage3Alpha);
+                // Glowing Kalash finial + saffron flag
+                pushCircle(sx, baseY - 40.0f - spireH, 4.5f, 8, 1.0f, 0.92f, 0.42f, stage3Alpha);
+                pushTri(sx, baseY - 40.0f - spireH, sx + 18.0f, baseY - 34.0f - spireH, sx, baseY - 28.0f - spireH,
+                        1.0f, 0.38f, 0.04f, 0.95f * stage3Alpha);
+            }
         }
     }
 
@@ -1650,7 +1774,79 @@ void GpuSceneRenderer::renderParticlesGpu(const ParticleSystem& particles, const
 }
 
 // ============================================================================
-// 8. Transparent HUD / Menu Overlay Compositor
+// 8. Ramayana Special Event Entities (Ravan's Pushpaka Vimana & Jatayu)
+// ============================================================================
+
+void GpuSceneRenderer::renderRamayanaEntities(const Physics::Terrain& terrain, const WorldRenderParams& params,
+                                              const Camera& cam, int virtW, int virtH) {
+    beginColorBatch();
+
+    const float zoom = cam.zoom();
+    const float t = params.gameTime;
+
+    // 1. Noble Jatayu (soaring golden-brown eagle ahead in Stages 1 & 2)
+    if (cam.x() < 1450.0f) {
+        float jx = cam.x() + 5.0f + std::sin(t * 0.9f) * 2.5f;
+        float jy = terrain.getHeight(jx) + 4.8f + std::sin(t * 2.4f) * 0.7f;
+        Physics::Vec2 jScr = cam.worldToScreen({jx, jy});
+        float flap = std::sin(t * 8.5f) * 14.0f;
+        // Wings
+        pushTri(jScr.x - 24.0f, jScr.y - 6.0f + flap, jScr.x, jScr.y + 2.0f, jScr.x - 4.0f, jScr.y - 4.0f,
+                0.76f, 0.50f, 0.16f, 0.96f);
+        pushTri(jScr.x + 24.0f, jScr.y - 6.0f + flap, jScr.x, jScr.y + 2.0f, jScr.x + 4.0f, jScr.y - 4.0f,
+                0.76f, 0.50f, 0.16f, 0.96f);
+        // Golden crest & body
+        pushCircle(jScr.x + 4.0f, jScr.y, 5.5f, 10, 0.95f, 0.72f, 0.22f, 0.98f);
+        pushTri(jScr.x + 8.0f, jScr.y - 2.0f, jScr.x + 15.0f, jScr.y + 1.0f, jScr.x + 8.0f, jScr.y + 3.0f,
+                1.0f, 0.85f, 0.25f, 0.98f);
+    }
+
+    // 2. Ravan's Pushpaka Vimana (Pursuer chasing from behind!)
+    if (params.hasPursuer) {
+        Physics::Vec2 rScr = cam.worldToScreen({params.pursuerX, params.pursuerY});
+        float s = std::clamp(zoom / 34.0f, 0.7f, 1.5f);
+        float bob = std::sin(t * 4.2f) * 4.0f * s;
+        float cx = rScr.x;
+        float cy = rScr.y + bob;
+
+        // Crimson demonic aura behind chariot
+        pushCircle(cx - 10.0f * s, cy, 38.0f * s, 16, 0.90f, 0.12f, 0.08f, 0.26f);
+
+        // Fiery exhaust trail
+        for (int k = 0; k < 4; ++k) {
+            float fl = 14.0f + k * 9.0f + std::sin(t * 22.0f + k) * 4.0f;
+            pushTri(cx - 28.0f * s, cy + (k - 1.5f) * 4.0f * s,
+                    cx - (28.0f + fl) * s, cy + (k - 1.5f) * 2.0f * s,
+                    cx - 24.0f * s, cy + (k - 0.5f) * 4.0f * s,
+                    1.0f, 0.45f - k * 0.08f, 0.05f, 0.85f - k * 0.16f);
+        }
+
+        // Golden Vimana Crescent Hull
+        pushQuad(cx - 32.0f * s, cy + 4.0f * s, cx + 34.0f * s, cy + 2.0f * s,
+                 cx + 22.0f * s, cy + 16.0f * s, cx - 24.0f * s, cy + 16.0f * s,
+                 0.96f, 0.74f, 0.14f, 1.0f);
+        // Ornate Golden Canopy Dome & Crimson Pillars
+        pushQuad(cx - 18.0f * s, cy - 24.0f * s, cx + 18.0f * s, cy - 24.0f * s,
+                 cx + 20.0f * s, cy + 4.0f * s, cx - 20.0f * s, cy + 4.0f * s,
+                 0.45f, 0.06f, 0.10f, 0.96f);
+        pushTri(cx - 22.0f * s, cy - 24.0f * s, cx, cy - 42.0f * s, cx + 22.0f * s, cy - 24.0f * s,
+                1.0f, 0.80f, 0.18f, 1.0f);
+
+        // Ravan Silhouette with Golden Crown
+        pushCircle(cx + 2.0f * s, cy - 10.0f * s, 7.5f * s, 10, 0.12f, 0.05f, 0.12f, 1.0f);
+        pushTri(cx - 4.0f * s, cy - 16.0f * s, cx + 2.0f * s, cy - 26.0f * s, cx + 8.0f * s, cy - 16.0f * s,
+                1.0f, 0.86f, 0.20f, 1.0f);
+
+        // Spinning Golden Chakra Wheels
+        pushCircle(cx - 16.0f * s, cy + 16.0f * s, 9.0f * s, 12, 1.0f, 0.82f, 0.18f, 1.0f);
+        pushCircle(cx + 16.0f * s, cy + 16.0f * s, 9.0f * s, 12, 1.0f, 0.82f, 0.18f, 1.0f);
+    }
+
+    flushColorBatch(virtW, virtH, true);
+}
+
+// ============================================================================
+// 9. Transparent HUD / Menu Overlay Compositor
 // ============================================================================
 
 void GpuSceneRenderer::compositeOverlayImage(const QImage& image, bool alphaBlend, float boostIntensity, uint64_t generation) {
@@ -1673,16 +1869,30 @@ void GpuSceneRenderer::compositeOverlayImage(const QImage& image, bool alphaBlen
         glBindTexture(GL_TEXTURE_2D, m_overlayTex);
     }
 
+    const bool isES = QOpenGLContext::currentContext() && QOpenGLContext::currentContext()->isOpenGLES();
     if (needUpload) {
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        if (w != m_overlayTexW || h != m_overlayTexH) {
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0,
-                         GL_BGRA, GL_UNSIGNED_BYTE, image.constBits());
-            m_overlayTexW = w;
-            m_overlayTexH = h;
+        if (isES) {
+            QImage rgba = image.convertToFormat(QImage::Format_RGBA8888);
+            if (w != m_overlayTexW || h != m_overlayTexH) {
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0,
+                             GL_RGBA, GL_UNSIGNED_BYTE, rgba.constBits());
+                m_overlayTexW = w;
+                m_overlayTexH = h;
+            } else {
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h,
+                                GL_RGBA, GL_UNSIGNED_BYTE, rgba.constBits());
+            }
         } else {
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h,
-                            GL_BGRA, GL_UNSIGNED_BYTE, image.constBits());
+            if (w != m_overlayTexW || h != m_overlayTexH) {
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0,
+                             GL_BGRA, GL_UNSIGNED_BYTE, image.constBits());
+                m_overlayTexW = w;
+                m_overlayTexH = h;
+            } else {
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h,
+                                GL_BGRA, GL_UNSIGNED_BYTE, image.constBits());
+            }
         }
         m_lastOverlayGen = generation;
     }
