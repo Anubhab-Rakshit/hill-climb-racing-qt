@@ -8,6 +8,34 @@
 
 namespace Network {
 
+namespace {
+
+bool isPrivateLanIPv4(const QHostAddress& address) {
+    if (address.protocol() != QAbstractSocket::IPv4Protocol || address.isLoopback()) {
+        return false;
+    }
+    const quint32 ip = address.toIPv4Address();
+    const int a = static_cast<int>((ip >> 24) & 0xFF);
+    const int b = static_cast<int>((ip >> 16) & 0xFF);
+    return a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31);
+}
+
+bool isVirtualInterfaceName(const QString& name) {
+    return name.contains("virtual") || name.contains("vbox") || name.contains("vmware") ||
+           name.contains("vethernet") || name.contains("wintun") || name.contains("loopback") ||
+           name.contains("utun") || name.contains("awdl") || name.contains("bridge") ||
+           name.contains("docker") || name.contains("vpn") || name.contains("tailscale") ||
+           name.contains("zerotier") || name.contains("parallels") || name.contains("tun") ||
+           name.contains("tap") || name.contains("ppp");
+}
+
+bool isPreferredInterfaceName(const QString& name) {
+    return name.contains("wi-fi") || name.contains("wifi") || name.contains("wireless") ||
+           name.contains("en0") || name.contains("en1") || name.contains("ethernet");
+}
+
+} // namespace
+
 static const uint32_t s_playerColors[] = {
     0xFFFF3D00, // Host: Neon Red / Orange
     0xFF00E5FF, // Player 2: Electric Cyan
@@ -71,34 +99,52 @@ bool GameServer::isRunning() const {
 }
 
 QString GameServer::getLocalIpAddress() const {
-    // 1. Try active non-virtual interfaces (Wi-Fi / Ethernet)
+    QString bestIp;
+    int bestScore = -1;
+
+    auto consider = [&](const QHostAddress& address, const QString& interfaceName, bool fromInterface) {
+        if (address.protocol() != QAbstractSocket::IPv4Protocol || address.isLoopback()) {
+            return;
+        }
+        const QString ip = address.toString();
+        int score = 0;
+        if (isPrivateLanIPv4(address)) {
+            score += 100;
+        }
+        if (isPreferredInterfaceName(interfaceName)) {
+            score += 60;
+        }
+        if (isVirtualInterfaceName(interfaceName) || ip.startsWith("169.254.")) {
+            score -= 100;
+        }
+        if (!fromInterface) {
+            score -= 10;
+        }
+        if (score > bestScore) {
+            bestScore = score;
+            bestIp = ip;
+        }
+    };
+
     const auto interfaces = QNetworkInterface::allInterfaces();
     for (const auto& iface : interfaces) {
-        auto flags = iface.flags();
+        const auto flags = iface.flags();
         if ((flags & QNetworkInterface::IsUp) &&
             (flags & QNetworkInterface::IsRunning) &&
             !(flags & QNetworkInterface::IsLoopBack)) {
-            QString name = iface.humanReadableName().toLower();
-            bool isVirtual = name.contains("virtual") || name.contains("vbox") ||
-                             name.contains("vmware") || name.contains("vethernet") ||
-                             name.contains("wintun") || name.contains("loopback");
-            if (!isVirtual) {
-                for (const auto& entry : iface.addressEntries()) {
-                    if (entry.ip().protocol() == QAbstractSocket::IPv4Protocol) {
-                        return entry.ip().toString();
-                    }
-                }
+            const QString name = iface.humanReadableName().toLower();
+            for (const auto& entry : iface.addressEntries()) {
+                consider(entry.ip(), name, true);
             }
         }
     }
-    // 2. Fallback to any non-loopback IPv4
+
     const QList<QHostAddress>& addresses = QNetworkInterface::allAddresses();
-    for (const QHostAddress& addr : addresses) {
-        if (addr.protocol() == QAbstractSocket::IPv4Protocol && !addr.isLoopback()) {
-            return addr.toString();
-        }
+    for (const QHostAddress& address : addresses) {
+        consider(address, QString(), false);
     }
-    return "127.0.0.1";
+
+    return bestIp.isEmpty() ? QStringLiteral("127.0.0.1") : bestIp;
 }
 
 void GameServer::setHostPlayerInfo(const std::string& name, int vehicleType, int driverType) {
