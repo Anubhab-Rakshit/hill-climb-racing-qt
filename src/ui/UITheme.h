@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <algorithm>
+#include <QtGlobal>
 
 namespace UI {
 
@@ -10,8 +12,15 @@ namespace UI {
  */
 struct Theme {
     // Canvas & Framebuffer
+#if defined(Q_OS_IOS) || defined(Q_OS_ANDROID)
+    static constexpr int VIRTUAL_WIDTH = 720;
+    static constexpr int VIRTUAL_HEIGHT = 405;
+    static constexpr float MAX_MOBILE_SCALE = 1.75f;
+#else
     static constexpr int VIRTUAL_WIDTH = 960;
     static constexpr int VIRTUAL_HEIGHT = 540;
+    static constexpr float MAX_MOBILE_SCALE = 1.0f;
+#endif
 
     // Background & Surfaces
     static constexpr uint32_t BG_DARK        = 0xFF0E141F;

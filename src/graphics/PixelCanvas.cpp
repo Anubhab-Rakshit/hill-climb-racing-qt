@@ -1,4 +1,5 @@
 #include "PixelCanvas.h"
+#include "UITheme.h"
 #include <QPainter>
 #include <algorithm>
 
@@ -31,6 +32,9 @@ void PixelCanvas::paintEvent(QPaintEvent* /*event*/) {
     float scaleX = static_cast<float>(widgetW) / virtW;
     float scaleY = static_cast<float>(widgetH) / virtH;
     float scale = std::min(scaleX, scaleY);
+#if defined(Q_OS_IOS) || defined(Q_OS_ANDROID)
+    scale = std::min(scale, UI::Theme::MAX_MOBILE_SCALE);
+#endif
 
     int destW = static_cast<int>(virtW * scale);
     int destH = static_cast<int>(virtH * scale);

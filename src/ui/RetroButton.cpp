@@ -70,7 +70,7 @@ void RetroButton::onMouseUp(int px, int py) {
     m_pressed = false;
 }
 
-void RetroButton::render(Graphics::Framebuffer& fb, int fontScale) {
+void RetroButton::render(Graphics::Framebuffer& fb, int fontScale) const {
     if (m_w <= 0 || m_h <= 0) return;
 
     const qreal radius = std::min<qreal>(10.0, m_h * 0.30);

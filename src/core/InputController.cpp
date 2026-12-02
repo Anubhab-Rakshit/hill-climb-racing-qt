@@ -1,4 +1,5 @@
 #include "InputController.h"
+#include "UITheme.h"
 #include <algorithm>
 
 namespace Core {
@@ -15,6 +16,9 @@ QPointF mapTouchCoords(const QPointF& raw, int virtW, int virtH, int widgetW, in
     const float scaleX = static_cast<float>(widgetW) / virtW;
     const float scaleY = static_cast<float>(widgetH) / virtH;
     float scale = std::min(scaleX, scaleY);
+#if defined(Q_OS_IOS) || defined(Q_OS_ANDROID)
+    scale = std::min(scale, UI::Theme::MAX_MOBILE_SCALE);
+#endif
     if (scale <= 0.0001f) scale = 1.0f;
     const int viewportW = static_cast<int>(virtW * scale);
     const int viewportH = static_cast<int>(virtH * scale);

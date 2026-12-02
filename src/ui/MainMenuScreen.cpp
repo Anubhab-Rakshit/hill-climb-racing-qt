@@ -160,11 +160,12 @@ void MainMenuScreen::setDimensions(int width, int height) {
     m_height = height;
 
     const bool hiRes = (width >= 1200 && height >= 700);
+    const bool compact = (width <= 760);
     int btnW = hiRes ? 420 : 320;
     int btnX = width - btnW - (hiRes ? 30 : 24);
-    int startY = hiRes ? 184 : 138;
+    int startY = hiRes ? 184 : (compact ? 126 : 138);
     int btnH = hiRes ? 48 : 38;
-    int gap = hiRes ? 56 : 44;
+    int gap = hiRes ? 56 : (compact ? 40 : 44);
 
     m_btnSolo.setPosition(btnX, startY);
     m_btnSolo.setSize(btnW, btnH);
@@ -201,11 +202,11 @@ void MainMenuScreen::setDimensions(int width, int height) {
 
     // Showcase Carousel Arrows flanking the hero car on the left hill
     float hillBaseY = hiRes ? (m_height * 0.62f) : 332.0f;
-    int vehX = hiRes ? static_cast<int>(m_width * 0.285f) : 268;
+    int vehX = compact ? 200 : (hiRes ? static_cast<int>(m_width * 0.285f) : 268);
     float hillY = std::sin(vehX * 0.009f + 0.9f) * 18.0f + hillBaseY;
-    int arrowSz = hiRes ? 44 : 34;
-    int arrowY = static_cast<int>(hillY) - arrowSz - (hiRes ? 18 : 14);
-    int spread = hiRes ? 168 : 130;
+    int arrowSz = hiRes ? 44 : (compact ? 32 : 34);
+    int arrowY = static_cast<int>(hillY) - arrowSz - (hiRes ? 18 : (compact ? 34 : 14));
+    int spread = hiRes ? 168 : (compact ? 96 : 130);
 
     m_btnPrevVeh.setPosition(vehX - spread - arrowSz, arrowY);
     m_btnPrevVeh.setSize(arrowSz, arrowSz);
@@ -223,7 +224,7 @@ void MainMenuScreen::setDimensions(int width, int height) {
     const int statusCardY = footY - statusCardH - (hiRes ? 14 : 10);
     m_cardHitX = hiRes ? 34 : 22;
     m_cardHitW = std::min(hiRes ? 660 : 500, btnX - m_cardHitX - (hiRes ? 44 : 28));
-    m_cardHitY = statusCardY;
+    m_cardHitY = compact ? 86 : statusCardY;
     m_cardHitH = statusCardH;
 }
 
@@ -305,6 +306,7 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, int totalCoins) {
 
 void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManager& profile) {
     const bool hiRes = (m_width >= 1200 && m_height >= 700);
+    const bool compact = (m_width <= 760);
 
     // 1. Radiant Countryside Sky Gradient (Atmospheric daylight)
     fb.fillVerticalGradient(0, 0, m_width, m_height, 0xFF1565C0, 0xFF81D4FA);
@@ -421,7 +423,7 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
     }
 
     // 5. ZONE A (LEFT): Hero Vehicle Showcase on Natural Hill Crest
-    int vehX = hiRes ? static_cast<int>(m_width * 0.285f) : 268;
+    int vehX = compact ? 200 : (hiRes ? static_cast<int>(m_width * 0.285f) : 268);
     float hillY = std::sin(vehX * 0.009f + 0.9f) * 18.0f + hillBaseY;
     float idleBob = std::sin(m_animTime * 3.2f) * 1.4f;
     int vy = static_cast<int>(hillY - 25 + idleBob);
@@ -476,11 +478,11 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         &m_btnSolo, &m_btnMultiplayer, &m_btnUnlimited, &m_btnRamayana
     };
 
-    // Determine bottom card vertical alignment (shared between left showcase card and right fleet card)
+    // Determine bottom card vertical alignment for the right fleet/progress card
     const int footH = hiRes ? 38 : 30;
     const int footY = m_height - footH;
     const int statusCardH = hiRes ? 86 : 64;
-    const int statusCardY = m_cardHitY;
+    const int statusCardY = footY - statusCardH - (hiRes ? 14 : 10);
 
     {
         QPainter p(&fb.getImage());
@@ -565,11 +567,11 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         drawUtilPill(m_btnSettings, QColor(255, 198, 36), 2);
         drawUtilPill(m_btnQuit, QColor(255, 112, 102), 3);
 
-        // --- Bottom-Left Vehicle Showcase Card (click opens Garage) ---
+        // --- Vehicle Showcase Card (click opens Garage) ---
         const int cardX = m_cardHitX;
         const int cardW = m_cardHitW;
-        const int cardH = statusCardH;
-        const int cardY = statusCardY;
+        const int cardH = m_cardHitH;
+        const int cardY = m_cardHitY;
         const QRectF cardRect(cardX, cardY, cardW, cardH);
 
         // Drop shadow
@@ -924,10 +926,10 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         if (pilotNameStr.empty()) {
             pilotNameStr = Physics::VehicleRegistry::getDriver(profile.selectedDriver()).name;
         }
-        const qreal topY = hiRes ? 14.0 : 10.0;
-        const qreal pillH = hiRes ? 38.0 : 31.0;
-        const qreal pillW = hiRes ? 275.0 : 215.0;
-        const qreal pillX = hiRes ? 20.0 : 14.0;
+        const qreal topY = hiRes ? 14.0 : (compact ? 6.0 : 10.0);
+        const qreal pillH = hiRes ? 38.0 : (compact ? 30.0 : 31.0);
+        const qreal pillW = hiRes ? 275.0 : (compact ? std::min<qreal>(168.0, m_width * 0.235) : 215.0);
+        const qreal pillX = hiRes ? 20.0 : (compact ? 8.0 : 14.0);
 
         auto drawSlantedTopPlaque = [&](qreal px, qreal py, qreal pw, qreal ph) {
             const qreal sl = 10.0;
@@ -968,9 +970,9 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         drawSlantedTopPlaque(pillX, topY, pillW, pillH);
 
         // Racing Helmet Vector Icon
-        const qreal hx = pillX + (hiRes ? 30.0 : 24.0);
+        const qreal hx = pillX + (hiRes ? 30.0 : (compact ? 21.0 : 24.0));
         const qreal hy = topY + pillH * 0.5;
-        const qreal hr = hiRes ? 11.0 : 9.0;
+        const qreal hr = hiRes ? 11.0 : (compact ? 8.0 : 9.0);
         QRadialGradient helmGrad(hx - 3.0, hy - 3.0, hr * 1.3);
         helmGrad.setColorAt(0.0, QColor(255, 232, 92));
         helmGrad.setColorAt(0.6, QColor(246, 174, 18));
@@ -986,21 +988,26 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
               << QPointF(hx + hr - 1.5, hy + 3.2) << QPointF(hx + 1.5, hy + 2.5);
         p.drawPolygon(visor);
 
-        p.setFont(makeArcadeFont(hiRes ? 14 : 11, true, false));
+        QFont pilotFont = makeArcadeFont(hiRes ? 14 : (compact ? 9 : 11), true, false);
         QString drvTitle = QString("PILOT: %1").arg(QString::fromStdString(pilotNameStr)).toUpper();
-        QRectF pilotRect(pillX + (hiRes ? 50.0 : 40.0), topY, pillW - (hiRes ? 66.0 : 54.0), pillH);
+        QRectF pilotRect(pillX + (hiRes ? 50.0 : (compact ? 34.0 : 40.0)), topY,
+                         pillW - (hiRes ? 66.0 : (compact ? 42.0 : 54.0)), pillH);
+        while (pilotFont.pixelSize() > 8 && QFontMetrics(pilotFont).horizontalAdvance(drvTitle) > pilotRect.width()) {
+            pilotFont.setPixelSize(pilotFont.pixelSize() - 1);
+        }
+        p.setFont(pilotFont);
         p.setPen(QColor(5, 8, 14, 180));
         p.drawText(pilotRect.translated(1.0, 1.0), Qt::AlignLeft | Qt::AlignVCenter, drvTitle);
         p.setPen(QColor(242, 248, 255));
         p.drawText(pilotRect, Qt::AlignLeft | Qt::AlignVCenter, drvTitle);
 
         // Right: Coin Plaque
-        const qreal coinW = hiRes ? 215.0 : 172.0;
-        const qreal coinX = m_width - coinW - (hiRes ? 20.0 : 14.0);
+        const qreal coinW = hiRes ? 215.0 : (compact ? std::min<qreal>(160.0, m_width * 0.222) : 172.0);
+        const qreal coinX = m_width - coinW - (hiRes ? 20.0 : (compact ? 8.0 : 14.0));
         drawSlantedTopPlaque(coinX, topY, coinW, pillH);
 
         // Gold '$' Coin Icon
-        const qreal coinCx = coinX + (hiRes ? 30.0 : 24.0);
+        const qreal coinCx = coinX + (hiRes ? 30.0 : (compact ? 21.0 : 24.0));
         const qreal coinCy = topY + pillH * 0.5;
         const qreal coinR = hiRes ? 11.0 : 9.0;
         const qreal spin = std::max<qreal>(0.45, std::abs(std::cos(m_animTime * 2.4f)));
@@ -1017,9 +1024,10 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
             p.drawText(QRectF(coinCx - coinR, coinCy - coinR, coinR * 2.0, coinR * 2.0), Qt::AlignCenter, "$");
         }
 
-        p.setFont(makeArcadeFont(hiRes ? 18 : 14, true, false));
+        p.setFont(makeArcadeFont(hiRes ? 18 : (compact ? 12 : 14), true, false));
         QString coinStr = QString::fromStdString(UIComponents::formatNumber(profile.coins()));
-        QRectF coinTxtRect(coinX + (hiRes ? 48.0 : 38.0), topY, coinW - (hiRes ? 68.0 : 54.0), pillH);
+        QRectF coinTxtRect(coinX + (hiRes ? 48.0 : (compact ? 33.0 : 38.0)), topY,
+                           coinW - (hiRes ? 68.0 : (compact ? 40.0 : 54.0)), pillH);
         p.setPen(QColor(5, 8, 14, 190));
         p.drawText(coinTxtRect.translated(1.0, 1.0), Qt::AlignLeft | Qt::AlignVCenter, coinStr);
         p.setPen(QColor(255, 198, 36));
@@ -1027,11 +1035,13 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
 
         // Center: Trapezoid Title Marquee Plaque
         const qreal cx = m_width * 0.5;
-        const qreal marqW = hiRes ? 490.0 : 380.0;
-        const qreal marqH = hiRes ? 56.0 : 44.0;
+        const qreal marqW = hiRes ? 490.0
+                                  : (compact ? std::max<qreal>(240.0, std::min<qreal>(344.0, m_width - pillW - coinW - 40.0))
+                                             : 380.0);
+        const qreal marqH = hiRes ? 56.0 : (compact ? 40.0 : 44.0);
         const qreal marqX = cx - marqW * 0.5;
-        const qreal marqY = hiRes ? 8.0 : 6.0;
-        const qreal taper = hiRes ? 18.0 : 14.0;
+        const qreal marqY = hiRes ? 8.0 : (compact ? 4.0 : 6.0);
+        const qreal taper = hiRes ? 18.0 : (compact ? 11.0 : 14.0);
 
         QPainterPath trap;
         trap.moveTo(marqX, marqY);
@@ -1056,13 +1066,17 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         p.drawPath(trap);
 
         // Flanking checkered flags inside trapezoid
-        drawVectorCheckeredFlag(p, marqX + (hiRes ? 30.0 : 22.0), marqY + (hiRes ? 14.0 : 10.0),
-                                hiRes ? 22.0 : 17.0, hiRes ? 15.0 : 12.0, true);
-        drawVectorCheckeredFlag(p, marqX + marqW - (hiRes ? 52.0 : 39.0), marqY + (hiRes ? 14.0 : 10.0),
-                                hiRes ? 22.0 : 17.0, hiRes ? 15.0 : 12.0, false);
+        drawVectorCheckeredFlag(p, marqX + (hiRes ? 30.0 : (compact ? 16.0 : 22.0)),
+                                marqY + (hiRes ? 14.0 : (compact ? 8.0 : 10.0)),
+                                hiRes ? 22.0 : (compact ? 14.0 : 17.0),
+                                hiRes ? 15.0 : (compact ? 10.0 : 12.0), true);
+        drawVectorCheckeredFlag(p, marqX + marqW - (hiRes ? 52.0 : (compact ? 30.0 : 39.0)),
+                                marqY + (hiRes ? 14.0 : (compact ? 8.0 : 10.0)),
+                                hiRes ? 22.0 : (compact ? 14.0 : 17.0),
+                                hiRes ? 15.0 : (compact ? 10.0 : 12.0), false);
 
         // Two-tone bold italic title: "HILL CLIMB" (white) + "RACING" (gold)
-        QFont titleFont = makeArcadeFont(hiRes ? 26 : 20, true, true);
+        QFont titleFont = makeArcadeFont(hiRes ? 26 : (compact ? 17 : 20), true, true);
         p.setFont(titleFont);
         QFontMetrics tfm(titleFont);
         const QString part1 = isBn ? "PAHARI GARI " : "HILL CLIMB ";
@@ -1070,8 +1084,8 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         const qreal w1 = tfm.horizontalAdvance(part1);
         const qreal w2 = tfm.horizontalAdvance(part2);
         const qreal tx0 = cx - (w1 + w2) * 0.5;
-        const qreal ty0 = marqY + (hiRes ? 4.0 : 2.0);
-        const qreal th0 = hiRes ? 32.0 : 25.0;
+        const qreal ty0 = marqY + (hiRes ? 4.0 : (compact ? 1.0 : 2.0));
+        const qreal th0 = hiRes ? 32.0 : (compact ? 23.0 : 25.0);
 
         p.setPen(QColor(4, 8, 14, 220));
         p.drawText(QRectF(tx0 + 2.0, ty0 + 2.0, w1 + 8.0, th0), Qt::AlignLeft | Qt::AlignVCenter, part1);
@@ -1083,12 +1097,12 @@ void MainMenuScreen::render(Graphics::Framebuffer& fb, const Core::ProfileManage
         p.drawText(QRectF(tx0 + w1, ty0, w2 + 8.0, th0), Qt::AlignLeft | Qt::AlignVCenter, part2);
 
         // Subtitle with subtle horizontal flanking rules
-        QFont subFont = makeArcadeFont(hiRes ? 11 : 9, true, true);
+        QFont subFont = makeArcadeFont(hiRes ? 11 : (compact ? 7 : 9), true, true);
         p.setFont(subFont);
         QFontMetrics sfm(subFont);
         const QString subStr = "RETRO ARCADE MOTORSPORT";
         const qreal sw = sfm.horizontalAdvance(subStr);
-        const qreal subY = marqY + (hiRes ? 36.0 : 28.0);
+        const qreal subY = marqY + (hiRes ? 36.0 : (compact ? 25.0 : 28.0));
         p.setPen(QColor(138, 220, 255));
         p.drawText(QRectF(cx - sw * 0.5 - 6.0, subY, sw + 12.0, 15.0), Qt::AlignCenter, subStr);
         p.setPen(QPen(QColor(110, 168, 210, 175), 1.2));

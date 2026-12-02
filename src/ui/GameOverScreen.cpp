@@ -33,12 +33,13 @@ void GameOverScreen::setDimensions(int width, int height) {
     m_width = width;
     m_height = height;
 
-    int btnW = (width >= 1200) ? 195 : 180;
-    int btnH = (height >= 700) ? 48 : 46;
-    int gap = (width >= 1200) ? 20 : 18;
+    const bool compact = (width <= 760);
+    int btnW = compact ? 170 : ((width >= 1200) ? 195 : 180);
+    int btnH = compact ? 40 : ((height >= 700) ? 48 : 46);
+    int gap = compact ? 12 : ((width >= 1200) ? 20 : 18);
     int totalW = 3 * btnW + 2 * gap;
     int startX = (width - totalW) / 2;
-    int boxH = (height >= 700) ? 450 : 410;
+    int boxH = compact ? (height - 24) : ((height >= 700) ? 450 : 410);
     int boxY = (height - boxH) / 2;
     int btnY = boxY + boxH - btnH - 24;
 
@@ -92,8 +93,8 @@ void GameOverScreen::render(Graphics::Framebuffer& fb) {
     }
 
     // 2. Centered Summary Modal Card
-    int boxW = (m_width >= 1200) ? 680 : 620;
-    int boxH = (m_height >= 700) ? 450 : 410;
+    int boxW = (m_width <= 760) ? (m_width - 24) : ((m_width >= 1200) ? 680 : 620);
+    int boxH = (m_width <= 760) ? (m_height - 24) : ((m_height >= 700) ? 450 : 410);
     int boxX = (m_width - boxW) / 2;
     int boxY = (m_height - boxH) / 2;
 
