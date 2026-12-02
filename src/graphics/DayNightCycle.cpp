@@ -187,6 +187,51 @@ LightingState DayNightCycle::getLighting(const std::string& biomeId, int screenW
         s.ambientColor = 0xFFFFFFFF;
     }
 
+    if (biomeId == "lanka") {
+        // 3-Stage Ramayana Era Sky Progression (matches RamayanaStoryScreen Acts I, II, III)
+        // Stage 1 (0..700m): Panchavati Forest crimson twilight
+        // Stage 2 (700..1400m): Southern Ocean & Rama Setu moonlight
+        // Stage 3 (1400..2000m+): Fiery Dawn & Golden Citadel of Lanka
+        auto smooth01 = [](float v) {
+            v = std::clamp(v, 0.0f, 1.0f);
+            return v * v * (3.0f - 2.0f * v);
+        };
+        float b12 = smooth01((camX - 660.0f) / 80.0f);
+        float b23 = smooth01((camX - 1360.0f) / 80.0f);
+
+        uint32_t top1 = 0xFF0C081C, bot1 = 0xFF4A1020, glow1 = 0xFFA83412, amb1 = 0xFFFFCCA0;
+        uint32_t top2 = 0xFF060E26, bot2 = 0xFF123056, glow2 = 0xFF246280, amb2 = 0xFFB0D0F8;
+        uint32_t top3 = 0xFF180A28, bot3 = 0xFF942412, glow3 = 0xFFF48E1C, amb3 = 0xFFFFE090;
+
+        uint32_t top12 = blendColor(top1, top2, b12);
+        uint32_t bot12 = blendColor(bot1, bot2, b12);
+        uint32_t glow12 = blendColor(glow1, glow2, b12);
+        uint32_t amb12 = blendColor(amb1, amb2, b12);
+
+        s.skyTopColor = blendColor(top12, top3, b23);
+        s.skyBottomColor = blendColor(bot12, bot3, b23);
+        s.horizonGlowColor = blendColor(glow12, glow3, b23);
+        s.ambientColor = blendColor(amb12, amb3, b23);
+        s.ambientBrightness = 0.90f * (1.0f - b23) + 1.0f * b23;
+
+        s.sunOpacity = b23;
+        s.sunColor = 0xFFFFD54F;
+        s.sunScreenX = screenW * 0.72f;
+        s.sunScreenY = screenH * 0.24f;
+
+        s.moonOpacity = b12 * (1.0f - b23);
+        s.moonColor = 0xFFE3F2FD;
+        s.moonScreenX = screenW * 0.75f;
+        s.moonScreenY = screenH * 0.18f;
+
+        s.starsOpacity = std::max(0.45f * (1.0f - b23), 0.75f * b12 * (1.0f - b23));
+        s.nightFactor = b12 * (1.0f - b23) * 0.65f;
+        s.fireflyOpacity = (1.0f - b12) * 0.75f;
+        s.windowLightOpacity = 0.85f;
+        s.auroraOpacity = 0.0f;
+        return s;
+    }
+
     // 6. Multi-Phase Sky Palette Keyframe Interpolation
     struct SkyKeyframe {
         float time;

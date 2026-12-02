@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QOpenGLWidget>
-#include <QOpenGLFunctions_3_3_Core>
+#include <QOpenGLExtraFunctions>
 
 #include <atomic>
 #include <cstdint>
@@ -26,7 +26,7 @@ namespace Graphics {
  * Menu screens render via the GPU textured fullscreen quad with aspect-ratio letterboxing.
  * Preserves exact InputController keyboard/mouse coordinate mapping.
  */
-class OpenGLCanvas : public QOpenGLWidget, protected QOpenGLFunctions_3_3_Core {
+class OpenGLCanvas : public QOpenGLWidget, protected QOpenGLExtraFunctions {
     Q_OBJECT
 public:
     OpenGLCanvas(Framebuffer& uiFramebuffer,
