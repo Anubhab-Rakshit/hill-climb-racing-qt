@@ -50,6 +50,10 @@ public:
     float totalAirTime() const { return m_totalAirTime; }
     bool isGameOver() const { return m_gameOver; }
     const std::string& gameOverReason() const { return m_gameOverReason; }
+    void triggerExternalGameOver(const std::string& reason) {
+        m_gameOver = true;
+        m_gameOverReason = reason;
+    }
 
     // Run telemetry P2 (Multiplayer)
     float distanceReached2() const { return m_distance2; }

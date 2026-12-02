@@ -5,6 +5,8 @@
 
 #include <QDebug>
 #include <QOpenGLContext>
+#include <QPainter>
+#include <QPainterPath>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -84,9 +86,9 @@ void main() {
     // Rich non-linear atmospheric sky gradient
     vec3 sky = mix(uSkyBottom, uSkyTop, pow(h, 0.72));
 
-    // Warm horizon Mie band (tighter & cleaner for crisp sky contrast)
-    float horizonBand = exp(-abs(h - 0.12) * 7.2);
-    sky = mix(sky, uHorizonGlow, horizonBand * 0.22);
+    // Warm horizon Mie band (minimal haze for crisp sky clarity)
+    float horizonBand = exp(-abs(h - 0.10) * 8.5);
+    sky = mix(sky, uHorizonGlow, horizonBand * 0.10);
 
     // Subtle twinkling stars at night
     if (uStarsOpacity > 0.01 && h > 0.22) {
@@ -117,8 +119,8 @@ void main() {
         vec2 cloudUv = vec2(vUv.x * 3.2 + uCamX * 0.0025 + uTime * 0.008, h * 2.4);
         float c = fbm(cloudUv);
         float cloudMask = smoothstep(0.58, 0.74, c) * smoothstep(0.28, 0.48, h) * smoothstep(0.98, 0.72, h);
-        vec3 cloudCol = mix(uHorizonGlow * 0.8 + vec3(0.18), vec3(1.0), 0.65) * (1.0 - uStarsOpacity * 0.65);
-        sky = mix(sky, cloudCol, cloudMask * 0.22);
+        vec3 cloudCol = mix(uHorizonGlow * 0.8 + vec3(0.18), vec3(1.0), 0.72) * (1.0 - uStarsOpacity * 0.65);
+        sky = mix(sky, cloudCol, cloudMask * 0.14);
     }
 
     // Sun disc + crisp Mie scattering halo
@@ -276,8 +278,10 @@ void main() {
     float inCap = 1.0 - smoothstep(capThickness - 0.05, capThickness + 0.04, d);
     vec3 finalCol = mix(subCol, capCol, inCap);
 
-    // Apply DayNightCycle ambient lighting
+    // Apply DayNightCycle ambient lighting + clarity contrast boost
     finalCol *= uAmbientColor * uAmbientBrightness;
+    float tLuma = dot(finalCol, vec3(0.299, 0.587, 0.114));
+    finalCol = mix(vec3(tLuma), finalCol, 1.14);
 
     FragColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
 }
@@ -348,19 +352,17 @@ void main() {
     vec3 e = texture(uTex, vUv + vec2( px.x, 0.0)).rgb;
     vec3 w = texture(uTex, vUv + vec2(-px.x, 0.0)).rgb;
     vec3 blur = (n + s + e + w) * 0.25;
-    vec3 sharpRgb = clamp(center.rgb + (center.rgb - blur) * 0.16, 0.0, 1.0);
+    vec3 sharpRgb = clamp(center.rgb + (center.rgb - blur) * 0.30, 0.0, 1.0);
 
-    // Rich contrast-preserving clearcoat (no white washout) + subtle underbody AO
+    // Rich contrast-preserving shading without white washout
     float topGrad = clamp(1.0 - vUv.y, 0.0, 1.0);
-    float sheenBand = exp(-pow((vUv.y - 0.24) * 7.0, 2.0)) * 0.10;
-    float underAO = mix(0.86, 1.05, smoothstep(0.06, 0.70, topGrad));
+    float underAO = mix(0.88, 1.04, smoothstep(0.06, 0.70, topGrad));
 
     vec3 lit = sharpRgb * vColor.rgb * underAO;
-    lit += lit * sheenBand * 1.4 + vec3(sheenBand * 0.35);
 
-    // Subtle vibrancy boost so car paint pops cleanly
+    // Subtle vibrancy boost so vehicle & character art pops crisply
     float luma = dot(lit, vec3(0.299, 0.587, 0.114));
-    lit = mix(vec3(luma), lit, 1.12);
+    lit = mix(vec3(luma), lit, 1.15);
 
     float smoothA = smoothstep(0.05, 0.20, center.a) * vColor.a;
     FragColor = vec4(clamp(lit, 0.0, 1.0), smoothA);
@@ -507,6 +509,11 @@ void GpuSceneRenderer::shutdown() {
     delTexVec(m_chassisTex);
     delTexVec(m_wheelTex);
     delTexVec(m_driverTex);
+    auto delTex = [this](GLuint& t) { if (t) { glDeleteTextures(1, &t); t = 0; } };
+    delTex(m_ravanTex);
+    delTex(m_jatayuTex);
+    delTex(m_rathaTex);
+    delTex(m_rathaWheelTex);
 
     m_skyProg.reset();
     m_terrainProg.reset();
@@ -680,6 +687,219 @@ void GpuSceneRenderer::ensureSpriteTextures() {
         m_driverTex[i] = uploadImageTexture(VehicleSprites::getDriverSprite(dt), true);
     }
 
+    // --- Ramayana Epic Character & Mythological Chariot Sprites ---
+    // 1. Ravan (10-Headed Demon King) in Golden Pushpaka Vimana (260x200)
+    {
+        QImage img(260, 200, QImage::Format_RGBA8888);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        // Flowing crimson royal cape behind Ravan
+        QPainterPath cape;
+        cape.moveTo(118, 72);
+        cape.quadTo(54, 88, 32, 134);
+        cape.lineTo(106, 138);
+        cape.closeSubpath();
+        p.setPen(QPen(QColor(255, 200, 60), 2.0));
+        p.setBrush(QColor(175, 16, 28));
+        p.drawPath(cape);
+
+        // Ten-headed Ravan flanking heads (4 left, 5 right) + central main head
+        auto drawHead = [&](qreal hx, qreal hy, qreal r, bool mainHead) {
+            // Golden Mukut (ornate crown)
+            QPolygonF crown;
+            crown << QPointF(hx - r * 0.85, hy - r * 0.45)
+                  << QPointF(hx - r * 0.50, hy - r * 1.45)
+                  << QPointF(hx, hy - r * 1.85)
+                  << QPointF(hx + r * 0.50, hy - r * 1.45)
+                  << QPointF(hx + r * 0.85, hy - r * 0.45);
+            p.setPen(QPen(QColor(140, 80, 0), 1.4));
+            p.setBrush(QColor(255, 204, 48));
+            p.drawPolygon(crown);
+
+            // Face (deep bronze-plum skin)
+            p.setPen(QPen(QColor(40, 12, 18), 1.5));
+            p.setBrush(mainHead ? QColor(118, 42, 46) : QColor(96, 36, 44));
+            p.drawEllipse(QPointF(hx, hy), r, r * 1.06);
+
+            // Fierce glowing eyes + Tripundra tilak on main head
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(255, 60, 30));
+            p.drawEllipse(QPointF(hx + r * 0.25, hy - r * 0.12), r * 0.22, r * 0.16);
+            if (mainHead) {
+                p.setBrush(QColor(255, 230, 160));
+                p.drawRect(QRectF(hx - r * 0.35, hy - r * 0.48, r * 0.70, 2.2));
+                // Curled royal mustache
+                p.setPen(QPen(QColor(20, 10, 12), 2.2));
+                p.drawArc(QRectF(hx - r * 0.5, hy + r * 0.08, r * 0.6, r * 0.35), 180 * 16, 160 * 16);
+                p.drawArc(QRectF(hx + r * 0.05, hy + r * 0.08, r * 0.6, r * 0.35), 200 * 16, 160 * 16);
+            }
+        };
+
+        for (int i = -4; i <= 5; ++i) {
+            if (i == 0) continue;
+            qreal hx = 132 + i * 10.5;
+            qreal hy = 56 + std::abs(i) * 1.8;
+            drawHead(hx, hy, 8.2, false);
+        }
+        drawHead(132, 54, 13.5, true);
+
+        // Golden Armored Torso & Sash
+        p.setPen(QPen(QColor(130, 70, 10), 2.0));
+        p.setBrush(QColor(240, 180, 42));
+        p.drawRoundedRect(QRectF(112, 68, 40, 48), 8, 8);
+        p.setBrush(QColor(190, 24, 34));
+        p.drawRect(QRectF(114, 96, 36, 12));
+
+        // Raised Arms with Golden Bow & Curved Sword
+        p.setPen(QPen(QColor(255, 210, 80), 3.0));
+        p.drawArc(QRectF(152, 42, 28, 64), -75 * 16, 150 * 16); // Bow
+        p.setPen(QPen(QColor(225, 235, 250), 3.2));
+        p.drawLine(QPointF(112, 82), QPointF(80, 44)); // Sword blade
+
+        // Ornate Golden Pushpaka Vimana Chariot Hull
+        QPainterPath hull;
+        hull.moveTo(46, 124);
+        hull.lineTo(208, 118);
+        hull.quadTo(246, 98, 250, 80); // Swan/Garuda curved prow
+        hull.quadTo(234, 138, 194, 156);
+        hull.lineTo(72, 156);
+        hull.quadTo(42, 146, 46, 124);
+        p.setPen(QPen(QColor(145, 78, 8), 2.5));
+        QLinearGradient goldGrad(50, 110, 50, 160);
+        goldGrad.setColorAt(0.0, QColor(255, 224, 92));
+        goldGrad.setColorAt(0.6, QColor(232, 162, 24));
+        goldGrad.setColorAt(1.0, QColor(158, 92, 10));
+        p.setBrush(goldGrad);
+        p.drawPath(hull);
+
+        // Crimson & Gold Decorative Canopy Pillars
+        p.setBrush(QColor(168, 18, 28));
+        p.drawRect(QRectF(88, 124, 88, 16));
+
+        // Twin Spinning Golden Chakra Wheels
+        auto drawWheel = [&](qreal wx, qreal wy, qreal wr) {
+            p.setPen(QPen(QColor(140, 75, 5), 2.2));
+            p.setBrush(QColor(255, 206, 56));
+            p.drawEllipse(QPointF(wx, wy), wr, wr);
+            p.setBrush(QColor(120, 20, 20));
+            p.drawEllipse(QPointF(wx, wy), wr * 0.42, wr * 0.42);
+        };
+        drawWheel(94, 164, 20);
+        drawWheel(178, 164, 20);
+
+        m_ravanTex = uploadImageTexture(img, true);
+    }
+
+    // 2. Noble Jatayu (Royal Golden-Brown Eagle, 160x110)
+    {
+        QImage img(160, 110, QImage::Format_RGBA8888);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        // Outstretched feathered wings
+        QPainterPath wings;
+        wings.moveTo(80, 54);
+        wings.quadTo(42, 12, 10, 26);
+        wings.quadTo(32, 52, 68, 62);
+        wings.lineTo(94, 62);
+        wings.quadTo(128, 52, 150, 24);
+        wings.quadTo(118, 10, 80, 54);
+        p.setPen(QPen(QColor(82, 44, 12), 2.0));
+        p.setBrush(QColor(186, 122, 42));
+        p.drawPath(wings);
+
+        // Tail fan
+        QPolygonF tail;
+        tail << QPointF(68, 60) << QPointF(42, 92) << QPointF(68, 86);
+        p.setBrush(QColor(135, 78, 22));
+        p.drawPolygon(tail);
+
+        // Golden chest & head
+        p.setBrush(QColor(238, 184, 64));
+        p.drawEllipse(QPointF(84, 56), 18, 12);
+        p.drawEllipse(QPointF(104, 46), 10, 9);
+
+        // Hooked golden beak
+        QPolygonF beak;
+        beak << QPointF(112, 43) << QPointF(128, 48) << QPointF(112, 52);
+        p.setBrush(QColor(255, 220, 72));
+        p.drawPolygon(beak);
+
+        m_jatayuTex = uploadImageTexture(img, true);
+    }
+
+    // 3. Mythological Celestial Chariot ("Divya Ratha", 320x150) & Chakra Wheel (96x96)
+    {
+        QImage img(320, 150, QImage::Format_RGBA8888);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        // Fluttering Saffron Victory Flag
+        p.setPen(QPen(QColor(210, 150, 20), 3.0));
+        p.drawLine(QPointF(118, 72), QPointF(118, 12));
+        QPainterPath flag;
+        flag.moveTo(118, 12);
+        flag.quadTo(84, 6, 54, 24);
+        flag.quadTo(82, 34, 118, 36);
+        flag.closeSubpath();
+        p.setPen(QPen(QColor(255, 210, 60), 1.5));
+        p.setBrush(QColor(255, 112, 16));
+        p.drawPath(flag);
+
+        // Ornate Golden Chariot Canopy & Pillars
+        p.setPen(QPen(QColor(150, 82, 10), 2.2));
+        p.setBrush(QColor(255, 206, 56));
+        p.drawRect(QRectF(108, 46, 8, 52));
+        p.drawRect(QRectF(186, 46, 8, 52));
+        QPolygonF roof;
+        roof << QPointF(94, 48) << QPointF(150, 22) << QPointF(208, 48);
+        p.drawPolygon(roof);
+
+        // Carved Golden Chariot Body with Saffron Trim
+        QPainterPath body;
+        body.moveTo(34, 96);
+        body.lineTo(246, 90);
+        body.quadTo(298, 66, 306, 46); // Raised Garuda prow
+        body.quadTo(296, 112, 244, 126);
+        body.lineTo(54, 126);
+        body.quadTo(28, 118, 34, 96);
+        QLinearGradient rg(40, 80, 40, 130);
+        rg.setColorAt(0.0, QColor(255, 230, 105));
+        rg.setColorAt(0.55, QColor(238, 168, 28));
+        rg.setColorAt(1.0, QColor(168, 96, 12));
+        p.setBrush(rg);
+        p.drawPath(body);
+
+        // Saffron & Crimson Sacred Panel
+        p.setBrush(QColor(216, 62, 18));
+        p.drawRoundedRect(QRectF(72, 96, 152, 20), 6, 6);
+
+        m_rathaTex = uploadImageTexture(img, true);
+
+        // Golden Chakra Wheel (96x96)
+        QImage wimg(96, 96, QImage::Format_RGBA8888);
+        wimg.fill(Qt::transparent);
+        QPainter wp(&wimg);
+        wp.setRenderHint(QPainter::Antialiasing, true);
+        wp.setPen(QPen(QColor(135, 72, 8), 3.0));
+        wp.setBrush(QColor(255, 208, 52));
+        wp.drawEllipse(QPointF(48, 48), 42, 42);
+        wp.setBrush(QColor(72, 24, 14));
+        wp.drawEllipse(QPointF(48, 48), 32, 32);
+        wp.setPen(QPen(QColor(255, 218, 76), 4.0));
+        for (int s = 0; s < 8; ++s) {
+            double ang = s * kPi * 0.25;
+            wp.drawLine(QPointF(48, 48), QPointF(48 + std::cos(ang) * 34, 48 + std::sin(ang) * 34));
+        }
+        wp.setBrush(QColor(255, 110, 20));
+        wp.drawEllipse(QPointF(48, 48), 10, 10);
+        m_rathaWheelTex = uploadImageTexture(wimg, true);
+    }
+
     m_spritesUploaded = true;
 }
 
@@ -827,9 +1047,9 @@ void GpuSceneRenderer::renderParallax(const LightingState& lighting, const Physi
     };
 
     const RidgeLayer layers[3] = {
-        {0.08f, 0.56f, 92.0f, 0.0036f, 0.0085f, 0.24f, 1.05f, 0.0f},
-        {0.18f, 0.64f, 68.0f, 0.0052f, 0.0130f, 0.12f, 0.85f, 2.1f},
-        {0.34f, 0.73f, 44.0f, 0.0078f, 0.0195f, 0.04f, 0.68f, 4.4f}
+        {0.08f, 0.56f, 92.0f, 0.0036f, 0.0085f, 0.10f, 1.05f, 0.0f},
+        {0.18f, 0.64f, 68.0f, 0.0052f, 0.0130f, 0.03f, 0.85f, 2.1f},
+        {0.34f, 0.73f, 44.0f, 0.0078f, 0.0195f, 0.00f, 0.68f, 4.4f}
     };
 
     const bool isLanka = (biome.id == "lanka");
@@ -869,8 +1089,8 @@ void GpuSceneRenderer::renderParallax(const LightingState& lighting, const Physi
         float lb = (mb * layer.shade * ab * lighting.ambientBrightness) * (1.0f - layer.hazeBlend)
                  + hb * layer.hazeBlend;
 
-        // Subtle aerial-perspective valley mist (kept low so ridges stay crisp and clear)
-        const float mistBlend = (li == 0) ? 0.18f : ((li == 1) ? 0.08f : 0.02f);
+        // Minimal valley mist so mountain ridges remain crystal clear
+        const float mistBlend = (li == 0) ? 0.06f : 0.0f;
         float baseR = lr * (1.0f - mistBlend) + hr * mistBlend;
         float baseG = lg * (1.0f - mistBlend) + hg * mistBlend;
         float baseB = lb * (1.0f - mistBlend) + hb * mistBlend;
@@ -1496,9 +1716,21 @@ void GpuSceneRenderer::renderVehicleGpu(const Physics::Vehicle& vehicle, const P
         tb *= 0.20f;
     }
 
-    // 3. Mipmapped Rotating Wheels
+    const bool isLanka = (terrain.getBiome() == "lanka");
+
+    // 3. Mipmapped Rotating Wheels (Chakra Wheels in Ramayana Event)
     float wheelScale = (vehicle.rearWheelRadius() * zoom) / config.wheelSpriteRadius;
-    if (vIdx < m_wheelTex.size() && m_wheelTex[vIdx]) {
+    if (isLanka && m_rathaWheelTex) {
+        float rathaWScale = (vehicle.rearWheelRadius() * zoom) / 44.0f;
+        drawTexturedQuad(m_rathaWheelTex, rearWheelScr.x, rearWheelScr.y,
+                         96.0f, 96.0f, 48.0f, 48.0f,
+                         -vehicle.interpolatedRearWheelAngle(alpha), rathaWScale,
+                         tr, tg, tb, opacity, virtW, virtH);
+        drawTexturedQuad(m_rathaWheelTex, frontWheelScr.x, frontWheelScr.y,
+                         96.0f, 96.0f, 48.0f, 48.0f,
+                         -vehicle.interpolatedFrontWheelAngle(alpha), rathaWScale,
+                         tr, tg, tb, opacity, virtW, virtH);
+    } else if (vIdx < m_wheelTex.size() && m_wheelTex[vIdx]) {
         drawTexturedQuad(m_wheelTex[vIdx], rearWheelScr.x, rearWheelScr.y,
                          static_cast<float>(wheelImg.width()), static_cast<float>(wheelImg.height()),
                          wheelImg.width() * 0.5f, wheelImg.height() * 0.5f,
@@ -1523,8 +1755,13 @@ void GpuSceneRenderer::renderVehicleGpu(const Physics::Vehicle& vehicle, const P
                          tr, tg, tb, opacity, virtW, virtH);
     }
 
-    // 5. Mipmapped Chassis Body
-    if (vIdx < m_chassisTex.size() && m_chassisTex[vIdx]) {
+    // 5. Mipmapped Chassis Body (Mythological Divya Ratha Chariot in Ramayana Event)
+    if (isLanka && m_rathaTex) {
+        drawTexturedQuad(m_rathaTex, chassisScr.x, chassisScr.y,
+                         320.0f, 150.0f, 152.0f, 102.0f,
+                         screenChassisAngle, spriteScale * 0.92f,
+                         tr, tg, tb, opacity, virtW, virtH);
+    } else if (vIdx < m_chassisTex.size() && m_chassisTex[vIdx]) {
         drawTexturedQuad(m_chassisTex[vIdx], chassisScr.x, chassisScr.y,
                          static_cast<float>(chassisImg.width()), static_cast<float>(chassisImg.height()),
                          config.spriteAnchor.x, config.spriteAnchor.y,
@@ -1779,70 +2016,54 @@ void GpuSceneRenderer::renderParticlesGpu(const ParticleSystem& particles, const
 
 void GpuSceneRenderer::renderRamayanaEntities(const Physics::Terrain& terrain, const WorldRenderParams& params,
                                               const Camera& cam, int virtW, int virtH) {
-    beginColorBatch();
-
-    const float zoom = cam.zoom();
+    const float zoom = std::max(20.0f, cam.zoom());
     const float t = params.gameTime;
 
-    // 1. Noble Jatayu (soaring golden-brown eagle ahead in Stages 1 & 2)
-    if (cam.x() < 1450.0f) {
-        float jx = cam.x() + 5.0f + std::sin(t * 0.9f) * 2.5f;
-        float jy = terrain.getHeight(jx) + 4.8f + std::sin(t * 2.4f) * 0.7f;
-        Physics::Vec2 jScr = cam.worldToScreen({jx, jy});
-        float flap = std::sin(t * 8.5f) * 14.0f;
-        // Wings
-        pushTri(jScr.x - 24.0f, jScr.y - 6.0f + flap, jScr.x, jScr.y + 2.0f, jScr.x - 4.0f, jScr.y - 4.0f,
-                0.76f, 0.50f, 0.16f, 0.96f);
-        pushTri(jScr.x + 24.0f, jScr.y - 6.0f + flap, jScr.x, jScr.y + 2.0f, jScr.x + 4.0f, jScr.y - 4.0f,
-                0.76f, 0.50f, 0.16f, 0.96f);
-        // Golden crest & body
-        pushCircle(jScr.x + 4.0f, jScr.y, 5.5f, 10, 0.95f, 0.72f, 0.22f, 0.98f);
-        pushTri(jScr.x + 8.0f, jScr.y - 2.0f, jScr.x + 15.0f, jScr.y + 1.0f, jScr.x + 8.0f, jScr.y + 3.0f,
-                1.0f, 0.85f, 0.25f, 0.98f);
-    }
-
-    // 2. Ravan's Pushpaka Vimana (Pursuer chasing from behind!)
+    // 1. Pass A (Additive Glow & Fiery Exhaust behind Ravan's Pushpaka Vimana)
     if (params.hasPursuer) {
-        Physics::Vec2 rScr = cam.worldToScreen({params.pursuerX, params.pursuerY});
-        float s = std::clamp(zoom / 34.0f, 0.7f, 1.5f);
+        beginColorBatch();
+        float rx = params.pursuerX;
+        float ry = std::max(params.pursuerY, cam.y() + 1.0f);
+        Physics::Vec2 rScr = cam.worldToScreen({rx, ry});
+        float s = std::clamp(zoom / 40.0f, 0.70f, 1.25f);
         float bob = std::sin(t * 4.2f) * 4.0f * s;
         float cx = rScr.x;
         float cy = rScr.y + bob;
 
         // Crimson demonic aura behind chariot
-        pushCircle(cx - 10.0f * s, cy, 38.0f * s, 16, 0.90f, 0.12f, 0.08f, 0.26f);
+        pushCircle(cx - 10.0f * s, cy, 48.0f * s, 18, 0.95f, 0.14f, 0.06f, 0.30f);
 
         // Fiery exhaust trail
-        for (int k = 0; k < 4; ++k) {
-            float fl = 14.0f + k * 9.0f + std::sin(t * 22.0f + k) * 4.0f;
-            pushTri(cx - 28.0f * s, cy + (k - 1.5f) * 4.0f * s,
-                    cx - (28.0f + fl) * s, cy + (k - 1.5f) * 2.0f * s,
-                    cx - 24.0f * s, cy + (k - 0.5f) * 4.0f * s,
-                    1.0f, 0.45f - k * 0.08f, 0.05f, 0.85f - k * 0.16f);
+        for (int k = 0; k < 5; ++k) {
+            float fl = 18.0f + k * 9.0f + std::sin(t * 22.0f + k) * 5.0f;
+            pushTri(cx - 42.0f * s, cy + (k - 2.0f) * 4.2f * s,
+                    cx - (42.0f + fl) * s, cy + (k - 2.0f) * 1.8f * s,
+                    cx - 38.0f * s, cy + (k - 1.0f) * 4.2f * s,
+                    1.0f, 0.48f - k * 0.08f, 0.05f, 0.88f - k * 0.14f);
         }
-
-        // Golden Vimana Crescent Hull
-        pushQuad(cx - 32.0f * s, cy + 4.0f * s, cx + 34.0f * s, cy + 2.0f * s,
-                 cx + 22.0f * s, cy + 16.0f * s, cx - 24.0f * s, cy + 16.0f * s,
-                 0.96f, 0.74f, 0.14f, 1.0f);
-        // Ornate Golden Canopy Dome & Crimson Pillars
-        pushQuad(cx - 18.0f * s, cy - 24.0f * s, cx + 18.0f * s, cy - 24.0f * s,
-                 cx + 20.0f * s, cy + 4.0f * s, cx - 20.0f * s, cy + 4.0f * s,
-                 0.45f, 0.06f, 0.10f, 0.96f);
-        pushTri(cx - 22.0f * s, cy - 24.0f * s, cx, cy - 42.0f * s, cx + 22.0f * s, cy - 24.0f * s,
-                1.0f, 0.80f, 0.18f, 1.0f);
-
-        // Ravan Silhouette with Golden Crown
-        pushCircle(cx + 2.0f * s, cy - 10.0f * s, 7.5f * s, 10, 0.12f, 0.05f, 0.12f, 1.0f);
-        pushTri(cx - 4.0f * s, cy - 16.0f * s, cx + 2.0f * s, cy - 26.0f * s, cx + 8.0f * s, cy - 16.0f * s,
-                1.0f, 0.86f, 0.20f, 1.0f);
-
-        // Spinning Golden Chakra Wheels
-        pushCircle(cx - 16.0f * s, cy + 16.0f * s, 9.0f * s, 12, 1.0f, 0.82f, 0.18f, 1.0f);
-        pushCircle(cx + 16.0f * s, cy + 16.0f * s, 9.0f * s, 12, 1.0f, 0.82f, 0.18f, 1.0f);
+        flushColorBatch(virtW, virtH, true);
     }
 
-    flushColorBatch(virtW, virtH, true);
+    // 2. Pass B: Textured High-Detail Epic Sprites (Jatayu & 10-Headed Ravan)
+    if (cam.x() < 1450.0f && m_jatayuTex) {
+        float jx = cam.x() + (virtW * 0.24f) / zoom + std::sin(t * 0.9f) * 1.6f;
+        float jy = std::max(terrain.getHeight(jx) + 3.6f, cam.y() + 2.5f) + std::sin(t * 2.4f) * 0.45f;
+        Physics::Vec2 jScr = cam.worldToScreen({jx, jy});
+        float js = std::clamp(zoom / 46.0f, 0.65f, 1.15f);
+        float tilt = std::sin(t * 5.5f) * 0.10f;
+        drawTexturedQuad(m_jatayuTex, jScr.x, jScr.y, 160.0f, 110.0f, 80.0f, 55.0f,
+                         tilt, js, 1.0f, 1.0f, 1.0f, 1.0f, virtW, virtH);
+    }
+
+    if (params.hasPursuer && m_ravanTex) {
+        float rx = params.pursuerX;
+        float ry = std::max(params.pursuerY, cam.y() + 1.0f);
+        Physics::Vec2 rScr = cam.worldToScreen({rx, ry});
+        float s = std::clamp(zoom / 48.0f, 0.65f, 1.15f);
+        float bob = std::sin(t * 4.2f) * 4.0f * s;
+        drawTexturedQuad(m_ravanTex, rScr.x, rScr.y + bob, 260.0f, 200.0f, 130.0f, 120.0f,
+                         0.0f, s, 1.0f, 1.0f, 1.0f, 1.0f, virtW, virtH);
+    }
 }
 
 // ============================================================================

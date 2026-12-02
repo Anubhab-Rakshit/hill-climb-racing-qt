@@ -177,6 +177,10 @@ private:
     std::vector<GLuint> m_chassisTex;
     std::vector<GLuint> m_wheelTex;
     std::vector<GLuint> m_driverTex;
+    GLuint m_ravanTex = 0;
+    GLuint m_jatayuTex = 0;
+    GLuint m_rathaTex = 0;
+    GLuint m_rathaWheelTex = 0;
 
     std::vector<VertexPC> m_colorBatch;
     std::vector<TerrainVertex> m_terrainVerts;
