@@ -26,10 +26,16 @@ OpenGLCanvas::OpenGLCanvas(Framebuffer& uiFramebuffer,
     , m_onGpuUnavailable(std::move(onGpuUnavailable))
 {
     QSurfaceFormat fmt;
+#ifdef Q_OS_ANDROID
+    fmt.setRenderableType(QSurfaceFormat::OpenGLES);
+    fmt.setVersion(3, 0);
+    fmt.setSamples(0);
+#else
     fmt.setRenderableType(QSurfaceFormat::OpenGL);
     fmt.setVersion(3, 3);
     fmt.setProfile(QSurfaceFormat::CoreProfile);
     fmt.setSamples(4);
+#endif
     fmt.setSwapInterval(0);
     setFormat(fmt);
 
@@ -49,7 +55,9 @@ OpenGLCanvas::~OpenGLCanvas() {
 
 void OpenGLCanvas::initializeGL() {
     initializeOpenGLFunctions();
+#ifndef Q_OS_ANDROID
     glEnable(GL_MULTISAMPLE);
+#endif
     glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
     if (!m_gpuRenderer.initialize() && m_onGpuUnavailable) {
         m_onGpuUnavailable();
@@ -181,6 +189,9 @@ void OpenGLCanvas::paintGL() {
             params.alpha = m_renderAlpha;
             params.virtualWidth = virtW;
             params.virtualHeight = virtH;
+            params.hasPursuer = m_stateManager.isRamayanaEvent();
+            params.pursuerX = m_stateManager.ramayanaPursuerX();
+            params.pursuerY = m_stateManager.ramayanaPursuerY();
             m_gpuRenderer.renderWorld(params);
 
             float boostFx = 0.0f;
