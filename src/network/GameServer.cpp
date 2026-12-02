@@ -167,6 +167,7 @@ uint32_t GameServer::assignColorForId(int id) {
 void GameServer::onNewConnection() {
     while (m_tcpServer && m_tcpServer->hasPendingConnections()) {
         QTcpSocket* socket = m_tcpServer->nextPendingConnection();
+        socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
         connect(socket, &QTcpSocket::readyRead, this, &GameServer::onClientReadyRead);
         connect(socket, &QTcpSocket::disconnected, this, &GameServer::onClientDisconnected);
     }

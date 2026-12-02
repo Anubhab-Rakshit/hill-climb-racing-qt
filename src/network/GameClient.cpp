@@ -52,6 +52,9 @@ bool GameClient::isConnected() const {
 
 void GameClient::onSocketConnected() {
     std::cout << "[GameClient] Socket connected! Sending CONNECT_REQ..." << std::endl;
+    if (m_socket) {
+        m_socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
+    }
 
     QJsonObject obj;
     obj["type"] = static_cast<int>(PacketType::CONNECT_REQ);

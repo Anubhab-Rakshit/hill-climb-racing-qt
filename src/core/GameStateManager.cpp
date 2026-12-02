@@ -794,23 +794,23 @@ void GameStateManager::setupNetworkCallbacks() {
         auto it = m_networkOpponents.find(st.id);
         if (it == m_networkOpponents.end()) {
             Network::RemotePlayerState copy = st;
-            copy.posX = st.posX;
-            copy.posY = st.posY;
-            copy.chassisAngle = st.chassisAngle;
-            copy.targetX = st.posX;
-            copy.targetY = st.posY;
-            copy.targetAngle = st.chassisAngle;
+            copy.posX = st.targetX;
+            copy.posY = st.targetY;
+            copy.chassisAngle = st.targetAngle;
+            copy.targetX = st.targetX;
+            copy.targetY = st.targetY;
+            copy.targetAngle = st.targetAngle;
             m_networkOpponents[st.id] = copy;
         } else {
             it->second.name = st.name;
             it->second.color = st.color;
             it->second.vehicleType = st.vehicleType;
             it->second.driverType = st.driverType;
-            it->second.targetX = st.posX;
-            it->second.targetY = st.posY;
+            it->second.targetX = st.targetX;
+            it->second.targetY = st.targetY;
             it->second.velX = st.velX;
             it->second.velY = st.velY;
-            it->second.targetAngle = st.chassisAngle;
+            it->second.targetAngle = st.targetAngle;
             it->second.chassisAngularVel = st.chassisAngularVel;
             it->second.rearWheelAngle = st.rearWheelAngle;
             it->second.frontWheelAngle = st.frontWheelAngle;
@@ -1430,8 +1430,8 @@ void GameStateManager::startRamayanaRace() {
     startRace("lanka", 0);
     m_isRamayanaEvent = true;
     m_ramayanaStage = 0;
-    m_ramayanaPursuerX = -12.0f;
-    m_ramayanaPursuerY = m_physics.terrain().getHeight(0.0f) + 4.5f;
+    m_ramayanaPursuerX = m_physics.vehicle().chassisPos().x - 6.0f;
+    m_ramayanaPursuerY = m_physics.terrain().getHeight(m_ramayanaPursuerX) + 3.0f;
     m_physics.setFinishDistance(2000.0f);
     m_minimapRadar.setCourseLength(2000.0f);
     m_hud.triggerStunt("STAGE 1: PANCHAVATI FOREST", 0);
@@ -1954,12 +1954,24 @@ void GameStateManager::fixedUpdate(float dt) {
         updateRunBounties(effectiveDt);
 
         // Update Ramayana Pursuer (Ravan's Pushpaka Vimana) & 3-Stage Transitions
-        if (m_isRamayanaEvent) {
+        if (m_isRamayanaEvent && !m_physics.isGameOver()) {
             float playerX = car.chassisPos().x;
-            float targetPursuerX = std::max(m_ramayanaPursuerX + 13.5f * effectiveDt, playerX - 6.2f);
-            targetPursuerX = std::clamp(targetPursuerX, playerX - 8.5f, playerX - 4.5f);
-            m_ramayanaPursuerX += (targetPursuerX - m_ramayanaPursuerX) * std::min(1.0f, 4.0f * effectiveDt);
-            float targetPursuerY = m_physics.terrain().getHeight(m_ramayanaPursuerX) + 3.2f;
+            float ravanSpeed = (m_ramayanaStage == 0) ? 13.0f : (m_ramayanaStage == 1 ? 15.0f : 17.0f);
+            if (m_gameTime < 2.5f) {
+                // Brief 2.5s start grace so player can launch before Ravan closes in
+                m_ramayanaPursuerX = std::max(m_ramayanaPursuerX, playerX - 8.5f);
+            } else {
+                m_ramayanaPursuerX += ravanSpeed * effectiveDt;
+                // Gentle rubber-band only if far behind (> 22m), NEVER cap from overtaking!
+                if (playerX - m_ramayanaPursuerX > 22.0f) {
+                    m_ramayanaPursuerX = playerX - 22.0f;
+                }
+                // Ravan overtakes player -> Game Over!
+                if (m_ramayanaPursuerX >= playerX - 0.5f) {
+                    m_physics.triggerExternalGameOver("CAPTURED BY RAVAN!");
+                }
+            }
+            float targetPursuerY = m_physics.terrain().getHeight(m_ramayanaPursuerX) + 2.8f;
             m_ramayanaPursuerY += (targetPursuerY - m_ramayanaPursuerY) * std::min(1.0f, 5.0f * effectiveDt);
 
             if (m_ramayanaStage == 0 && playerX >= 700.0f) {
@@ -2167,9 +2179,18 @@ void GameStateManager::fixedUpdate(float dt) {
         const auto& car = m_physics.vehicle();
         m_camera.update(dt, car.chassisPos(), car.chassisVel().x);
 
-        float lerpFactor = std::clamp(dt * 18.0f, 0.0f, 1.0f);
+        // Dead-reckoning extrapolation + smooth interpolation for lag-free remote vehicles
+        float lerpFactor = std::clamp(dt * 22.0f, 0.0f, 1.0f);
         for (auto& pair : m_networkOpponents) {
             auto& opp = pair.second;
+            if (!opp.isCrashed) {
+                opp.targetX += opp.velX * dt;
+                opp.targetY += opp.velY * dt;
+                opp.targetAngle += opp.chassisAngularVel * dt;
+                float wheelStep = -(opp.velX * dt) / 0.42f;
+                opp.rearWheelAngle += wheelStep;
+                opp.frontWheelAngle += wheelStep;
+            }
             opp.posX += (opp.targetX - opp.posX) * lerpFactor;
             opp.posY += (opp.targetY - opp.posY) * lerpFactor;
 
@@ -2226,7 +2247,7 @@ void GameStateManager::fixedUpdate(float dt) {
         }
 
         m_netTelemetryTimer += dt;
-        if (m_netTelemetryTimer >= 0.033f) {
+        if (m_netTelemetryTimer >= 0.016f) {
             m_netTelemetryTimer = 0.0f;
 
             Network::RemotePlayerState myState;
@@ -2679,6 +2700,8 @@ void GameStateManager::render(Graphics::Framebuffer& fb, float alpha) {
 
             if (m_isRamayanaEvent) {
                 racers.push_back({"RAVAN", std::max(0.0f, m_ramayanaPursuerX), 0xFFE53935, false, false});
+                float ry = std::max(m_ramayanaPursuerY, m_camera.y() + 1.0f);
+                renderOverheadTag(fb, m_camera, {m_ramayanaPursuerX, ry + 1.2f}, "RAVAN", 0xFFFF3D00, m_ramayanaPursuerX - m_physics.distanceReached());
             } else if (m_isAiMultiplayer) {
                 racers.push_back({"APEX-BOT [AI]", m_physics.distanceReached2(), 0xFF00E5FF, false, m_physics.isGameOver2()});
             } else if (m_isGrandPrix) {
