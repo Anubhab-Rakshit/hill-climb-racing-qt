@@ -794,23 +794,23 @@ void GameStateManager::setupNetworkCallbacks() {
         auto it = m_networkOpponents.find(st.id);
         if (it == m_networkOpponents.end()) {
             Network::RemotePlayerState copy = st;
-            copy.posX = st.posX;
-            copy.posY = st.posY;
-            copy.chassisAngle = st.chassisAngle;
-            copy.targetX = st.posX;
-            copy.targetY = st.posY;
-            copy.targetAngle = st.chassisAngle;
+            copy.posX = st.targetX;
+            copy.posY = st.targetY;
+            copy.chassisAngle = st.targetAngle;
+            copy.targetX = st.targetX;
+            copy.targetY = st.targetY;
+            copy.targetAngle = st.targetAngle;
             m_networkOpponents[st.id] = copy;
         } else {
             it->second.name = st.name;
             it->second.color = st.color;
             it->second.vehicleType = st.vehicleType;
             it->second.driverType = st.driverType;
-            it->second.targetX = st.posX;
-            it->second.targetY = st.posY;
+            it->second.targetX = st.targetX;
+            it->second.targetY = st.targetY;
             it->second.velX = st.velX;
             it->second.velY = st.velY;
-            it->second.targetAngle = st.chassisAngle;
+            it->second.targetAngle = st.targetAngle;
             it->second.chassisAngularVel = st.chassisAngularVel;
             it->second.rearWheelAngle = st.rearWheelAngle;
             it->second.frontWheelAngle = st.frontWheelAngle;
@@ -2179,9 +2179,18 @@ void GameStateManager::fixedUpdate(float dt) {
         const auto& car = m_physics.vehicle();
         m_camera.update(dt, car.chassisPos(), car.chassisVel().x);
 
-        float lerpFactor = std::clamp(dt * 18.0f, 0.0f, 1.0f);
+        // Dead-reckoning extrapolation + smooth interpolation for lag-free remote vehicles
+        float lerpFactor = std::clamp(dt * 22.0f, 0.0f, 1.0f);
         for (auto& pair : m_networkOpponents) {
             auto& opp = pair.second;
+            if (!opp.isCrashed) {
+                opp.targetX += opp.velX * dt;
+                opp.targetY += opp.velY * dt;
+                opp.targetAngle += opp.chassisAngularVel * dt;
+                float wheelStep = -(opp.velX * dt) / 0.42f;
+                opp.rearWheelAngle += wheelStep;
+                opp.frontWheelAngle += wheelStep;
+            }
             opp.posX += (opp.targetX - opp.posX) * lerpFactor;
             opp.posY += (opp.targetY - opp.posY) * lerpFactor;
 
@@ -2238,7 +2247,7 @@ void GameStateManager::fixedUpdate(float dt) {
         }
 
         m_netTelemetryTimer += dt;
-        if (m_netTelemetryTimer >= 0.033f) {
+        if (m_netTelemetryTimer >= 0.016f) {
             m_netTelemetryTimer = 0.0f;
 
             Network::RemotePlayerState myState;
